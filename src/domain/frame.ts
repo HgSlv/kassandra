@@ -1,0 +1,7 @@
+import { Point } from './shape';
+
+/** A camera target: the world point brought to the screen center, and the zoom applied. */
+export interface Frame {
+  readonly center: Point;
+  readonly scale: number;
+}

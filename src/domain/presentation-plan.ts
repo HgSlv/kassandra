@@ -1,0 +1,148 @@
+import { Bounds } from './bounds';
+import { CameraPlanner, ChildWrapperTransform, WorldTransform } from './camera-planner';
+import { Diagram } from './diagram';
+import { Frame } from './frame';
+import { Link } from './link';
+import { LinkResolver } from './link-resolver';
+import { ViewBox } from './viewport';
+
+/** Wrap node `nodeIndex` of `diagramName` in a link to `targetId`. */
+export interface AnchorStep {
+  readonly kind: 'anchor';
+  readonly diagramName: string;
+  readonly nodeIndex: number;
+  readonly targetId: string;
+}
+
+/** Append a copy of the child diagram, as it stands at this step, to the parent diagram. */
+export interface ChildWrapperStep {
+  readonly kind: 'child-wrapper';
+  readonly parentName: string;
+  readonly childName: string;
+  readonly targetId: string;
+  readonly transform: ChildWrapperTransform;
+  readonly backdrop: Bounds;
+}
+
+/** Diagram edits in the exact order they must be applied; later copies include earlier edits. */
+export type PlanStep = AnchorStep | ChildWrapperStep;
+
+/** The camera frame to use while the diagram with `targetId` is the URL target. */
+export interface CameraRule {
+  readonly targetId: string;
+  readonly frame: Frame;
+}
+
+/** A full-screen rendering of one non-root diagram, shown while it is targeted. */
+export interface OverlaySpec {
+  readonly diagramName: string;
+  readonly overlayId: string;
+  readonly targetId: string;
+  readonly focusBounds: Bounds;
+  readonly viewBox: ViewBox;
+  /** Leaf overlays drop connectors that leave the focus area. */
+  readonly simplifyConnections: boolean;
+}
+
+export interface PresentationPlan {
+  readonly rootName: string;
+  readonly links: readonly Link[];
+  readonly steps: readonly PlanStep[];
+  readonly cameraRules: readonly CameraRule[];
+  readonly rootCamera: Frame;
+  readonly overlays: readonly OverlaySpec[];
+}
+
+/**
+ * Walks the diagrams depth-first from the root, linking nodes to child diagrams and
+ * planning the camera. Diagram order is the catalog order and decides tie-breaks.
+ */
+export function planPresentation(diagrams: readonly Diagram[], rootName: string): PresentationPlan {
+  const catalog = new Map<string, Diagram>();
+  for (const diagram of diagrams) catalog.set(diagram.name, diagram);
+
+  const rootDiagram = catalog.get(rootName);
+  if (!rootDiagram) {
+    throw new Error(`Root diagram "${rootName}" not found.`);
+  }
+
+  const resolver = new LinkResolver(catalog);
+  const camera = new CameraPlanner();
+  const processed = new Set<string>();
+  const parentToChild = new Map<string, string>();
+  const links: Link[] = [];
+  const steps: PlanStep[] = [];
+  const cameraRules: CameraRule[] = [];
+
+  const processDiagram = (diagramName: string, parentTransform: WorldTransform): void => {
+    if (processed.has(diagramName)) return;
+    processed.add(diagramName);
+
+    const diagram = catalog.get(diagramName);
+    if (!diagram) return;
+
+    const fallbackNode = resolver.pickFallbackNode(diagram.nodes);
+
+    for (const node of diagram.nodes) {
+      let childName = resolver.resolveNodeLabels(node.labels, diagramName);
+      let via: Link['via'] = 'label';
+      if (!childName && !parentToChild.has(diagramName) && node === fallbackNode) {
+        childName = resolver.findFallbackChild(diagramName, processed, new Set(parentToChild.values()));
+        via = 'fallback';
+      }
+      if (!childName) continue;
+
+      parentToChild.set(diagramName, childName);
+      const childDiagram = catalog.get(childName)!;
+      const targetId = childDiagram.targetId;
+      links.push({ parentName: diagramName, nodeIndex: node.index, childName, via });
+      steps.push({ kind: 'anchor', diagramName, nodeIndex: node.index, targetId });
+
+      const childHasChildren = resolver.hasLinkableChildren(childName);
+      const placement = camera.placeChild(node, childDiagram, parentTransform, childHasChildren);
+
+      processDiagram(childName, placement.childWorld);
+
+      steps.push({
+        kind: 'child-wrapper',
+        parentName: diagramName,
+        childName,
+        targetId,
+        transform: placement.wrapper,
+        backdrop: placement.backdrop
+      });
+      cameraRules.push({
+        targetId,
+        frame: camera.childFrame(placement, childDiagram, parentTransform, childHasChildren)
+      });
+    }
+  };
+
+  processDiagram(rootName, { x: 0, y: 0, scale: 1 });
+
+  const overlays: OverlaySpec[] = [];
+  for (const [diagramName, diagram] of catalog.entries()) {
+    if (diagramName === rootName) continue;
+
+    const focusBounds = camera.focus(diagram).bounds;
+    const showFullDiagram = parentToChild.has(diagramName);
+    const baseBounds = showFullDiagram ? diagram.contentBounds : focusBounds;
+    overlays.push({
+      diagramName,
+      overlayId: `overlay-${diagram.targetId}`,
+      targetId: diagram.targetId,
+      focusBounds,
+      viewBox: camera.overlayViewBox(baseBounds),
+      simplifyConnections: !showFullDiagram
+    });
+  }
+
+  return {
+    rootName,
+    links,
+    steps,
+    cameraRules,
+    rootCamera: camera.rootFrame(rootDiagram),
+    overlays
+  };
+}

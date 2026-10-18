@@ -1,0 +1,31 @@
+import { Bounds } from './bounds';
+
+/** A diagram's own coordinate window, as declared by its SVG viewBox. */
+export type ViewBox = Bounds;
+
+export interface Viewport {
+  readonly width: number;
+  readonly height: number;
+}
+
+/** Nominal screen size the camera fits diagrams into. */
+export const DEFAULT_VIEWPORT: Viewport = { width: 1200, height: 800 };
+
+export interface ViewBoxAttributes {
+  readonly viewBox: string | undefined;
+  readonly width: string | undefined;
+  readonly height: string | undefined;
+}
+
+export function parseViewBox(attributes: ViewBoxAttributes): ViewBox {
+  if (attributes.viewBox) {
+    const parts = attributes.viewBox.split(' ').map(Number);
+    if (parts.length === 4) {
+      return { x: parts[0], y: parts[1], width: parts[2], height: parts[3] };
+    }
+    return { x: 0, y: 0, width: 1000, height: 1000 };
+  }
+  const width = parseFloat(attributes.width || '1000');
+  const height = parseFloat(attributes.height || '1000');
+  return { x: 0, y: 0, width, height };
+}
