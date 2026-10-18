@@ -4,6 +4,7 @@ export * from './connector';
 export * from './diagram';
 export * from './frame';
 export * from './link';
+export * from './link-manifest';
 export * from './link-resolver';
 export * from './presentation-plan';
 export * from './shape';

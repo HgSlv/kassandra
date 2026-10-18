@@ -10,6 +10,7 @@ import {
   CachingRenderer,
   CheerioSvgParser,
   FsDiagramSource,
+  FsLinkManifestSource,
   FsPresentationWriter,
   MermaidSession,
   SvgPresentationEmitter
@@ -74,6 +75,7 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
   const writer = new LatestSvgWriter(options.outputPath && path.resolve(options.outputPath));
   const buildPresentation = new BuildPresentation({
     source: new FsDiagramSource(inputDir),
+    linkManifest: new FsLinkManifestSource(inputDir),
     renderer,
     parser: new CheerioSvgParser(),
     emitter: new SvgPresentationEmitter(),

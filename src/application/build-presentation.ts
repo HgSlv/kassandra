@@ -1,8 +1,9 @@
-import { planPresentation } from '../domain';
+import { planPresentation, resolveLinkManifest } from '../domain';
 import {
   BuildProgress,
   DiagramRenderer,
   DiagramSource,
+  LinkManifestSource,
   ParsedDiagrams,
   PresentationEmitter,
   PresentationWriter,
@@ -11,6 +12,7 @@ import {
 
 export interface BuildPresentationDependencies<TParsed extends ParsedDiagrams> {
   readonly source: DiagramSource;
+  readonly linkManifest: LinkManifestSource;
   readonly renderer: DiagramRenderer;
   readonly parser: SvgParser<TParsed>;
   readonly emitter: PresentationEmitter<TParsed>;
@@ -28,11 +30,12 @@ export class BuildPresentation<TParsed extends ParsedDiagrams> {
   constructor(private readonly dependencies: BuildPresentationDependencies<TParsed>) {}
 
   async execute(request: BuildPresentationRequest): Promise<void> {
-    const { source, renderer, parser, emitter, writer, progress } = this.dependencies;
+    const { source, linkManifest, renderer, parser, emitter, writer, progress } = this.dependencies;
     const report = (message: string) => progress?.report(message);
 
     report('Rendering Mermaid files...');
     const entries = await source.listDiagrams();
+    const manifest = await linkManifest.load();
     const svgPaths = await renderer.render(entries);
     report(`Rendered ${svgPaths.length} diagrams.`);
 
@@ -40,7 +43,8 @@ export class BuildPresentation<TParsed extends ParsedDiagrams> {
     const parsed = await parser.parse(svgPaths);
 
     report(`Compiling fractal SVG starting from root: ${request.rootName}...`);
-    const plan = planPresentation(parsed.diagrams, request.rootName);
+    const explicitLinks = resolveLinkManifest(manifest, parsed.diagrams);
+    const plan = planPresentation(parsed.diagrams, request.rootName, explicitLinks);
     const svg = emitter.emit(parsed, plan);
 
     await writer.write(request.outputPath, svg);

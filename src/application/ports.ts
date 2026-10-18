@@ -11,6 +11,11 @@ export interface DiagramSource {
   listDiagrams(): Promise<DiagramEntry[]>;
 }
 
+/** Loads the presentation's link manifest as parsed JSON, or undefined when there is none. */
+export interface LinkManifestSource {
+  load(): Promise<unknown>;
+}
+
 /** Renders diagram sources to SVG files, returning their paths in the order given. */
 export interface DiagramRenderer {
   render(entries: readonly DiagramEntry[]): Promise<string[]>;

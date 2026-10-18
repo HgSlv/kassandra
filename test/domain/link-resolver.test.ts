@@ -1,11 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { Diagram, DiagramNode, LinkResolver, planPresentation } from '../../src/domain';
+import { Diagram, DiagramNode, findUnlinkedDiagrams, LinkResolver, planPresentation } from '../../src/domain';
 
-const node = (index: number, labels: string[], area: number): DiagramNode => ({
+const node = (index: number, labels: string[]): DiagramNode => ({
   index,
   labels,
-  area,
   frame: { x: 0, y: 0, width: 100, height: 50 },
   translate: { x: 0, y: 0 }
 });
@@ -42,56 +41,80 @@ describe('LinkResolver.resolveChildDiagramName', () => {
   });
 });
 
-describe('LinkResolver fallback rules', () => {
-  it('picks the first node with the largest area as the fallback node', () => {
-    const resolver = new LinkResolver(new Map());
-    const nodes = [node(0, [], 10), node(1, [], 30), node(2, [], 30)];
-    assert.equal(resolver.pickFallbackNode(nodes), nodes[1]);
-    assert.equal(resolver.pickFallbackNode([]), null);
+describe('LinkResolver.resolveNode', () => {
+  const catalog = catalogOf(diagram('main'), diagram('auth'), diagram('billing'));
+
+  it('prefers an explicit link over the name-match convention', () => {
+    const resolver = new LinkResolver(catalog, new Map([['main', new Map([[0, 'billing']])]]));
+    assert.deepEqual(resolver.resolveNode(node(0, ['auth']), 'main'), { childName: 'billing', via: 'manifest' });
   });
 
-  it('falls back to the largest diagram that is not current, processed or already used', () => {
-    const resolver = new LinkResolver(
-      catalogOf(diagram('main'), diagram('small', [], 10), diagram('huge', [], 900), diagram('large', [], 500))
-    );
-    assert.equal(resolver.findFallbackChild('main', new Set(['main']), new Set()), 'huge');
-    assert.equal(resolver.findFallbackChild('main', new Set(['main', 'huge']), new Set()), 'large');
-    assert.equal(resolver.findFallbackChild('main', new Set(['main']), new Set(['huge', 'large'])), 'small');
-    assert.equal(resolver.findFallbackChild('main', new Set(['main', 'small', 'huge', 'large']), new Set()), null);
+  it('uses the name-match convention for nodes without an explicit link', () => {
+    const resolver = new LinkResolver(catalog, new Map([['main', new Map([[0, 'billing']])]]));
+    assert.deepEqual(resolver.resolveNode(node(1, ['auth']), 'main'), { childName: 'auth', via: 'label' });
+    assert.deepEqual(resolver.resolveNode(node(0, ['auth']), 'billing'), { childName: 'auth', via: 'label' });
+  });
+
+  it('gives a node that matches nothing no link', () => {
+    const resolver = new LinkResolver(catalog);
+    assert.equal(resolver.resolveNode(node(0, ['Client']), 'main'), null);
+    assert.equal(resolver.resolveNode(node(0, ['main']), 'main'), null);
   });
 
   it('detects whether a diagram has nodes labelled with other diagram names', () => {
     const resolver = new LinkResolver(
-      catalogOf(diagram('main', [node(0, ['child'], 1)]), diagram('child', [node(0, ['child'], 1)]))
+      catalogOf(diagram('main', [node(0, ['child'])]), diagram('child', [node(0, ['child'])]))
     );
     assert.equal(resolver.hasLinkableChildren('main'), true);
     assert.equal(resolver.hasLinkableChildren('child'), false);
   });
+
+  it('does not count explicit links as linkable children', () => {
+    const resolver = new LinkResolver(
+      catalogOf(diagram('main', [node(0, ['Client'])]), diagram('child')),
+      new Map([['main', new Map([[0, 'child']])]])
+    );
+    assert.equal(resolver.hasLinkableChildren('main'), false);
+  });
 });
 
 describe('planPresentation linking', () => {
-  it('links the largest unlabelled node to the largest unused diagram before labelled links', () => {
+  it('gives a parent without matching labels no link (there is no size-based fallback)', () => {
     const plan = planPresentation(
-      [diagram('main', [node(0, ['Client'], 500), node(1, ['labelled'], 10)]), diagram('labelled'), diagram('big', [], 900)],
+      [diagram('main', [node(0, ['Client']), node(1, ['Database'])]), diagram('big', [], 900)],
       'main'
     );
+    assert.deepEqual(plan.links, []);
+    assert.deepEqual(plan.steps, []);
+  });
+
+  it('links explicitly linked nodes and convention-matched nodes in node order', () => {
+    const plan = planPresentation(
+      [diagram('main', [node(0, ['Client']), node(1, ['labelled'])]), diagram('labelled'), diagram('big', [], 900)],
+      'main',
+      new Map([['main', new Map([[0, 'big']])]])
+    );
     assert.deepEqual(plan.links, [
-      { parentName: 'main', nodeIndex: 0, childName: 'big', via: 'fallback' },
+      { parentName: 'main', nodeIndex: 0, childName: 'big', via: 'manifest' },
       { parentName: 'main', nodeIndex: 1, childName: 'labelled', via: 'label' }
     ]);
   });
 
-  it('adds no fallback link once the parent already has a child', () => {
+  it('links every node an explicit link resolved to', () => {
     const plan = planPresentation(
-      [diagram('main', [node(0, ['labelled'], 10), node(1, ['Client'], 500)]), diagram('labelled'), diagram('big', [], 900)],
-      'main'
+      [diagram('main', [node(0, ['User']), node(1, ['Server']), node(2, ['User'])]), diagram('login')],
+      'main',
+      new Map([['main', new Map([[0, 'login'], [2, 'login']])]])
     );
-    assert.deepEqual(plan.links, [{ parentName: 'main', nodeIndex: 0, childName: 'labelled', via: 'label' }]);
+    assert.deepEqual(
+      plan.links.map((link) => link.nodeIndex),
+      [0, 2]
+    );
   });
 
   it('orders steps as anchor, nested child steps, then the child wrapper', () => {
     const plan = planPresentation(
-      [diagram('main', [node(0, ['mid'], 1)]), diagram('mid', [node(0, ['leaf'], 1)]), diagram('leaf')],
+      [diagram('main', [node(0, ['mid'])]), diagram('mid', [node(0, ['leaf'])]), diagram('leaf')],
       'main'
     );
     assert.deepEqual(
@@ -106,5 +129,24 @@ describe('planPresentation linking', () => {
 
   it('rejects an unknown root', () => {
     assert.throws(() => planPresentation([diagram('main')], 'missing'), /Root diagram "missing" not found\./);
+  });
+});
+
+describe('findUnlinkedDiagrams', () => {
+  it('lists every non-root diagram no planned link reaches, in catalog order', () => {
+    const diagrams = [
+      diagram('orphan'),
+      diagram('main', [node(0, ['mid'])]),
+      diagram('mid', [node(0, ['leaf'])]),
+      diagram('leaf'),
+      diagram('island', [node(0, ['orphan'])])
+    ];
+    assert.deepEqual(findUnlinkedDiagrams(diagrams, planPresentation(diagrams, 'main')), ['orphan', 'island']);
+  });
+
+  it('is empty when every diagram is linked', () => {
+    const diagrams = [diagram('main', [node(0, ['Client'])]), diagram('auth')];
+    const plan = planPresentation(diagrams, 'main', new Map([['main', new Map([[0, 'auth']])]]));
+    assert.deepEqual(findUnlinkedDiagrams(diagrams, plan), []);
   });
 });

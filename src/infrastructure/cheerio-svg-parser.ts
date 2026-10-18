@@ -72,7 +72,6 @@ function snapshotNode($: CheerioAPI, element: Element): NodeSnapshot {
   const node = $(element);
   return {
     labelTexts: labelTexts($, node),
-    areaShape: firstShape(node, MAIN_SHAPE_SELECTOR),
     frameShape: firstShape(node, FRAME_SHAPE_SELECTOR),
     foreignObject: firstShape(node, 'foreignObject'),
     transform: node.attr('transform')

@@ -3,6 +3,7 @@ import { CameraPlanner, ChildWrapperTransform, WorldTransform } from './camera-p
 import { Diagram } from './diagram';
 import { Frame } from './frame';
 import { Link } from './link';
+import { ExplicitLinks } from './link-manifest';
 import { LinkResolver } from './link-resolver';
 import { ViewBox } from './viewport';
 
@@ -57,7 +58,11 @@ export interface PresentationPlan {
  * Walks the diagrams depth-first from the root, linking nodes to child diagrams and
  * planning the camera. Diagram order is the catalog order and decides tie-breaks.
  */
-export function planPresentation(diagrams: readonly Diagram[], rootName: string): PresentationPlan {
+export function planPresentation(
+  diagrams: readonly Diagram[],
+  rootName: string,
+  explicitLinks: ExplicitLinks = new Map()
+): PresentationPlan {
   const catalog = new Map<string, Diagram>();
   for (const diagram of diagrams) catalog.set(diagram.name, diagram);
 
@@ -66,7 +71,7 @@ export function planPresentation(diagrams: readonly Diagram[], rootName: string)
     throw new Error(`Root diagram "${rootName}" not found.`);
   }
 
-  const resolver = new LinkResolver(catalog);
+  const resolver = new LinkResolver(catalog, explicitLinks);
   const camera = new CameraPlanner();
   const processed = new Set<string>();
   const parentToChild = new Map<string, string>();
@@ -81,16 +86,10 @@ export function planPresentation(diagrams: readonly Diagram[], rootName: string)
     const diagram = catalog.get(diagramName);
     if (!diagram) return;
 
-    const fallbackNode = resolver.pickFallbackNode(diagram.nodes);
-
     for (const node of diagram.nodes) {
-      let childName = resolver.resolveNodeLabels(node.labels, diagramName);
-      let via: Link['via'] = 'label';
-      if (!childName && !parentToChild.has(diagramName) && node === fallbackNode) {
-        childName = resolver.findFallbackChild(diagramName, processed, new Set(parentToChild.values()));
-        via = 'fallback';
-      }
-      if (!childName) continue;
+      const nodeLink = resolver.resolveNode(node, diagramName);
+      if (!nodeLink) continue;
+      const { childName, via } = nodeLink;
 
       parentToChild.set(diagramName, childName);
       const childDiagram = catalog.get(childName)!;
@@ -145,4 +144,12 @@ export function planPresentation(diagrams: readonly Diagram[], rootName: string)
     rootCamera: camera.rootFrame(rootDiagram),
     overlays
   };
+}
+
+/** Diagrams other than the root that no node of the plan links to, in catalog order. */
+export function findUnlinkedDiagrams(diagrams: readonly Diagram[], plan: PresentationPlan): string[] {
+  const linkedNames = new Set(plan.links.map((link) => link.childName));
+  return diagrams
+    .map((diagram) => diagram.name)
+    .filter((name) => name !== plan.rootName && !linkedNames.has(name));
 }

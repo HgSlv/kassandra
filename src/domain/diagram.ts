@@ -1,12 +1,11 @@
 import { Bounds } from './bounds';
-import { parseTranslate, Point, ShapeData, shapeArea } from './shape';
+import { parseTranslate, Point, ShapeData } from './shape';
 import { ViewBox } from './viewport';
 
 /** A node that may link to a child diagram; `index` is its position in the diagram's node list. */
 export interface DiagramNode {
   readonly index: number;
   readonly labels: readonly string[];
-  readonly area: number;
   readonly frame: Bounds;
   readonly translate: Point;
 }
@@ -28,8 +27,6 @@ export interface Diagram {
 
 export interface NodeSnapshot {
   readonly labelTexts: readonly string[];
-  /** First of `.label-container, .basic, rect, circle, polygon, ellipse`. */
-  readonly areaShape: ShapeData | null;
   /** First of `.label-container, .basic, rect, circle, polygon`. */
   readonly frameShape: ShapeData | null;
   readonly foreignObject: ShapeData | null;
@@ -75,7 +72,6 @@ export function createDiagram(snapshot: DiagramSnapshot): Diagram {
   const nodes = snapshot.nodes.map((node, index): DiagramNode => ({
     index,
     labels: toLabelCandidates(node.labelTexts),
-    area: shapeArea(node.areaShape),
     frame: Bounds.ofNodeFrame(node.frameShape, node.foreignObject),
     translate: parseTranslate(node.transform)
   }));

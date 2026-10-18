@@ -5,6 +5,7 @@ import { BuildPresentation } from '../../application';
 import {
   CheerioSvgParser,
   FsDiagramSource,
+  FsLinkManifestSource,
   FsPresentationWriter,
   MermaidRenderer,
   SvgPresentationEmitter
@@ -51,6 +52,7 @@ export default class Build extends Command {
 
     const buildPresentation = new BuildPresentation({
       source: new FsDiagramSource(inputDir),
+      linkManifest: new FsLinkManifestSource(inputDir),
       renderer: new MermaidRenderer(tempDir, { puppeteerConfig }),
       parser: new CheerioSvgParser(),
       emitter: new SvgPresentationEmitter(),

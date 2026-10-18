@@ -1,9 +1,15 @@
 const fs = require('fs');
 const path = require('path');
 const { BuildPresentation } = require('../dist/application');
-const { CheerioSvgParser, SvgPresentationEmitter } = require('../dist/infrastructure');
+const { CheerioSvgParser, FsLinkManifestSource, SvgPresentationEmitter } = require('../dist/infrastructure');
 
-const fixturesDir = path.join(__dirname, '..', 'test', 'fixtures');
+const repoRoot = path.join(__dirname, '..');
+const fixturesDir = path.join(repoRoot, 'test', 'fixtures');
+/** Diagram directories whose kassandra.json declares each set's explicit links. */
+const sourceDirs = {
+  'test-diagrams': path.join(repoRoot, 'test-diagrams'),
+  'kassandra-c4': path.join(repoRoot, '.kassandra-c4')
+};
 
 class ListedDiagrams {
   constructor(order) {
@@ -38,6 +44,7 @@ async function main() {
     const writer = new CapturingWriter();
     await new BuildPresentation({
       source: new ListedDiagrams(order),
+      linkManifest: new FsLinkManifestSource(sourceDirs[setName]),
       renderer: new CommittedRenders(setName),
       parser: new CheerioSvgParser(),
       emitter: new SvgPresentationEmitter(),

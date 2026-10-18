@@ -1,11 +1,24 @@
-import { Bounds } from './bounds';
 import { Diagram, DiagramNode } from './diagram';
+import type { ExplicitLinks } from './link-manifest';
+import { Link } from './link';
 
 export const normalizeName = (value: string): string => value.toLowerCase().replace(/[^a-z0-9]/g, '');
 
-/** Decides which child diagram, if any, a node of a parent diagram links to. */
+/** The child diagram a node links to and why. */
+export interface NodeLink {
+  readonly childName: string;
+  readonly via: Link['via'];
+}
+
+/**
+ * Decides which child diagram, if any, a node of a parent diagram links to: an explicit
+ * manifest link first, else a node label naming another diagram.
+ */
 export class LinkResolver {
-  constructor(private readonly diagrams: ReadonlyMap<string, Diagram>) {}
+  constructor(
+    private readonly diagrams: ReadonlyMap<string, Diagram>,
+    private readonly explicitLinks: ExplicitLinks = new Map()
+  ) {}
 
   /** Exact name match first, then the first diagram (in catalog order) whose normalized name matches. */
   resolveChildDiagramName(nodeText: string, currentDiagramName: string): string | null {
@@ -32,44 +45,22 @@ export class LinkResolver {
     return null;
   }
 
-  /** Whether any node label of the diagram names another diagram. */
+  resolveNode(node: DiagramNode, diagramName: string): NodeLink | null {
+    const explicitChildName = this.explicitLinks.get(diagramName)?.get(node.index);
+    if (explicitChildName !== undefined) {
+      return { childName: explicitChildName, via: 'manifest' };
+    }
+    const childName = this.resolveNodeLabels(node.labels, diagramName);
+    return childName ? { childName, via: 'label' } : null;
+  }
+
+  /**
+   * Whether any node label of the diagram names another diagram. Manifest links are not
+   * counted, so declaring a link never changes how the diagram itself is framed.
+   */
   hasLinkableChildren(diagramName: string): boolean {
     const diagram = this.diagrams.get(diagramName);
     if (!diagram) return false;
     return diagram.nodes.some((node) => this.resolveNodeLabels(node.labels, diagramName) !== null);
-  }
-
-  /** The node a fallback link attaches to: the first node with the largest area. */
-  pickFallbackNode(nodes: readonly DiagramNode[]): DiagramNode | null {
-    let fallbackNode: DiagramNode | null = null;
-    let largestArea = -1;
-    for (const node of nodes) {
-      if (node.area > largestArea) {
-        largestArea = node.area;
-        fallbackNode = node;
-      }
-    }
-    return fallbackNode;
-  }
-
-  /** The largest diagram (by content area) that is not current, not yet processed and not already a child. */
-  findFallbackChild(
-    currentDiagramName: string,
-    processed: ReadonlySet<string>,
-    usedChildren: ReadonlySet<string>
-  ): string | null {
-    const candidates: Diagram[] = [];
-
-    for (const [candidateName, candidateDiagram] of this.diagrams.entries()) {
-      if (candidateName === currentDiagramName) continue;
-      if (processed.has(candidateName)) continue;
-      if (usedChildren.has(candidateName)) continue;
-      candidates.push(candidateDiagram);
-    }
-
-    if (candidates.length === 0) return null;
-
-    candidates.sort((a, b) => Bounds.area(b.contentBounds) - Bounds.area(a.contentBounds));
-    return candidates[0].name;
   }
 }

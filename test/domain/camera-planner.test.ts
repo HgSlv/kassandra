@@ -17,7 +17,6 @@ const square = (name: string, size: number, groups: Diagram['groups'] = []): Dia
 const linkingNode: DiagramNode = {
   index: 0,
   labels: ['child'],
-  area: 20000,
   frame: { x: 0, y: 0, width: 200, height: 100 },
   translate: { x: 10, y: 20 }
 };

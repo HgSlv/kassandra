@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { BuildPresentation, DiagramEntry, DiagramRenderer, PresentationWriter } from '../src/application';
-import { CheerioSvgParser, FsDiagramSource, SvgPresentationEmitter } from '../src/infrastructure';
+import { CheerioSvgParser, FsDiagramSource, FsLinkManifestSource, SvgPresentationEmitter } from '../src/infrastructure';
 
 interface DiagramSet {
   root: string;
@@ -45,6 +45,7 @@ describe('fractal svg compiler characterization', () => {
 
       await new BuildPresentation({
         source: new FsDiagramSource(sourceDirs[setName]),
+        linkManifest: new FsLinkManifestSource(sourceDirs[setName]),
         renderer: new CommittedRenders(setName),
         parser: new CheerioSvgParser(),
         emitter: new SvgPresentationEmitter(),
