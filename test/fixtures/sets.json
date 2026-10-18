@@ -1,0 +1,4 @@
+{
+  "test-diagrams": { "root": "main", "order": ["auth", "main"] },
+  "kassandra-c4": { "root": "system-context", "order": ["Example System", "component", "system-context"] }
+}

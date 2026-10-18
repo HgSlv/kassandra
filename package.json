@@ -1,0 +1,39 @@
+{
+  "name": "kassandra",
+  "version": "1.0.0",
+  "description": "",
+  "main": "dist/index.js",
+  "bin": {
+    "kassandra": "./bin/run.js"
+  },
+  "oclif": {
+    "bin": "kassandra",
+    "dirname": "kassandra",
+    "commands": "./dist/commands"
+  },
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "dev": "npx --yes serve -l 3000 .",
+    "build": "tsc",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@mermaid-js/mermaid-cli": "^11.12.0",
+    "@oclif/core": "^4.8.1",
+    "cheerio": "^1.2.0",
+    "fs-extra": "^11.3.3"
+  },
+  "devDependencies": {
+    "@types/cheerio": "^0.22.35",
+    "@types/fs-extra": "^11.0.4",
+    "@types/node": "^25.3.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3"
+  }
+}
