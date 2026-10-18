@@ -2,9 +2,9 @@
 
 ## Current Development Workflow
 
-- Start local preview server from project root with `npm run dev`.
-- Open `http://localhost:3000/` in the browser.
-- This is the standard workflow for developing and previewing `index.html`.
+- Start the dev loop from project root with `npm run dev`: it builds `test-diagrams`, serves it and rebuilds only changed diagrams on every `.mmd` save.
+- Open `http://localhost:3000/` in the browser; it live-reloads at the current zoom position and shows build errors in a banner.
+- To preview `index.html` with a generated `final.svg`, use `npx --yes serve -l 3000 .`.
 
 Kassandra is a Node.js CLI tool built with `oclif` that compiles multiple Mermaid (`.mmd`) files into a single, infinitely scalable, interactive SVG. It uses Pure CSS (`:target` and `transform`) to create a Prezi-like zooming presentation without requiring embedded JavaScript, ensuring maximum portability across Markdown files and standard `<img>` tags.
 

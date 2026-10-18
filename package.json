@@ -15,10 +15,10 @@
     "doc": "docs"
   },
   "scripts": {
-    "dev": "npx --yes serve -l 3000 .",
+    "dev": "tsx watch src/interface/dev/main.ts ./test-diagrams -r main -p puppeteer-config.json",
     "build": "tsc",
     "test": "tsx --test \"test/**/*.test.ts\"",
-    "test:e2e": "KASSANDRA_E2E=1 tsx --test test/renderer.e2e.test.ts",
+    "test:e2e": "KASSANDRA_E2E=1 tsx --test \"test/**/*.e2e.test.ts\"",
     "smoke": "bash scripts/smoke.sh"
   },
   "keywords": [],

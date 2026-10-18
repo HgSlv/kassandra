@@ -21,7 +21,7 @@ Kassandra is a CLI that compiles Mermaid diagram sets into a single zoomable SVG
 - Install deps: `npm install`
 - Build TypeScript: `npm run build`
 - Generate current example SVG: `./bin/run.js build ./test-diagrams -o final.svg -r main`
-- Preview static files locally: `npx --yes serve -l 3000 .`
+- Live preview with incremental rebuilds: `npm run dev` (http://localhost:3000/); static files: `npx --yes serve -l 3000 .`
 
 ## Validation
 

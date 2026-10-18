@@ -60,6 +60,16 @@ Then open:
 - `http://localhost:3000/final.svg` (generated presentation)
 - `http://localhost:3000/` (root files, including `index.html`)
 
+## Development
+
+```bash
+npm run dev
+```
+
+This builds the `test-diagrams` presentation, serves it at `http://localhost:3000/` and watches the `.mmd` files. On every save it re-renders only the diagrams that changed (in one warm headless Chrome) and live-reloads the browser at the current zoom position; a failed build shows a red banner and keeps the last good presentation. Edits under `src/` restart it.
+
+The script passes `-p puppeteer-config.json` (Chrome without its sandbox, for restricted Linux hosts). To use another input directory, port or output file, run the entry directly, e.g. `npx tsx watch src/interface/dev/main.ts ./my-diagrams -r main --port 3001 -o final.svg`.
+
 ## How it Works
 
 Kassandra renders your Mermaid diagrams headlessly, parses the resulting SVGs, and calculates the exact bounding boxes of your nodes. It then injects the child SVGs directly into the parent nodes and generates dynamic CSS rules. When you click a link, the URL hash changes (e.g., `#diagram-auth`), triggering a CSS `:target` selector that translates and scales the viewport to perfectly frame the child diagram.
