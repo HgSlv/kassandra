@@ -113,10 +113,10 @@ export async function drawnBox(page: Page, rootSelector: string, clip: Box | nul
 }
 
 /**
- * What a diagram target shows. The emitter appends every overlay to each `<svg>` in the document,
- * so the full-screen one is the copy that is a direct child of `#master-svg`. When that copy is
- * opaque the target shows the overlay, and the checked box is its background rect (100% x 100% of
- * the design space; the group's own client rect is the unclipped union of its content). Otherwise,
+ * What a diagram target shows. The emitter appends one full-screen overlay per non-root diagram
+ * as a direct child of `#master-svg`. When it is opaque the target shows the overlay, and the
+ * checked box is its background rect (100% x 100% of the design space; the group's own client
+ * rect is the unclipped union of its content). Otherwise,
  * with the camera opaque, it shows the first `#<id>` (the element `:target` matches), and the
  * checked box is that wrapper's visibly drawn content.
  */

@@ -115,19 +115,21 @@ export class SvgPresentationEmitter implements PresentationEmitter<CheerioParsed
       { xmlMode: true }
     );
 
+    const masterSvg = finalSvg('#master-svg');
+
     const style = finalSvg('<style></style>');
     style.text(baseCss(plan));
-    finalSvg('svg').append(style);
+    masterSvg.append(style);
 
     const camera = finalSvg('<g id="camera"></g>');
     camera.append(documentOf(plan.rootName).root);
-    finalSvg('svg').append(camera);
+    masterSvg.append(camera);
 
     for (const overlay of plan.overlays) {
-      this.appendOverlay(finalSvg, overlay, documentOf(overlay.diagramName));
+      masterSvg.append(this.overlayGroup(finalSvg, overlay, documentOf(overlay.diagramName)));
     }
 
-    finalSvg('svg').append(finalSvg(RESET_BUTTON));
+    masterSvg.append(finalSvg(RESET_BUTTON));
 
     return finalSvg.html();
   }
@@ -157,7 +159,8 @@ export class SvgPresentationEmitter implements PresentationEmitter<CheerioParsed
     parent.root.append(childWrapper);
   }
 
-  private appendOverlay(finalSvg: CheerioAPI, overlay: OverlaySpec, document: DiagramDocument): void {
+  /** A full-screen copy of the diagram as the plan steps left it. */
+  private overlayGroup(finalSvg: CheerioAPI, overlay: OverlaySpec, document: DiagramDocument): Cheerio<AnyNode> {
     const { viewBox } = overlay;
     const overlayGroup = finalSvg(`<g id="${overlay.overlayId}" class="fullscreen-diagram"></g>`);
     overlayGroup.append(finalSvg(`<rect x="0" y="0" width="100%" height="100%" fill="#f4f4f4"></rect>`));
@@ -169,7 +172,7 @@ export class SvgPresentationEmitter implements PresentationEmitter<CheerioParsed
       this.pruneConnectorGroups(finalSvg, contentGroup, overlay);
     }
     overlayGroup.append(contentGroup);
-    finalSvg('svg').append(overlayGroup);
+    return overlayGroup;
   }
 
   /** In connector-heavy groups, keeps only connectors inside the focus area and drops everything else. */

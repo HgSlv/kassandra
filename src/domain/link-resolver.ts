@@ -54,13 +54,10 @@ export class LinkResolver {
     return childName ? { childName, via: 'label' } : null;
   }
 
-  /**
-   * Whether any node label of the diagram names another diagram. Manifest links are not
-   * counted, so declaring a link never changes how the diagram itself is framed.
-   */
+  /** Whether any node of the diagram links to a child diagram, explicitly or by name. */
   hasLinkableChildren(diagramName: string): boolean {
     const diagram = this.diagrams.get(diagramName);
     if (!diagram) return false;
-    return diagram.nodes.some((node) => this.resolveNodeLabels(node.labels, diagramName) !== null);
+    return diagram.nodes.some((node) => this.resolveNode(node, diagramName) !== null);
   }
 }

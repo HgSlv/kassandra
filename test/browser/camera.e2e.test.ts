@@ -7,7 +7,7 @@
  *   CTM (see `rootBox`). It must lie inside the window, be centred within 3%, and be drawn at its
  *   1200x800 size times min(W/1200, H/800), within 2% (the design space scales uniformly).
  * - target: after setting `location.hash` and waiting 1.5 s, the shown element is the full-screen
- *   overlay copy under `#master-svg` when its computed opacity is 1 (its background rect is
+ *   overlay under `#master-svg` when its computed opacity is 1 (its background rect is
  *   checked), else the first `#<id>` wrapper with the camera opaque (its visible drawing is
  *   checked; neither fixture set exercises this branch). It must lie inside the window and be
  *   centred within 5%.
@@ -33,13 +33,6 @@ const windowSizes: WindowSize[] = [
   { width: 800, height: 1200 },
   { width: 600, height: 600 }
 ];
-
-/**
- * Pre-existing, not introduced by the design space: Bounds.ofContent unions raw shape attributes
- * without their node group transforms, so the root camera of the flowchart `main` targets (0,0),
- * the diagram's top-left corner (same offsets in the pre-S5 output at 1200x800).
- */
-const knownOffCentre = (setName: string, target: string): boolean => setName === 'test-diagrams' && target === 'initial';
 
 describe('presentation camera in a real browser', () => {
   if (!runE2e) {
@@ -87,7 +80,7 @@ describe('presentation camera in a real browser', () => {
     for (const size of windowSizes) {
       for (const target of ['initial', ...diagramTargets(svg)]) {
         const caseName = `${setName}-${size.width}x${size.height}-${target}`;
-        it(`frames ${caseName}`, async (t) => {
+        it(`frames ${caseName}`, async () => {
           const view = await measureView(
             browser,
             svgPathOf(setName),
@@ -95,16 +88,7 @@ describe('presentation camera in a real browser', () => {
             target,
             shotsDir ? path.join(shotsDir, `${caseName}.png`) : undefined
           );
-          const failures = evaluateView(view, await baselineOf(setName));
-          const expected = failures.filter((failure) => failure.check === 'centre' && knownOffCentre(setName, target));
-          assert.deepEqual(
-            failures.filter((failure) => !expected.includes(failure)),
-            [],
-            `${caseName} is not framed`
-          );
-          if (expected.length > 0) {
-            t.todo(`known off-centre root camera (pre-existing): ${expected.map((failure) => failure.detail).join('; ')}`);
-          }
+          assert.deepEqual(evaluateView(view, await baselineOf(setName)), [], `${caseName} is not framed`);
         });
       }
     }

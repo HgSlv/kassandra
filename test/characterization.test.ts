@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { BuildPresentation, DiagramEntry, DiagramRenderer, PresentationWriter } from '../src/application';
+import { toDiagramTargetId } from '../src/domain';
 import { CheerioSvgParser, FsDiagramSource, FsLinkManifestSource, SvgPresentationEmitter } from '../src/infrastructure';
 
 interface DiagramSet {
@@ -75,6 +76,22 @@ describe('presentation svg design space', () => {
       for (const forbidden of ['vw', 'vh', 'calc(']) {
         assert.ok(!withoutDataUris.includes(forbidden), `${setName} contains "${forbidden}"`);
       }
+    });
+  }
+});
+
+describe('presentation svg overlays and reset button', () => {
+  const occurrences = (text: string, needle: string): number => text.split(needle).length - 1;
+
+  for (const [setName, diagramSet] of Object.entries(diagramSets)) {
+    it(`emits ${setName} with one overlay per non-root diagram and one Reset View anchor`, async () => {
+      const svg = await compile(setName, diagramSet);
+      const nonRootIds = diagramSet.order.filter((name) => name !== diagramSet.root).map(toDiagramTargetId);
+      for (const targetId of nonRootIds) {
+        assert.equal(occurrences(svg, `id="overlay-${targetId}"`), 1, `overlay-${targetId}`);
+      }
+      assert.equal(occurrences(svg, 'id="overlay-'), nonRootIds.length);
+      assert.equal(occurrences(svg, '<a href="#">'), 1);
     });
   }
 });

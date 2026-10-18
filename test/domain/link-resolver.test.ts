@@ -69,12 +69,13 @@ describe('LinkResolver.resolveNode', () => {
     assert.equal(resolver.hasLinkableChildren('child'), false);
   });
 
-  it('does not count explicit links as linkable children', () => {
+  it('counts explicit links as linkable children', () => {
     const resolver = new LinkResolver(
       catalogOf(diagram('main', [node(0, ['Client'])]), diagram('child')),
       new Map([['main', new Map([[0, 'child']])]])
     );
-    assert.equal(resolver.hasLinkableChildren('main'), false);
+    assert.equal(resolver.hasLinkableChildren('main'), true);
+    assert.equal(resolver.hasLinkableChildren('child'), false);
   });
 });
 
