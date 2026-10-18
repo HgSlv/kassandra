@@ -1,6 +1,15 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { CameraPlanner, Diagram, DiagramNode, WorldTransform } from '../../src/domain';
+import {
+  CameraPlanner,
+  cameraTranslation,
+  CHILD_CAMERA_FIT_PADDING,
+  DESIGN_VIEWPORT,
+  Diagram,
+  DiagramNode,
+  ROOT_CAMERA_FIT_PADDING,
+  WorldTransform
+} from '../../src/domain';
 
 const approx = (actual: number, expected: number) =>
   assert.ok(Math.abs(actual - expected) < 1e-9, `expected ${actual} to be close to ${expected}`);
@@ -42,6 +51,7 @@ describe('CameraPlanner child placement and frame', () => {
 
     const frame = planner.childFrame(placement, child, rootTransform, false);
     // world size 90x90: min(1200*0.85/90, 800*0.85/90) = 680/90; center = origin + offset + 50*0.9.
+    approx(frame.scale, (DESIGN_VIEWPORT.height * CHILD_CAMERA_FIT_PADDING) / 90);
     approx(frame.scale, 680 / 90);
     approx(frame.center.x, 110);
     approx(frame.center.y, 70);
@@ -86,7 +96,13 @@ describe('CameraPlanner focus, root frame and overlays', () => {
     const planner = new CameraPlanner();
     assert.deepEqual(planner.rootFrame(square('small', 100)), { center: { x: 50, y: 50 }, scale: 1 });
     const large = planner.rootFrame(square('large', 1408));
-    approx(large.scale, (800 * 0.88) / 1408);
+    approx(large.scale, (DESIGN_VIEWPORT.height * ROOT_CAMERA_FIT_PADDING) / 1408);
+    approx(large.scale, 0.5);
+  });
+
+  it('fits into the injected viewport instead of the design space', () => {
+    const planner = new CameraPlanner({ width: 2000, height: 2000 });
+    approx(planner.rootFrame(square('large', 4000)).scale, (2000 * ROOT_CAMERA_FIT_PADDING) / 4000);
   });
 
   it('pads the overlay view box with minimum margins', () => {
@@ -96,6 +112,25 @@ describe('CameraPlanner focus, root frame and overlays', () => {
       y: -56,
       width: 292,
       height: 276
+    });
+  });
+});
+
+describe('cameraTranslation', () => {
+  it('is the 1200x800 design space', () => {
+    assert.deepEqual(DESIGN_VIEWPORT, { width: 1200, height: 800 });
+  });
+
+  it('brings the frame centre, zoomed, to the centre of the design space', () => {
+    // translate(600 - cx*s, 400 - cy*s) for centre (110, 70) at scale 2.
+    assert.deepEqual(cameraTranslation({ center: { x: 110, y: 70 }, scale: 2 }), { x: 380, y: 260 });
+    assert.deepEqual(cameraTranslation({ center: { x: 0, y: 0 }, scale: 1 }), { x: 600, y: 400 });
+  });
+
+  it('centres in a given viewport', () => {
+    assert.deepEqual(cameraTranslation({ center: { x: 10, y: 20 }, scale: 3 }, { width: 100, height: 60 }), {
+      x: 20,
+      y: -30
     });
   });
 });

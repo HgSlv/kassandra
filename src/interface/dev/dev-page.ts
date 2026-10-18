@@ -7,7 +7,7 @@ export const devPageHtml = `<!DOCTYPE html>
   <title>Kassandra dev</title>
   <style>
     body { margin: 0; overflow: hidden; background: #f4f4f4; font-family: system-ui, sans-serif; }
-    object { display: block; width: 100vw; height: 100vh; border: none; }
+    object { display: block; position: fixed; inset: 0; width: 100%; height: 100%; border: none; }
     #banner { position: fixed; top: 0; left: 0; right: 0; display: flex; gap: 12px; align-items: flex-start;
       padding: 10px 16px; background: #c62828; color: #fff; }
     #banner[hidden] { display: none; }

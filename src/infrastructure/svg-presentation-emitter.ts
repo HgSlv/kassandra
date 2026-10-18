@@ -3,9 +3,11 @@ import type { Cheerio, CheerioAPI } from 'cheerio';
 import type { AnyNode } from 'domhandler';
 import { PresentationEmitter } from '../application';
 import {
+  cameraTranslation,
   CameraRule,
   ChildWrapperStep,
   ChildWrapperTransform,
+  DESIGN_VIEWPORT,
   Frame,
   isConnectorWithinBounds,
   OverlaySpec,
@@ -15,9 +17,8 @@ import {
 import { CheerioParsedDiagrams, DiagramDocument, toShapeData } from './cheerio-svg-parser';
 
 const formatCameraTransform = (frame: Frame): string => {
-  const camTranslateX = `- ${frame.center.x * frame.scale}px`;
-  const camTranslateY = `- ${frame.center.y * frame.scale}px`;
-  return `translate(calc(50vw ${camTranslateX}), calc(50vh ${camTranslateY})) scale(${frame.scale})`;
+  const translation = cameraTranslation(frame, DESIGN_VIEWPORT);
+  return `translate(${translation.x}px, ${translation.y}px) scale(${frame.scale})`;
 };
 
 const formatWrapperTransform = ({ translate, scale, contentOffset }: ChildWrapperTransform): string =>
@@ -45,7 +46,7 @@ const overlayRuleCss = ({ targetId, overlayId }: OverlaySpec): string => `
 function baseCss(plan: PresentationPlan): string {
   return `
     body { margin: 0; overflow: hidden; background: #f4f4f4; }
-    #master-svg { width: 100vw; height: 100vh; }
+    #master-svg { width: 100%; height: 100%; background: #f4f4f4; }
     #camera {
       transition: transform 1s cubic-bezier(0.25, 1, 0.5, 1);
       transform-origin: 0 0;
@@ -108,8 +109,9 @@ export class SvgPresentationEmitter implements PresentationEmitter<CheerioParsed
       this.applyStep(step, documentOf);
     }
 
+    const { width, height } = DESIGN_VIEWPORT;
     const finalSvg = cheerio.load(
-      '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="master-svg" width="100vw" height="100vh"></svg>',
+      `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="master-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet" width="100%" height="100%"></svg>`,
       { xmlMode: true }
     );
 

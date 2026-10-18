@@ -37,22 +37,44 @@ class CapturingWriter implements PresentationWriter {
   }
 }
 
+async function compile(setName: string, diagramSet: DiagramSet): Promise<string> {
+  const writer = new CapturingWriter();
+  await new BuildPresentation({
+    source: new FsDiagramSource(sourceDirs[setName]),
+    linkManifest: new FsLinkManifestSource(sourceDirs[setName]),
+    renderer: new CommittedRenders(setName),
+    parser: new CheerioSvgParser(),
+    emitter: new SvgPresentationEmitter(),
+    writer
+  }).execute({ rootName: diagramSet.root, outputPath: `${setName}.svg` });
+  assert.ok(writer.svg !== undefined, 'nothing was written');
+  return writer.svg;
+}
+
 describe('fractal svg compiler characterization', () => {
   for (const [setName, diagramSet] of Object.entries(diagramSets)) {
     it(`compiles ${setName} identically to the committed oracle`, async () => {
       const expectedSvg = fs.readFileSync(path.join(fixturesDir, 'expected', `${setName}.svg`), 'utf8');
-      const writer = new CapturingWriter();
+      assert.equal(await compile(setName, diagramSet), expectedSvg);
+    });
+  }
+});
 
-      await new BuildPresentation({
-        source: new FsDiagramSource(sourceDirs[setName]),
-        linkManifest: new FsLinkManifestSource(sourceDirs[setName]),
-        renderer: new CommittedRenders(setName),
-        parser: new CheerioSvgParser(),
-        emitter: new SvgPresentationEmitter(),
-        writer
-      }).execute({ rootName: diagramSet.root, outputPath: `${setName}.svg` });
+describe('presentation svg design space', () => {
+  for (const [setName, diagramSet] of Object.entries(diagramSets)) {
+    it(`declares the design space as the viewBox of ${setName} and uses no window units`, async () => {
+      const svg = await compile(setName, diagramSet);
+      const rootTag = svg.slice(0, svg.indexOf('>') + 1);
+      assert.match(rootTag, /id="master-svg"/);
+      assert.match(rootTag, / viewBox="0 0 1200 800"/);
+      assert.match(rootTag, / preserveAspectRatio="xMidYMid meet"/);
+      assert.match(rootTag, / width="100%" height="100%"/);
 
-      assert.equal(writer.svg, expectedSvg);
+      // Embedded images are base64 data URIs whose payload may spell "vw" or "vh" by chance.
+      const withoutDataUris = svg.replace(/data:[^"')]*/g, '');
+      for (const forbidden of ['vw', 'vh', 'calc(']) {
+        assert.ok(!withoutDataUris.includes(forbidden), `${setName} contains "${forbidden}"`);
+      }
     });
   }
 });

@@ -3,7 +3,7 @@ import { Diagram, DiagramNode } from './diagram';
 import { Frame } from './frame';
 import { normalizeName } from './link-resolver';
 import { Point } from './shape';
-import { DEFAULT_VIEWPORT, ViewBox, Viewport } from './viewport';
+import { DESIGN_VIEWPORT, ViewBox, Viewport } from './viewport';
 
 export interface FocusBounds {
   readonly bounds: Bounds;
@@ -46,11 +46,19 @@ export const MAX_LEAF_CAMERA_SCALE = 10;
 export const MAX_PARENT_CAMERA_SCALE = 20;
 const BACKDROP_MARGIN = 10000;
 
+/** Camera translation that brings `frame.center`, zoomed by `frame.scale`, to the centre of `viewport`. */
+export function cameraTranslation(frame: Frame, viewport: Viewport = DESIGN_VIEWPORT): Point {
+  return {
+    x: viewport.width / 2 - frame.center.x * frame.scale,
+    y: viewport.height / 2 - frame.center.y * frame.scale
+  };
+}
+
 /** Computes child placement, camera frames and overlay windows from diagram geometry. */
 export class CameraPlanner {
   private readonly focusCache = new Map<string, FocusBounds>();
 
-  constructor(private readonly viewport: Viewport = DEFAULT_VIEWPORT) {}
+  constructor(private readonly viewport: Viewport = DESIGN_VIEWPORT) {}
 
   /**
    * The group labelled with the diagram's name, else the largest group, else the content bounds.

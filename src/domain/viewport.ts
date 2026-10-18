@@ -8,8 +8,11 @@ export interface Viewport {
   readonly height: number;
 }
 
-/** Nominal screen size the camera fits diagrams into. */
-export const DEFAULT_VIEWPORT: Viewport = { width: 1200, height: 800 };
+/**
+ * The design space: the camera fits diagrams into this window, and the presentation SVG
+ * declares it as its viewBox so the browser scales it uniformly to any real window.
+ */
+export const DESIGN_VIEWPORT: Viewport = { width: 1200, height: 800 };
 
 export interface ViewBoxAttributes {
   readonly viewBox: string | undefined;
