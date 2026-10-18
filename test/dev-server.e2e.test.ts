@@ -139,6 +139,21 @@ describe('dev server end to end (real headless Chrome)', () => {
       const afterError = await fetch(`${baseUrl}/presentation.svg`);
       assert.equal(afterError.status, 200);
       assert.equal(await afterError.text(), rebuiltSvg);
+
+      fs.writeFileSync(path.join(inputDir, 'auth.mmd'), 'graph TD\n    X[Token] --> Y[Session]\n');
+      await events.next('built');
+      const manifestPath = path.join(inputDir, 'kassandra.json');
+      const manifest = fs.readFileSync(manifestPath, 'utf8');
+      fs.writeFileSync(manifestPath, manifest.replace('"target": "auth"', '"target": "authh"'));
+      const manifestFailed = JSON.parse((await events.next('error')).data);
+      assert.match(manifestFailed.message, /^kassandra\.json links\[0\]: target "authh" is not a diagram \(diagrams: auth, main\)$/);
+      assert.match(errorLines.at(-1) ?? '', /^build failed: kassandra\.json links\[0\]: target "authh"/);
+
+      fs.writeFileSync(manifestPath, manifest);
+      await events.next('built');
+      fs.writeFileSync(path.join(inputDir, 'orphan.mmd'), 'graph TD\n    O[Orphan]\n');
+      await events.next('built');
+      assert.equal(logLines.at(-1), 'Warning: diagram "orphan" is not linked from any node and will not be reachable');
     } finally {
       events?.close();
       await server.close();

@@ -61,7 +61,8 @@ export default class Build extends Command {
     });
 
     try {
-      await buildPresentation.execute({ rootName: flags.root, outputPath: outputFile });
+      const { warnings } = await buildPresentation.execute({ rootName: flags.root, outputPath: outputFile });
+      warnings.forEach((warning) => this.logToStderr(`Warning: ${warning}`));
       this.log(`Successfully created ${outputFile}`);
     } catch (error: any) {
       this.error(`Build failed: ${error.message}`);

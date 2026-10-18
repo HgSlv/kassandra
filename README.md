@@ -60,6 +60,42 @@ Then open:
 - `http://localhost:3000/final.svg` (generated presentation)
 - `http://localhost:3000/` (root files, including `index.html`)
 
+## Linking diagrams
+
+Each `.mmd` file is one diagram, named after its file (`auth.mmd` is the diagram `auth`). The root diagram (`-r`, default `main`) is shown first; clicking a node that links to another diagram zooms into it. A node links to a child diagram in one of two ways.
+
+**Name match (convention).** A node whose label names another diagram links to it: an exact match first, else a match ignoring case and every character other than `a-z` and `0-9` (so `Auth Service`, `auth-service` and `AUTHSERVICE` all match `auth-service.mmd`). A node never links to its own diagram this way.
+
+**Manifest (explicit).** A `kassandra.json` next to the `.mmd` files declares links for any diagram type, including C4 and sequence diagrams whose labels do not name a diagram:
+
+```json
+{
+  "links": [
+    { "diagram": "system-context", "node": "Example System", "target": "containers" },
+    { "diagram": "containers", "node": "Example Import", "target": "component" }
+  ]
+}
+```
+
+- `diagram` and `target` are diagram names (`.mmd` basenames); `node` is the node's label text.
+- `node` matches a node label exactly, else by the same normalized form as the name match. When several nodes of the diagram match (a sequence diagram draws each participant twice), all of them link to the target.
+- An explicit link for a node wins over the name match; every other node still uses the name match.
+- The file is optional. It must be a JSON object with only a `links` array whose entries have exactly the string fields `diagram`, `node` and `target`.
+
+Problems fail the build and are reported together, each naming its entry:
+
+```text
+Build failed: kassandra.json links[0]: target "authh" is not a diagram (diagrams: auth, main)
+kassandra.json links[1]: node "Clinet" not found in diagram "main" (nodes: Client, auth, Database)
+kassandra.json links[2]: diagram "main" cannot link to itself
+```
+
+Other errors name an unknown `diagram`, unknown or missing keys, wrong types, invalid JSON, and two entries that link the same node to different targets. A diagram other than the root that no node links to only produces a warning, since it can never be shown:
+
+```text
+Warning: diagram "orphan" is not linked from any node and will not be reachable
+```
+
 ## Development
 
 ```bash

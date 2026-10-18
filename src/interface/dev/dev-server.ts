@@ -91,12 +91,16 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
   const build = async (verb: string): Promise<void> => {
     const startedAt = performance.now();
     try {
-      await buildPresentation.execute({ rootName: options.rootName, outputPath: options.outputPath ?? 'presentation.svg' });
+      const { warnings } = await buildPresentation.execute({
+        rootName: options.rootName,
+        outputPath: options.outputPath ?? 'presentation.svg'
+      });
       latestSvg = writer.svg;
       buildNumber += 1;
       lastError = undefined;
       const { rendered, cached } = renderer.lastRenderStats;
       log(`${verb} in ${Math.round(performance.now() - startedAt)} ms (${rendered} rendered, ${cached} cached)`);
+      warnings.forEach((warning) => log(`Warning: ${warning}`));
       broadcast(sseEvent('built', { build: buildNumber }));
     } catch (error) {
       lastError = errorMessage(error);

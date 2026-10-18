@@ -1,4 +1,4 @@
-import { planPresentation, resolveLinkManifest } from '../domain';
+import { findUnlinkedDiagrams, planPresentation, resolveLinkManifest } from '../domain';
 import {
   BuildProgress,
   DiagramRenderer,
@@ -25,11 +25,16 @@ export interface BuildPresentationRequest {
   readonly outputPath: string;
 }
 
+export interface BuildPresentationResult {
+  /** Non-fatal problems, such as diagrams no node links to. */
+  readonly warnings: readonly string[];
+}
+
 /** Renders every diagram, links them into one zoomable presentation and writes it out. */
 export class BuildPresentation<TParsed extends ParsedDiagrams> {
   constructor(private readonly dependencies: BuildPresentationDependencies<TParsed>) {}
 
-  async execute(request: BuildPresentationRequest): Promise<void> {
+  async execute(request: BuildPresentationRequest): Promise<BuildPresentationResult> {
     const { source, linkManifest, renderer, parser, emitter, writer, progress } = this.dependencies;
     const report = (message: string) => progress?.report(message);
 
@@ -48,5 +53,10 @@ export class BuildPresentation<TParsed extends ParsedDiagrams> {
     const svg = emitter.emit(parsed, plan);
 
     await writer.write(request.outputPath, svg);
+
+    const warnings = findUnlinkedDiagrams(parsed.diagrams, plan).map(
+      (name) => `diagram "${name}" is not linked from any node and will not be reachable`
+    );
+    return { warnings };
   }
 }
