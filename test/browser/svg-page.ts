@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import type { Browser, LaunchOptions, Page } from 'puppeteer';
 import {
@@ -121,7 +122,21 @@ export const TARGET_FILL = CHILD_CAMERA_FIT_PADDING;
 /** Screen pixels a nested child's frame may exceed its node frame by. */
 export const NESTING_TOLERANCE_PX = 1;
 
-export type Check = 'shown' | 'inside' | 'centre' | 'fit' | 'fill' | 'scroll' | 'nesting' | 'opacity' | 'hash' | 'cutoff';
+export type Check =
+  | 'shown'
+  | 'inside'
+  | 'centre'
+  | 'fit'
+  | 'fill'
+  | 'scroll'
+  | 'nesting'
+  | 'opacity'
+  | 'hash'
+  | 'cutoff'
+  | 'label'
+  | 'pixel'
+  | 'pointer'
+  | 'reveal';
 
 export interface Failure {
   readonly check: Check;
@@ -303,16 +318,28 @@ export function evaluateNesting(children: readonly NestedChild[]): Failure[] {
   return failures;
 }
 
-/** Screen centre of the drawn shape of the first root-level node linking to `targetId`. */
-export async function rootLinkNodeCentre(page: Page, targetId: string): Promise<{ x: number; y: number } | null> {
-  return page.evaluate((id) => {
-    const root = document.querySelector('#camera > svg');
-    const anchor = Array.from(document.querySelectorAll(`a[href="#${id}"]`)).find(
-      (candidate) => candidate.closest('g.child-diagram, svg') === root
-    );
-    const rect = anchor?.querySelector('.label-container, .basic, rect, circle, polygon')?.getBoundingClientRect();
-    return rect ? { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 } : null;
-  }, targetId);
+/**
+ * Screen centre of the drawn shape of the first node of the active diagram linking to `targetId`:
+ * the root diagram when `activeId` is null, else the first element with id `activeId` (the
+ * instance `:target` matches). Nodes of nested children of the active diagram do not count.
+ */
+export async function linkNodeCentre(
+  page: Page,
+  activeId: string | null,
+  targetId: string
+): Promise<{ x: number; y: number } | null> {
+  return page.evaluate(
+    (active, id) => {
+      const instance = active ? document.getElementById(active) : document.querySelector('#camera > svg');
+      const anchor = Array.from(document.querySelectorAll(`a[href="#${id}"]`)).find(
+        (candidate) => candidate.closest('g.child-diagram, svg') === instance
+      );
+      const rect = anchor?.querySelector('.label-container, .basic, rect, circle, polygon')?.getBoundingClientRect();
+      return rect ? { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 } : null;
+    },
+    activeId,
+    targetId
+  );
 }
 
 export async function resetButtonCentre(page: Page): Promise<{ x: number; y: number } | null> {
@@ -558,4 +585,445 @@ export async function hoverOutlines(page: Page): Promise<HoverOutline[]> {
       };
     })
   );
+}
+
+/**
+ * Child visibility at rest: the target wrapper (the first element with id `targetId`, which
+ * `:target` matches) and every wrapper enclosing it are opaque, every other wrapper (a repeated
+ * copy of the target too) is transparent. `targetId` null: every wrapper is transparent.
+ */
+export async function evaluateWrapperVisibility(page: Page, targetId: string | null): Promise<Failure[]> {
+  const states = await page.evaluate((id) => {
+    const target = id ? document.getElementById(id) : null;
+    return Array.from(document.querySelectorAll('g.child-diagram')).map((wrapper) => ({
+      name: `${wrapper.parentElement?.id ?? ''} > ${wrapper.id}`,
+      opacity: parseFloat(getComputedStyle(wrapper).opacity),
+      holdsTarget: target !== null && wrapper.contains(target)
+    }));
+  }, targetId);
+  if (states.length === 0) return [{ check: 'shown', detail: 'no nested child wrappers' }];
+  return states
+    .filter((state) => state.opacity !== (state.holdsTarget ? 1 : 0))
+    .map((state) => ({
+      check: 'opacity' as const,
+      detail: `${state.name} has opacity ${state.opacity}, expected ${state.holdsTarget ? '1 (holds the target)' : '0 (hidden until targeted)'}`
+    }));
+}
+
+export interface LinkLabel {
+  readonly href: string;
+  readonly text: string;
+  /** Union of the label's client rects (`.nodeLabel` elements, else `text` elements). */
+  readonly box: Box | null;
+  /** The label elements and their ancestors whose computed opacity is not 1. */
+  readonly translucent: string[];
+  /** Computed fill of the node's first shape with a fill; null when its shapes are unfilled. */
+  readonly fill: string | null;
+  /**
+   * Screen points where the hidden child linked from this node would draw over the node's own
+   * fill: a 9x9 grid over the child's frame (its backdrop mapped through the wrapper's screen CTM)
+   * inset by 3 px, kept where the point lies in the window and in the fill of the node's shape
+   * (`isPointInFill`) and outside every text/foreignObject client rect of the node grown by 3 px.
+   */
+  readonly probes: readonly { readonly x: number; readonly y: number }[];
+}
+
+/**
+ * The linking nodes of the active diagram (the root when `activeId` is null, else the first
+ * element with id `activeId`), excluding nodes of its nested children, in document order.
+ */
+export async function linkLabels(page: Page, activeId: string | null): Promise<LinkLabel[]> {
+  return page.evaluate((active) => {
+    const instance = active ? document.getElementById(active) : document.querySelector('#camera > svg');
+    if (!instance) return [];
+    const anchors = Array.from(instance.querySelectorAll('a[href^="#diagram-"]')).filter(
+      (anchor) => anchor.closest('g.child-diagram, svg') === instance
+    );
+    const seen = new Map<string, number>();
+    return anchors.map((anchor) => {
+      const href = anchor.getAttribute('href')!;
+      const index = seen.get(href) ?? 0;
+      seen.set(href, index + 1);
+      const htmlLabels = Array.from(anchor.querySelectorAll('.nodeLabel'));
+      const labels = htmlLabels.length > 0 ? htmlLabels : Array.from(anchor.querySelectorAll('text'));
+      const rects = labels.map((label) => label.getBoundingClientRect()).filter((rect) => rect.width > 0 && rect.height > 0);
+      let box: { x: number; y: number; width: number; height: number } | null = null;
+      if (rects.length > 0) {
+        const x = Math.min(...rects.map((rect) => rect.left));
+        const y = Math.min(...rects.map((rect) => rect.top));
+        box = {
+          x,
+          y,
+          width: Math.max(...rects.map((rect) => rect.right)) - x,
+          height: Math.max(...rects.map((rect) => rect.bottom)) - y
+        };
+      }
+      const translucent: string[] = [];
+      for (const label of labels) {
+        for (let current: Element | null = label; current; current = current.parentElement) {
+          const opacity = getComputedStyle(current).opacity;
+          if (opacity !== '1') {
+            const name = `${current.tagName}${current.id ? `#${current.id}` : ''}.${current.getAttribute('class') ?? ''} opacity ${opacity}`;
+            if (!translucent.includes(name)) translucent.push(name);
+          }
+        }
+      }
+      const shape = Array.from(
+        anchor.querySelectorAll<SVGGeometryElement>('rect, path, polygon, circle, ellipse')
+      ).find((candidate) => !['none', 'transparent', 'rgba(0, 0, 0, 0)'].includes(getComputedStyle(candidate).fill));
+      const fill = shape ? getComputedStyle(shape).fill : null;
+
+      const probes: { x: number; y: number }[] = [];
+      const wrapper = Array.from(instance.children).filter(
+        (child) => child.id === href.slice(1) && child.matches('g.child-diagram')
+      )[index] as SVGGElement | undefined;
+      const backdrop = wrapper?.querySelector<SVGRectElement>(':scope > rect.child-diagram-backdrop');
+      const wrapperCtm = wrapper?.getScreenCTM();
+      const shapeCtm = shape?.getScreenCTM();
+      if (shape && backdrop && wrapperCtm && shapeCtm) {
+        const topLeft = new DOMPoint(backdrop.x.baseVal.value, backdrop.y.baseVal.value).matrixTransform(wrapperCtm);
+        const bottomRight = new DOMPoint(
+          backdrop.x.baseVal.value + backdrop.width.baseVal.value,
+          backdrop.y.baseVal.value + backdrop.height.baseVal.value
+        ).matrixTransform(wrapperCtm);
+        const inset = 3;
+        const textRects = Array.from(anchor.querySelectorAll('text, foreignObject')).map((text) => text.getBoundingClientRect());
+        const toShape = shapeCtm.inverse();
+        const steps = 8;
+        for (let row = 0; row <= steps; row++) {
+          for (let column = 0; column <= steps; column++) {
+            const x = topLeft.x + inset + ((bottomRight.x - topLeft.x - 2 * inset) * column) / steps;
+            const y = topLeft.y + inset + ((bottomRight.y - topLeft.y - 2 * inset) * row) / steps;
+            if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) continue;
+            const onText = textRects.some(
+              (rect) => x >= rect.left - inset && x <= rect.right + inset && y >= rect.top - inset && y <= rect.bottom + inset
+            );
+            if (onText) continue;
+            const local = new DOMPoint(x, y).matrixTransform(toShape);
+            const point = (document.documentElement as unknown as SVGSVGElement).createSVGPoint();
+            point.x = local.x;
+            point.y = local.y;
+            if (!shape.isPointInFill(point)) continue;
+            probes.push({ x, y });
+          }
+        }
+      }
+      const text = labels
+        .map((label) => label.textContent ?? '')
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return { href, text, box, translucent, fill, probes };
+    });
+  }, activeId);
+}
+
+/** Labels visible: each linking node's label has a non-empty box inside the window, and it and its ancestors are opaque. */
+export function evaluateLinkLabels(labels: readonly LinkLabel[], size: WindowSize): Failure[] {
+  if (labels.length === 0) return [{ check: 'label', detail: 'the active diagram has no linking nodes' }];
+  const failures: Failure[] = [];
+  for (const label of labels) {
+    const name = `node "${label.text}" (${label.href})`;
+    if (!label.box || label.box.width <= 0 || label.box.height <= 0) {
+      failures.push({ check: 'label', detail: `${name} has an empty label box` });
+    } else if (!isInside(label.box, size)) {
+      failures.push({ check: 'label', detail: `${name} label ${boxText(label.box)} leaves ${size.width}x${size.height}` });
+    }
+    if (label.translucent.length > 0) {
+      failures.push({ check: 'label', detail: `${name} label is not opaque: ${label.translucent.join('; ')}` });
+    }
+  }
+  return failures;
+}
+
+export interface Png {
+  readonly width: number;
+  readonly height: number;
+  pixel(x: number, y: number): [number, number, number];
+}
+
+/** Decodes an 8-bit, non-interlaced RGB or RGBA PNG (what Chrome screenshots are). */
+export function decodePng(buffer: Buffer): Png {
+  let offset = 8;
+  let width = 0;
+  let height = 0;
+  let channels = 0;
+  const idat: Buffer[] = [];
+  while (offset < buffer.length) {
+    const length = buffer.readUInt32BE(offset);
+    const type = buffer.toString('ascii', offset + 4, offset + 8);
+    const data = buffer.subarray(offset + 8, offset + 8 + length);
+    if (type === 'IHDR') {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      const [bitDepth, colourType, , , interlace] = [data[8], data[9], data[10], data[11], data[12]];
+      if (bitDepth !== 8 || interlace !== 0 || (colourType !== 2 && colourType !== 6)) {
+        throw new Error(`unsupported PNG: bit depth ${bitDepth}, colour type ${colourType}, interlace ${interlace}`);
+      }
+      channels = colourType === 6 ? 4 : 3;
+    } else if (type === 'IDAT') {
+      idat.push(data);
+    }
+    offset += 12 + length;
+  }
+  const raw = zlib.inflateSync(Buffer.concat(idat));
+  const stride = width * channels;
+  const pixels = Buffer.alloc(stride * height);
+  for (let row = 0; row < height; row++) {
+    const filter = raw[row * (stride + 1)];
+    const line = raw.subarray(row * (stride + 1) + 1, (row + 1) * (stride + 1));
+    for (let i = 0; i < stride; i++) {
+      const left = i >= channels ? pixels[row * stride + i - channels] : 0;
+      const up = row > 0 ? pixels[(row - 1) * stride + i] : 0;
+      const upLeft = row > 0 && i >= channels ? pixels[(row - 1) * stride + i - channels] : 0;
+      let predictor = 0;
+      if (filter === 1) predictor = left;
+      else if (filter === 2) predictor = up;
+      else if (filter === 3) predictor = (left + up) >> 1;
+      else if (filter === 4) {
+        const estimate = left + up - upLeft;
+        const [distanceLeft, distanceUp, distanceUpLeft] = [left, up, upLeft].map((value) => Math.abs(estimate - value));
+        predictor = distanceLeft <= distanceUp && distanceLeft <= distanceUpLeft ? left : distanceUp <= distanceUpLeft ? up : upLeft;
+      }
+      pixels[row * stride + i] = (line[i] + predictor) & 0xff;
+    }
+  }
+  return {
+    width,
+    height,
+    pixel: (x, y) => {
+      const start = (Math.floor(y) * width + Math.floor(x)) * channels;
+      return [pixels[start], pixels[start + 1], pixels[start + 2]];
+    }
+  };
+}
+
+/** Per-channel difference a probed pixel may have from the node's computed fill. */
+export const FILL_COLOUR_TOLERANCE = 12;
+/** Probe points a filled linking node must keep for its pixel check. */
+export const MIN_FILL_PROBES = 3;
+
+/**
+ * The node's own fill shows where its hidden child would draw: on a screenshot of the window,
+ * every probe point of a filled linking node (see `LinkLabel.probes`; at least MIN_FILL_PROBES)
+ * is within FILL_COLOUR_TOLERANCE per channel of the node shape's computed fill. A visible child
+ * draws its white backdrop and its own diagram there. Unfilled nodes (a C4 boundary) are skipped.
+ */
+export function evaluateNodeFill(labels: readonly LinkLabel[], screenshot: Png): Failure[] {
+  const failures: Failure[] = [];
+  for (const label of labels) {
+    if (!label.fill) continue;
+    const name = `node "${label.text}" (${label.href})`;
+    if (label.probes.length < MIN_FILL_PROBES) {
+      failures.push({ check: 'pixel', detail: `${name} keeps ${label.probes.length} probe points (need ${MIN_FILL_PROBES})` });
+      continue;
+    }
+    const expected = (label.fill.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map(Number);
+    const off = label.probes
+      .map((probe) => ({ probe, actual: screenshot.pixel(probe.x, probe.y) }))
+      .filter(({ actual }) => actual.some((channel, index) => Math.abs(channel - expected[index]) > FILL_COLOUR_TOLERANCE));
+    if (off.length > 0) {
+      const { probe, actual } = off[0];
+      failures.push({
+        check: 'pixel',
+        detail: `${name}: ${off.length}/${label.probes.length} probe pixels differ from its fill ${label.fill}, e.g. rgb(${actual.join(', ')}) at ${probe.x.toFixed(1)},${probe.y.toFixed(1)}`
+      });
+    }
+  }
+  return failures;
+}
+
+export async function screenshotPng(page: Page): Promise<Png> {
+  return decodePng(Buffer.from(await page.screenshot({ type: 'png', encoding: 'binary' })));
+}
+
+export interface PointerProbe {
+  /** The outermost hidden wrapper the probe lies in. */
+  readonly wrapperId: string;
+  readonly kind: 'backdrop' | 'anchor' | 'node';
+  readonly x: number;
+  readonly y: number;
+  /** Id of the hidden wrapper holding the element hit there, or null. */
+  readonly hitInHidden: string | null;
+  /** `href` of the anchor holding the element hit there, or null. */
+  readonly hitHref: string | null;
+}
+
+/**
+ * Hit tests (`elementFromPoint`) at points of every outermost hidden wrapper (not the target and
+ * not holding it, with no such wrapper above it) that lie in the window: its backdrop's centre and
+ * the centres of the client rects of every anchor's first shape and every `.node` inside it at
+ * any depth.
+ */
+export async function pointerProbes(page: Page): Promise<PointerProbe[]> {
+  return page.evaluate(() => {
+    const isHidden = (element: Element): boolean =>
+      element.matches('g.child-diagram') && !element.matches(':target, :has(:target)');
+    const hiddenHolder = (element: Element): Element | null => {
+      let holder: Element | null = null;
+      for (let current: Element | null = element; current; current = current.parentElement) {
+        if (isHidden(current)) holder = current;
+      }
+      return holder;
+    };
+    const outermost = Array.from(document.querySelectorAll('g.child-diagram')).filter(
+      (wrapper) => isHidden(wrapper) && (!wrapper.parentElement || hiddenHolder(wrapper.parentElement) === null)
+    );
+    const probes: PointerProbe[] = [];
+    for (const wrapper of outermost) {
+      const points: { kind: PointerProbe['kind']; rect: DOMRect | undefined }[] = [
+        { kind: 'backdrop', rect: wrapper.querySelector(':scope > rect.child-diagram-backdrop')?.getBoundingClientRect() },
+        ...Array.from(wrapper.querySelectorAll('a')).map((anchor) => ({
+          kind: 'anchor' as const,
+          rect: anchor.querySelector('rect, path, polygon, circle, ellipse')?.getBoundingClientRect()
+        })),
+        ...Array.from(wrapper.querySelectorAll('.node')).map((node) => ({
+          kind: 'node' as const,
+          rect: node.getBoundingClientRect()
+        }))
+      ];
+      for (const { kind, rect } of points) {
+        if (!rect || rect.width === 0 || rect.height === 0) continue;
+        const x = rect.x + rect.width / 2;
+        const y = rect.y + rect.height / 2;
+        if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) continue;
+        const hit = document.elementFromPoint(x, y);
+        probes.push({
+          wrapperId: wrapper.id,
+          kind,
+          x,
+          y,
+          hitInHidden: hit ? (hiddenHolder(hit)?.id ?? null) : null,
+          hitHref: hit?.closest('a')?.getAttribute('href') ?? null
+        });
+      }
+    }
+    return probes;
+  });
+}
+
+/**
+ * Hidden children are inert: no probe hits an element inside a hidden wrapper, and the probe at a
+ * hidden wrapper's backdrop centre hits the parent node's anchor linking to it.
+ */
+export function evaluatePointerProbes(probes: readonly PointerProbe[]): Failure[] {
+  const failures: Failure[] = [];
+  for (const probe of probes) {
+    const where = `${probe.kind} of hidden ${probe.wrapperId} at ${probe.x.toFixed(1)},${probe.y.toFixed(1)}`;
+    if (probe.hitInHidden) {
+      failures.push({ check: 'pointer', detail: `${where} hits an element of hidden ${probe.hitInHidden} (link ${probe.hitHref})` });
+    }
+    if (probe.kind === 'backdrop' && probe.hitHref !== `#${probe.wrapperId}`) {
+      failures.push({ check: 'pointer', detail: `${where} hits link ${probe.hitHref}, not the parent node's #${probe.wrapperId}` });
+    }
+  }
+  return failures;
+}
+
+export interface RevealSample {
+  /** Milliseconds since the click event. */
+  readonly t: number;
+  readonly camera: number;
+  /** Computed opacity of the first element with the target id. */
+  readonly target: number;
+  /** Computed opacities of the wrappers enclosing it, innermost first. */
+  readonly ancestors: readonly number[];
+}
+
+/** Sampling period and length of `clickAndSample`. */
+export const SAMPLE_STEP_MS = 50;
+export const SAMPLE_SPAN_MS = 1600;
+
+/**
+ * Clicks at `point` with the real mouse and samples, every SAMPLE_STEP_MS for SAMPLE_SPAN_MS from
+ * the page's click event, the camera's and the target wrapper's computed opacities (an in-page
+ * timer, so the samples do not wait on the test's round trips).
+ */
+export async function clickAndSample(page: Page, point: { x: number; y: number }, targetId: string): Promise<RevealSample[]> {
+  await page.evaluate(
+    (id, step, span) => {
+      const store = window as unknown as { revealSamples: RevealSample[] };
+      store.revealSamples = [];
+      document.addEventListener(
+        'click',
+        () => {
+          const clickedAt = performance.now();
+          const opacityOf = (element: Element | null) => (element ? parseFloat(getComputedStyle(element).opacity) : NaN);
+          const sample = () => {
+            const target = document.getElementById(id);
+            const ancestors: number[] = [];
+            for (let current = target?.parentElement ?? null; current; current = current.parentElement) {
+              if (current.matches('g.child-diagram')) ancestors.push(opacityOf(current));
+            }
+            store.revealSamples.push({
+              t: performance.now() - clickedAt,
+              camera: opacityOf(document.getElementById('camera')),
+              target: opacityOf(target),
+              ancestors
+            });
+          };
+          sample();
+          const timer = setInterval(() => {
+            sample();
+            if (performance.now() - clickedAt >= span) clearInterval(timer);
+          }, step);
+        },
+        { once: true, capture: true }
+      );
+    },
+    targetId,
+    SAMPLE_STEP_MS,
+    SAMPLE_SPAN_MS
+  );
+  await page.mouse.click(point.x, point.y);
+  await new Promise((resolve) => setTimeout(resolve, SAMPLE_SPAN_MS + 4 * SAMPLE_STEP_MS));
+  return page.evaluate(() => (window as unknown as { revealSamples: RevealSample[] }).revealSamples);
+}
+
+/** The sample taken closest to `ms` after the click. */
+export function sampleAt(samples: readonly RevealSample[], ms: number): RevealSample | undefined {
+  return samples.reduce<RevealSample | undefined>(
+    (best, sample) => (!best || Math.abs(sample.t - ms) < Math.abs(best.t - ms) ? sample : best),
+    undefined
+  );
+}
+
+/** The target wrapper must still be this transparent 100 ms after the click: its label is still showing. */
+export const EARLY_REVEAL_LIMIT = 0.3;
+
+/**
+ * Reveal timing: the camera stays opaque throughout; the target wrapper is below
+ * EARLY_REVEAL_LIMIT at the sample closest to 100 ms, never fades back, and it and every wrapper
+ * enclosing it are opaque at the first sample from CAMERA_SETTLE_MS on.
+ */
+export function evaluateReveal(samples: readonly RevealSample[]): Failure[] {
+  if (samples.length === 0) return [{ check: 'reveal', detail: 'no samples (the click event did not fire)' }];
+  const failures: Failure[] = [];
+  const translucentCamera = samples.filter((sample) => sample.camera !== 1);
+  if (translucentCamera.length > 0) {
+    failures.push({ check: 'opacity', detail: `#camera opacity ${translucentCamera[0].camera} at ${translucentCamera[0].t.toFixed(0)} ms` });
+  }
+  const early = sampleAt(samples, 100)!;
+  if (!(early.target < EARLY_REVEAL_LIMIT)) {
+    failures.push({ check: 'reveal', detail: `target opacity ${early.target} at ${early.t.toFixed(0)} ms (limit ${EARLY_REVEAL_LIMIT})` });
+  }
+  for (let index = 1; index < samples.length; index++) {
+    if (samples[index].target < samples[index - 1].target) {
+      failures.push({
+        check: 'reveal',
+        detail: `target opacity falls from ${samples[index - 1].target} to ${samples[index].target} at ${samples[index].t.toFixed(0)} ms`
+      });
+      break;
+    }
+  }
+  const settled = samples.find((sample) => sample.t >= CAMERA_SETTLE_MS);
+  if (!settled) {
+    failures.push({ check: 'reveal', detail: `no sample from ${CAMERA_SETTLE_MS} ms on` });
+  } else if (settled.target !== 1 || settled.ancestors.some((opacity) => opacity !== 1)) {
+    failures.push({
+      check: 'reveal',
+      detail: `at ${settled.t.toFixed(0)} ms target opacity ${settled.target}, enclosing wrappers ${settled.ancestors.join(', ') || 'none'}`
+    });
+  }
+  return failures;
 }

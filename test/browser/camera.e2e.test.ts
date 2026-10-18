@@ -1,5 +1,5 @@
 /**
- * Real-browser check of the CSS camera and the always-visible nesting.
+ * Real-browser check of the CSS camera and of the nested children, hidden until clicked (S7).
  *
  * Presentations: each fixture set (compiled from its committed renders, which must equal its
  * committed oracle) and a three-level chain root -> mid -> leaf rendered once with the real
@@ -8,7 +8,8 @@
  * - initial view: the root diagram's box is its nested `<svg>` viewport mapped through its screen
  *   CTM (see `rootBox`). It must lie inside the window, be centred within 3%, and be drawn at its
  *   1200x800 size times min(W/1200, H/800), within 2% (the design space scales uniformly).
- *   Seamless nesting: every nested child wrapper has computed opacity 1 and its own frame (its
+ *   Nesting: every nested child wrapper has computed opacity 0 (S6b asserted 1; since S7 a child
+ *   stays hidden until it is targeted so its parent node shows its label) and its own frame (its
  *   backdrop, the child's viewBox) lies inside the node frame it is fitted into, within 1 px;
  *   there is no `.fullscreen-diagram`.
  * - target: `location.hash` is set; `#camera` must keep opacity 1 at 50, 500 and 1500 ms. After
@@ -24,9 +25,31 @@
  *   ellipse), excluding nested child wrappers and their contents; each node's box is its
  *   `getBBox()` mapped through its own screen CTM (instance CTM times node transforms), so it is
  *   what is drawn, not the plan's estimated node frame (see `targetNodes`).
- * - click (1200x800): a real mouse click on the first root-level node linking to a child sets
- *   that hash and frames it as above; a click on Reset View clears the hash and restores the
- *   initial framing (centred within 3%).
+ * - hidden children (S7; 1200x800 and 800x1200), checked in the root view and at rest in every
+ *   clicked view ("the active diagram"):
+ *   (a) only the target wrapper and the wrappers enclosing it are opaque, all others have computed
+ *   opacity 0; every linking node of the active diagram has a non-empty label box inside the
+ *   window, and its label and all its ancestors have opacity 1 (in the root view a root linking
+ *   node reads "auth", "Example System" or "mid"). Pixel rule: on a screenshot, the
+ *   points of a 9x9 grid over the hidden child's frame (inset 3 px) that lie in the window, in the
+ *   fill of the node's first filled shape and outside its text boxes grown by 3 px (at least 3 of
+ *   them) are all within 12 per channel of that shape's computed fill; a drawn child puts its
+ *   white backdrop and diagram there. Unfilled nodes (the C4 boundary linking to component) are
+ *   checked by their label only (see `evaluateNodeFill`).
+ *   (d) hidden children are inert: `elementFromPoint` at the backdrop centre of every outermost
+ *   hidden wrapper and at the centres of every anchor and `.node` inside it never returns an
+ *   element inside a hidden wrapper, and at the backdrop centre returns the parent node's anchor
+ *   to that child (see `pointerProbes`).
+ * - click (1200x800 and 800x1200): real mouse clicks follow the first link of each active diagram
+ *   from the root to the deepest level (test-diagrams: auth; kassandra-c4: Example, then
+ *   component; three-level: mid, then leaf). Before each click the node must be the topmost link
+ *   at its centre (so the second click proves a revealed child's own links work). An in-page timer
+ *   samples every 50 ms for 1.6 s from the click event: `#camera` stays at opacity 1; the target
+ *   wrapper is below 0.3 at the sample closest to 100 ms, never decreases, and it and its
+ *   enclosing wrappers are 1 at the first sample from 1500 ms (opacity at 100/500/1000/1500 ms is
+ *   reported). Then the hash is the target and the view is framed and nothing is cut off as
+ *   above, and (a) and (d) hold. A click on Reset View clears the hash and restores the initial
+ *   framing (centred within 3%), every child is back at opacity 0 and the root labels show.
  * - hover (kassandra-c4, 1200x800, at the Example zoom): the mouse rests on the root-level node
  *   linking to the target, whose rect encloses the whole view; every outline the hover rule draws
  *   must be `vector-effect: non-scaling-stroke` and at most 4 screen px wide (stroke width times
@@ -56,6 +79,17 @@ import {
 import {
   Box,
   CAMERA_SETTLE_MS,
+  clickAndSample,
+  evaluateLinkLabels,
+  evaluateNodeFill,
+  evaluatePointerProbes,
+  evaluateReveal,
+  evaluateWrapperVisibility,
+  linkLabels,
+  linkNodeCentre,
+  pointerProbes,
+  sampleAt,
+  screenshotPng,
   cameraOpacity,
   CompiledPresentation,
   compilePresentation,
@@ -79,7 +113,6 @@ import {
   overhang,
   resetButtonCentre,
   rootBox,
-  rootLinkNodeCentre,
   screenBoxIn,
   targetNodes,
   WindowSize
@@ -96,6 +129,8 @@ const fixtureSourceDirs: Record<string, string> = {
   'test-diagrams': path.join(repoRoot, 'test-diagrams'),
   'kassandra-c4': path.join(repoRoot, '.kassandra-c4')
 };
+/** Window sizes of the hidden-children checks (S7). */
+const hiddenChildSizes: WindowSize[] = [DESIGN_VIEWPORT, { width: 800, height: 1200 }];
 const windowSizes: WindowSize[] = [
   DESIGN_VIEWPORT,
   { width: 1920, height: 1080 },
@@ -108,6 +143,13 @@ const threeLevelSources: Record<string, string> = {
   root: 'graph TD\n A[Client] --> B(mid)',
   mid: 'graph TD\n M1[Start] --> M2(leaf)',
   leaf: 'graph TD\n L1[x] --> L2[y]'
+};
+
+/** Label text of a root node linking to a child, which the zoomed-out view must show. */
+const rootLinkLabels: Record<string, string> = {
+  'test-diagrams': 'auth',
+  'kassandra-c4': 'Example System',
+  [THREE_LEVEL]: 'mid'
 };
 
 /** Targets per presentation, known when the tests are declared: the fixture oracles' links, and the chain's. */
@@ -244,6 +286,26 @@ describe('presentation camera in a real browser', () => {
     ];
   };
 
+  /**
+   * The view of `activeId` (null: the root) at rest: only the active diagram's wrapper and the
+   * wrappers enclosing it are drawn, its linking nodes show their labels and, where filled, their
+   * own fill over their hidden child, and nothing inside a hidden child takes the pointer.
+   */
+  const hiddenChildFailures = async (t: TestContext, page: Page, activeId: string | null, size: WindowSize) => {
+    const labels = await linkLabels(page, activeId);
+    for (const label of labels) {
+      t.diagnostic(`${activeId ?? 'root'} ${size.width}x${size.height} node "${label.text}": fill ${label.fill}, ${label.probes.length} fill probes`);
+    }
+    const probes = await pointerProbes(page);
+    t.diagnostic(`${activeId ?? 'root'} ${size.width}x${size.height}: ${probes.length} pointer probes in hidden children`);
+    return [
+      ...(await evaluateWrapperVisibility(page, activeId)),
+      ...(activeId === null || labels.length > 0 ? evaluateLinkLabels(labels, size) : []),
+      ...evaluateNodeFill(labels, await screenshotPng(page)),
+      ...evaluatePointerProbes(probes)
+    ];
+  };
+
   for (const name of Object.keys(targetsOf)) {
     for (const size of windowSizes) {
       const sizeName = `${size.width}x${size.height}`;
@@ -290,32 +352,63 @@ describe('presentation camera in a real browser', () => {
       }
     }
 
-    it(`flies ${name} into a clicked node and back with Reset View (1200x800)`, async (t) => {
-      const { compiled } = presentation(name);
-      const target = compiled.diagrams.find(
-        (diagram) => diagram.name === compiled.plan.links.find((link) => link.parentName === compiled.plan.rootName)!.childName
-      )!.targetId;
-      const size = DESIGN_VIEWPORT;
-      await withPage(name, size, `${name}-1200x800-click-${target}`, async (page) => {
-        const nodeCentre = await rootLinkNodeCentre(page, target);
-        assert.ok(nodeCentre, `no root node links to ${target}`);
-        await page.mouse.click(nodeCentre.x, nodeCentre.y);
-        await delay(CAMERA_SETTLE_MS);
-        assert.equal(await page.evaluate(() => location.hash), `#${target}`);
-        assert.deepEqual(await targetFailures(t, page, name, target, size), [], `clicking frames ${target}`);
+    for (const size of hiddenChildSizes) {
+      const sizeName = `${size.width}x${size.height}`;
 
-        const resetCentre = await resetButtonCentre(page);
-        assert.ok(resetCentre, 'no Reset View button');
-        await page.mouse.click(resetCentre.x, resetCentre.y);
-        await delay(CAMERA_SETTLE_MS);
-        assert.ok(['', '#'].includes(await page.evaluate(() => location.hash)), 'Reset View clears the hash');
-        assert.deepEqual(
-          evaluateRootView(await rootBox(page), size, await baselineOf(name)),
-          [],
-          'Reset View restores the initial framing'
-        );
+      it(`shows ${name}-${sizeName}-root node labels over hidden, inert children (S7: no child drawn until clicked)`, async (t) => {
+        await withPage(name, size, `${name}-${sizeName}-root-labels`, async (page) => {
+          const texts = (await linkLabels(page, null)).map((label) => label.text);
+          assert.ok(
+            texts.some((text) => text.includes(rootLinkLabels[name])),
+            `a root linking node reads "${rootLinkLabels[name]}" (labels: ${JSON.stringify(texts)})`
+          );
+          assert.deepEqual(await hiddenChildFailures(t, page, null, size), [], `${name}-${sizeName} root view`);
+        });
       });
-    });
+
+      it(`flies ${name}-${sizeName} into clicked nodes level by level, fading each child in, and back with Reset View`, async (t) => {
+        const caseName = `${name}-${sizeName}-click`;
+        await withPage(name, size, caseName, async (page) => {
+          let active: string | null = null;
+          for (;;) {
+            const next = (await linkLabels(page, active))[0]?.href.slice(1);
+            if (!next) break;
+            const point = await linkNodeCentre(page, active, next);
+            assert.ok(point, `no node of ${active ?? 'the root'} links to ${next}`);
+            const hitHref = await page.evaluate(
+              ({ x, y }) => document.elementFromPoint(x, y)?.closest('a')?.getAttribute('href') ?? null,
+              point
+            );
+            assert.equal(hitHref, `#${next}`, `the node of ${active ?? 'the root'} linking to ${next} is clickable`);
+
+            const samples = await clickAndSample(page, point, next);
+            const timings = [100, 500, 1000, CAMERA_SETTLE_MS]
+              .map((ms) => sampleAt(samples, ms))
+              .map((sample) => (sample ? `${sample.t.toFixed(0)} ms: ${sample.target}` : 'none'));
+            t.diagnostic(`${caseName} ${next} opacity ${timings.join(', ')}`);
+            assert.equal(await page.evaluate(() => location.hash), `#${next}`);
+            assert.deepEqual(evaluateReveal(samples), [], `${next} fades in while the camera stays opaque`);
+            assert.deepEqual(await targetFailures(t, page, name, next, size), [], `clicking frames ${next}`);
+            assert.deepEqual(await hiddenChildFailures(t, page, next, size), [], `${next} view`);
+            if (shotsDir) await page.screenshot({ path: path.join(shotsDir, `${caseName}-${next}.png`) });
+            active = next;
+          }
+          assert.ok(active, `${name} root has no linking node`);
+
+          const resetCentre = await resetButtonCentre(page);
+          assert.ok(resetCentre, 'no Reset View button');
+          await page.mouse.click(resetCentre.x, resetCentre.y);
+          await delay(CAMERA_SETTLE_MS);
+          assert.ok(['', '#'].includes(await page.evaluate(() => location.hash)), 'Reset View clears the hash');
+          assert.deepEqual(
+            evaluateRootView(await rootBox(page), size, await baselineOf(name)),
+            [],
+            'Reset View restores the initial framing'
+          );
+          assert.deepEqual(await hiddenChildFailures(t, page, null, size), [], 'Reset View hides every child again');
+        });
+      });
+    }
   }
 
   const hoverCase = { name: 'kassandra-c4', target: 'diagram-Example System' };
