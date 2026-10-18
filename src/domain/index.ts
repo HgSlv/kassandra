@@ -1,6 +1,5 @@
 export * from './bounds';
 export * from './camera-planner';
-export * from './connector';
 export * from './diagram';
 export * from './frame';
 export * from './link';

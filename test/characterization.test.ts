@@ -3,8 +3,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { BuildPresentation, DiagramEntry, DiagramRenderer, PresentationWriter } from '../src/application';
-import { toDiagramTargetId } from '../src/domain';
-import { CheerioSvgParser, FsDiagramSource, FsLinkManifestSource, SvgPresentationEmitter } from '../src/infrastructure';
+import { Link, PresentationPlan, toDiagramTargetId } from '../src/domain';
+import {
+  CheerioParsedDiagrams,
+  CheerioSvgParser,
+  FsDiagramSource,
+  FsLinkManifestSource,
+  SvgPresentationEmitter
+} from '../src/infrastructure';
 
 interface DiagramSet {
   root: string;
@@ -38,18 +44,33 @@ class CapturingWriter implements PresentationWriter {
   }
 }
 
-async function compile(setName: string, diagramSet: DiagramSet): Promise<string> {
+/** Records the plan's links on their way to the real emitter. */
+class LinkRecordingEmitter extends SvgPresentationEmitter {
+  links: readonly Link[] = [];
+
+  emit(parsed: CheerioParsedDiagrams, plan: PresentationPlan): string {
+    this.links = plan.links;
+    return super.emit(parsed, plan);
+  }
+}
+
+async function compileWithLinks(setName: string, diagramSet: DiagramSet): Promise<{ svg: string; links: readonly Link[] }> {
   const writer = new CapturingWriter();
+  const emitter = new LinkRecordingEmitter();
   await new BuildPresentation({
     source: new FsDiagramSource(sourceDirs[setName]),
     linkManifest: new FsLinkManifestSource(sourceDirs[setName]),
     renderer: new CommittedRenders(setName),
     parser: new CheerioSvgParser(),
-    emitter: new SvgPresentationEmitter(),
+    emitter,
     writer
   }).execute({ rootName: diagramSet.root, outputPath: `${setName}.svg` });
   assert.ok(writer.svg !== undefined, 'nothing was written');
-  return writer.svg;
+  return { svg: writer.svg, links: emitter.links };
+}
+
+async function compile(setName: string, diagramSet: DiagramSet): Promise<string> {
+  return (await compileWithLinks(setName, diagramSet)).svg;
 }
 
 describe('fractal svg compiler characterization', () => {
@@ -80,18 +101,41 @@ describe('presentation svg design space', () => {
   }
 });
 
-describe('presentation svg overlays and reset button', () => {
+describe('presentation svg nesting and reset button', () => {
   const occurrences = (text: string, needle: string): number => text.split(needle).length - 1;
 
-  for (const [setName, diagramSet] of Object.entries(diagramSets)) {
-    it(`emits ${setName} with one overlay per non-root diagram and one Reset View anchor`, async () => {
-      const svg = await compile(setName, diagramSet);
-      const nonRootIds = diagramSet.order.filter((name) => name !== diagramSet.root).map(toDiagramTargetId);
-      for (const targetId of nonRootIds) {
-        assert.equal(occurrences(svg, `id="overlay-${targetId}"`), 1, `overlay-${targetId}`);
+  /** How many copies of each diagram the output holds: one of the root, and per link, one per copy of its parent. */
+  const copiesPerDiagram = (root: string, links: readonly Link[]): Map<string, number> => {
+    const copies = new Map<string, number>([[root, 1]]);
+    const copiesOf = (name: string): number => {
+      if (!copies.has(name)) {
+        copies.set(name, 0);
+        let total = 0;
+        for (const link of links) if (link.childName === name) total += copiesOf(link.parentName);
+        copies.set(name, total);
       }
-      assert.equal(occurrences(svg, 'id="overlay-'), nonRootIds.length);
+      return copies.get(name)!;
+    };
+    for (const link of links) copiesOf(link.childName);
+    return copies;
+  };
+
+  for (const [setName, diagramSet] of Object.entries(diagramSets)) {
+    it(`emits ${setName} without overlays, one wrapper per nested copy and one Reset View anchor`, async () => {
+      const { svg, links } = await compileWithLinks(setName, diagramSet);
+      assert.equal(occurrences(svg, 'fullscreen-diagram'), 0);
+      assert.equal(occurrences(svg, 'overlay-'), 0);
+      assert.equal(occurrences(svg, '<script'), 0);
       assert.equal(occurrences(svg, '<a href="#">'), 1);
+
+      const copies = copiesPerDiagram(diagramSet.root, links);
+      for (const name of diagramSet.order.filter((diagram) => diagram !== diagramSet.root)) {
+        const targetId = toDiagramTargetId(name);
+        const expected = copies.get(name) ?? 0;
+        assert.ok(expected > 0, `${name} is linked`);
+        assert.equal(occurrences(svg, `id="${targetId}"`), expected, targetId);
+        assert.equal(occurrences(svg, `<g id="${targetId}" class="child-diagram"`), expected, `${targetId} wrappers`);
+      }
     });
   }
 });

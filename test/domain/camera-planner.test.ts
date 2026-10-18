@@ -96,7 +96,7 @@ describe('CameraPlanner child placement and frame', () => {
     approx(placement.childWorld.x, 65);
     approx(placement.childWorld.y, 25);
     approx(placement.childWorld.scale, 0.9);
-    assert.deepEqual(placement.backdrop, { x: -10000, y: -10000, width: 20100, height: 20100 });
+    assert.deepEqual(placement.backdrop, child.viewBox);
 
     const { frame, framedBounds } = planner.targetFrame(child, placement.childWorld, false);
     // world size 90x90: min(1200*0.85/90, 800*0.85/90) = 680/90; center = (65, 25) + 50*0.9.
@@ -145,6 +145,7 @@ describe('CameraPlanner child placement and frame', () => {
     approx(leafPlacement.wrapper.translate.x, 155);
     approx(leafPlacement.wrapper.translate.y, 7.5);
     assert.deepEqual(leafPlacement.wrapper.contentOffset, { x: 50, y: 10 });
+    assert.deepEqual(leafPlacement.backdrop, leaf.viewBox);
     // In mid: (155 + 0.45 * 50, 7.5 + 0.45 * 10) = (177.5, 12); in world: (410 + 0.45 * 177.5, 356.5 + 0.45 * 12).
     approx(leafPlacement.childWorld.x, 489.875);
     approx(leafPlacement.childWorld.y, 361.9);
@@ -190,7 +191,7 @@ describe('CameraPlanner child placement and frame', () => {
   });
 });
 
-describe('CameraPlanner focus, root frame and overlays', () => {
+describe('CameraPlanner focus and root frame', () => {
   it('focuses on the group named after the diagram, else the largest group', () => {
     const planner = new CameraPlanner();
     const named = square('Orders', 500, [
@@ -217,16 +218,6 @@ describe('CameraPlanner focus, root frame and overlays', () => {
   it('fits into the injected viewport instead of the design space', () => {
     const planner = new CameraPlanner({ width: 2000, height: 2000 });
     approx(planner.rootFrame(square('large', 4000)).scale, (2000 * ROOT_CAMERA_FIT_PADDING) / 4000);
-  });
-
-  it('pads the overlay view box with minimum margins', () => {
-    const planner = new CameraPlanner();
-    assert.deepEqual(planner.overlayViewBox({ x: 0, y: 0, width: 100, height: 100 }), {
-      x: -96,
-      y: -56,
-      width: 292,
-      height: 276
-    });
   });
 });
 

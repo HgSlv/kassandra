@@ -3,7 +3,7 @@ import { Diagram, DiagramNode } from './diagram';
 import { Frame } from './frame';
 import { normalizeName } from './link-resolver';
 import { Point } from './shape';
-import { DESIGN_VIEWPORT, ViewBox, Viewport } from './viewport';
+import { DESIGN_VIEWPORT, Viewport } from './viewport';
 
 export interface FocusBounds {
   readonly bounds: Bounds;
@@ -58,6 +58,7 @@ export interface ChildPlacement {
   readonly wrapper: ChildWrapperTransform;
   /** The child's coordinates in world space: the parent's world transform composed with the wrapper's. */
   readonly childWorld: WorldTransform;
+  /** The child's own frame, its viewBox, in its own coordinates: drawn behind it so it covers the node. */
   readonly backdrop: Bounds;
 }
 
@@ -75,7 +76,6 @@ export const MIN_CAMERA_SCALE = 0.2;
 export const MAX_LEAF_ZOOM = 10;
 /** Largest scale at which a target with children has its own coordinates drawn in the design space. */
 export const MAX_PARENT_ZOOM = 20;
-const BACKDROP_MARGIN = 10000;
 
 /** Camera translation that brings `frame.center`, zoomed by `frame.scale`, to the centre of `viewport`. */
 export function cameraTranslation(frame: Frame, viewport: Viewport = DESIGN_VIEWPORT): Point {
@@ -85,7 +85,7 @@ export function cameraTranslation(frame: Frame, viewport: Viewport = DESIGN_VIEW
   };
 }
 
-/** Computes child placement, camera frames and overlay windows from diagram geometry. */
+/** Computes child placement and camera frames from diagram geometry. */
 export class CameraPlanner {
   private readonly focusCache = new Map<string, FocusBounds>();
 
@@ -145,18 +145,11 @@ export class CameraPlanner {
       contentOffset: { x: -viewBox.x, y: -viewBox.y }
     };
 
-    const backdrop = {
-      x: viewBox.x - BACKDROP_MARGIN,
-      y: viewBox.y - BACKDROP_MARGIN,
-      width: viewBox.width + BACKDROP_MARGIN * 2,
-      height: viewBox.height + BACKDROP_MARGIN * 2
-    };
-
     return {
       childScale,
       wrapper,
       childWorld: composeWorldTransforms(parent, wrapperAsWorldTransform(wrapper)),
-      backdrop
+      backdrop: { x: viewBox.x, y: viewBox.y, width: viewBox.width, height: viewBox.height }
     };
   }
 
@@ -197,18 +190,5 @@ export class CameraPlanner {
     );
     const viewBox = worldBounds(this.rootWorld(root), root.viewBox);
     return { center: { x: viewBox.x + viewBox.width / 2, y: viewBox.y + viewBox.height / 2 }, scale };
-  }
-
-  /** Padded window used when a diagram is shown full screen as an overlay. */
-  overlayViewBox(base: Bounds): ViewBox {
-    const horizontalPadding = Math.max(base.width * 0.14, 96);
-    const topPadding = Math.max(base.height * 0.04, 56);
-    const bottomPadding = Math.max(base.height * 0.08, 120);
-    return {
-      x: base.x - horizontalPadding,
-      y: base.y - topPadding,
-      width: base.width + horizontalPadding * 2,
-      height: base.height + topPadding + bottomPadding
-    };
   }
 }
