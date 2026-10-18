@@ -144,10 +144,19 @@ describe('dev server end to end (real headless Chrome)', () => {
       await events.next('built');
       const manifestPath = path.join(inputDir, 'kassandra.json');
       const manifest = fs.readFileSync(manifestPath, 'utf8');
-      fs.writeFileSync(manifestPath, manifest.replace('"target": "auth"', '"target": "authh"'));
+      const writeManifestLink = (node: string, target: string) =>
+        fs.writeFileSync(manifestPath, JSON.stringify({ links: [{ diagram: 'main', node, target }] }));
+      writeManifestLink('Client', 'authh');
       const manifestFailed = JSON.parse((await events.next('error')).data);
       assert.match(manifestFailed.message, /^kassandra\.json links\[0\]: target "authh" is not a diagram \(diagrams: auth, main\)$/);
       assert.match(errorLines.at(-1) ?? '', /^build failed: kassandra\.json links\[0\]: target "authh"/);
+
+      writeManifestLink('Client', 'auth');
+      await events.next('built');
+      assert.equal(
+        logLines.at(-1),
+        'Warning: diagram "auth" is linked from 2 nodes (main/Client, main/auth); zooming goes to the first placement'
+      );
 
       fs.writeFileSync(manifestPath, manifest);
       await events.next('built');

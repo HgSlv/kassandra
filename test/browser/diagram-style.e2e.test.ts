@@ -53,7 +53,7 @@ describe('diagram styling in a real browser', () => {
     }
   });
 
-  it('keeps the child styles inside each nested copy of auth (its wrapper carries #diagram-auth)', async () => {
+  it('keeps the child styles inside the nested copy of auth (its wrapper carries #diagram-auth)', async () => {
     const svgPath = path.join(workDir, 'test-diagrams.svg');
     fs.copyFileSync(path.join(repoRoot, 'test', 'fixtures', 'expected', 'test-diagrams.svg'), svgPath);
     const page = await openSvg(browser, svgPath, DESIGN_VIEWPORT);
@@ -64,7 +64,8 @@ describe('diagram styling in a real browser', () => {
           return actor ? getComputedStyle(actor).fill : null;
         })
       );
-      assert.equal(actorFills.length, 2, 'one nested auth per linking node');
+      // One linking node since S6c removed the manifest's Client -> auth link: auth is linked by its node only.
+      assert.equal(actorFills.length, 1, 'one nested auth per linking node');
       // auth's style sets .actor to #ECECFF over the actors' fill="#eaeaea" presentation attribute.
       for (const fill of actorFills) assert.equal(fill, 'rgb(236, 236, 255)');
     } finally {

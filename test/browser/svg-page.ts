@@ -121,7 +121,7 @@ export const TARGET_FILL = CHILD_CAMERA_FIT_PADDING;
 /** Screen pixels a nested child's frame may exceed its node frame by. */
 export const NESTING_TOLERANCE_PX = 1;
 
-export type Check = 'shown' | 'inside' | 'centre' | 'fit' | 'fill' | 'scroll' | 'nesting' | 'opacity' | 'hash';
+export type Check = 'shown' | 'inside' | 'centre' | 'fit' | 'fill' | 'scroll' | 'nesting' | 'opacity' | 'hash' | 'cutoff';
 
 export interface Failure {
   readonly check: Check;
@@ -380,6 +380,87 @@ export function evaluateTargetView(box: Box | null, size: WindowSize): Failure[]
     });
   }
   return failures;
+}
+
+/** How far, as a fraction of the window size per axis, a target node may reach outside the window. */
+export const CUTOFF_TOLERANCE = 0.01;
+
+export interface DrawnNode {
+  /** The node's text, for messages. */
+  readonly label: string;
+  readonly box: Box;
+}
+
+/**
+ * The drawn nodes of the visible instance of `targetId` (the first element with that id, which
+ * `:target` matches and the camera frames), chosen as the parser chooses a diagram's nodes:
+ * its `.node` elements, else every `g` holding non-empty `text`/`foreignObject` text and a rect,
+ * circle, polygon or ellipse. Elements inside a nested child wrapper (`g.child-diagram` below the
+ * instance) and the wrappers themselves are excluded. Each box is the node element's `getBBox()`
+ * (its drawn geometry in its own coordinates, without stroke) mapped corner by corner through the
+ * element's screen CTM, which composes the instance's screen CTM with the node's transforms.
+ */
+export async function targetNodes(page: Page, targetId: string): Promise<DrawnNode[] | null> {
+  return page.evaluate((id) => {
+    const instance = document.getElementById(id);
+    if (!instance) return null;
+    const ownedByInstance = (element: Element): boolean => {
+      for (let current = element.parentElement; current && current !== instance; current = current.parentElement) {
+        if (current.matches('g.child-diagram')) return false;
+      }
+      return !element.matches('g.child-diagram');
+    };
+    const textOf = (element: Element): string =>
+      Array.from(element.querySelectorAll('text, foreignObject'))
+        .map((label) => label.textContent ?? '')
+        .join('')
+        .trim();
+    let nodes = Array.from(instance.querySelectorAll('.node')).filter(ownedByInstance);
+    if (nodes.length === 0) {
+      nodes = Array.from(instance.querySelectorAll('g')).filter(
+        (group) => ownedByInstance(group) && textOf(group) !== '' && group.querySelector('rect, circle, polygon, ellipse') !== null
+      );
+    }
+    return nodes.map((node) => {
+      const graphics = node as unknown as SVGGraphicsElement;
+      const local = graphics.getBBox();
+      const ctm = graphics.getScreenCTM()!;
+      const corners = [
+        new DOMPoint(local.x, local.y),
+        new DOMPoint(local.x + local.width, local.y),
+        new DOMPoint(local.x, local.y + local.height),
+        new DOMPoint(local.x + local.width, local.y + local.height)
+      ].map((corner) => corner.matrixTransform(ctm));
+      const xs = corners.map((corner) => corner.x);
+      const ys = corners.map((corner) => corner.y);
+      const x = Math.min(...xs);
+      const y = Math.min(...ys);
+      return {
+        label: textOf(node).replace(/\s+/g, ' ').slice(0, 40),
+        box: { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }
+      };
+    });
+  }, targetId);
+}
+
+/** Nothing cut off: every drawn node of the target lies inside the window within CUTOFF_TOLERANCE. */
+export function evaluateCutOff(nodes: readonly DrawnNode[] | null, size: WindowSize): Failure[] {
+  if (!nodes) return [{ check: 'shown', detail: 'the target is not in the document' }];
+  if (nodes.length === 0) return [{ check: 'cutoff', detail: 'the target has no nodes' }];
+  const slackX = size.width * CUTOFF_TOLERANCE;
+  const slackY = size.height * CUTOFF_TOLERANCE;
+  return nodes
+    .filter(
+      ({ box }) =>
+        box.x < -slackX ||
+        box.y < -slackY ||
+        box.x + box.width > size.width + slackX ||
+        box.y + box.height > size.height + slackY
+    )
+    .map(({ label, box }) => ({
+      check: 'cutoff' as const,
+      detail: `node "${label}" ${boxText(box)} leaves ${size.width}x${size.height} (tolerance ${percent(CUTOFF_TOLERANCE)})`
+    }));
 }
 
 /** One line of the measured-offsets table. */

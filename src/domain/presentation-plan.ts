@@ -124,3 +124,35 @@ export function findUnlinkedDiagrams(diagrams: readonly Diagram[], plan: Present
     .map((diagram) => diagram.name)
     .filter((name) => name !== plan.rootName && !linkedNames.has(name));
 }
+
+/** A node that places a child diagram: its parent diagram and its first label. */
+export interface LinkPlacement {
+  readonly parentName: string;
+  readonly nodeLabel: string;
+}
+
+/** A child diagram placed in more than one node; the camera zooms to the first placement. */
+export interface RepeatedLink {
+  readonly childName: string;
+  readonly placements: readonly LinkPlacement[];
+}
+
+/**
+ * Child diagrams the plan links from more than one distinct (parent diagram, node label)
+ * placement, in the order of their first link. Nodes of one parent sharing a label count once:
+ * a sequence diagram draws each participant twice, and both copies are the same placement.
+ */
+export function findRepeatedLinks(diagrams: readonly Diagram[], plan: PresentationPlan): RepeatedLink[] {
+  const catalog = new Map(diagrams.map((diagram) => [diagram.name, diagram]));
+  const placementsByChild = new Map<string, Map<string, LinkPlacement>>();
+  for (const { parentName, nodeIndex, childName } of plan.links) {
+    const nodeLabel = catalog.get(parentName)?.nodes[nodeIndex]?.labels[0] ?? `node ${nodeIndex}`;
+    const placements = placementsByChild.get(childName) ?? new Map<string, LinkPlacement>();
+    placements.set(JSON.stringify([parentName, nodeLabel]), { parentName, nodeLabel });
+    placementsByChild.set(childName, placements);
+  }
+  return Array.from(placementsByChild, ([childName, placements]) => ({
+    childName,
+    placements: Array.from(placements.values())
+  })).filter(({ placements }) => placements.length > 1);
+}

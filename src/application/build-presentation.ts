@@ -1,4 +1,4 @@
-import { findUnlinkedDiagrams, planPresentation, resolveLinkManifest } from '../domain';
+import { findRepeatedLinks, findUnlinkedDiagrams, planPresentation, RepeatedLink, resolveLinkManifest } from '../domain';
 import {
   BuildProgress,
   DiagramRenderer,
@@ -26,9 +26,14 @@ export interface BuildPresentationRequest {
 }
 
 export interface BuildPresentationResult {
-  /** Non-fatal problems, such as diagrams no node links to. */
+  /** Non-fatal problems: diagrams no node links to, and diagrams linked from several nodes. */
   readonly warnings: readonly string[];
 }
+
+const repeatedLinkWarning = ({ childName, placements }: RepeatedLink): string =>
+  `diagram "${childName}" is linked from ${placements.length} nodes (${placements
+    .map(({ parentName, nodeLabel }) => `${parentName}/${nodeLabel}`)
+    .join(', ')}); zooming goes to the first placement`;
 
 /** Renders every diagram, links them into one zoomable presentation and writes it out. */
 export class BuildPresentation<TParsed extends ParsedDiagrams> {
@@ -54,9 +59,12 @@ export class BuildPresentation<TParsed extends ParsedDiagrams> {
 
     await writer.write(request.outputPath, svg);
 
-    const warnings = findUnlinkedDiagrams(parsed.diagrams, plan).map(
-      (name) => `diagram "${name}" is not linked from any node and will not be reachable`
-    );
+    const warnings = [
+      ...findUnlinkedDiagrams(parsed.diagrams, plan).map(
+        (name) => `diagram "${name}" is not linked from any node and will not be reachable`
+      ),
+      ...findRepeatedLinks(parsed.diagrams, plan).map(repeatedLinkWarning)
+    ];
     return { warnings };
   }
 }

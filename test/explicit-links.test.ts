@@ -74,6 +74,19 @@ describe('explicit links on a sequence-diagram-like set', () => {
     assert.deepEqual(warnings, []);
   });
 
+  it('warns when a child is linked from several distinct nodes, naming each placement', async () => {
+    const { svg, warnings } = await buildSet({
+      links: [
+        { diagram: 'main', node: 'Server', target: 'login' },
+        { diagram: 'main', node: 'User', target: 'login' }
+      ]
+    });
+    assert.equal(anchorsTo(svg, 'diagram-login'), 4);
+    assert.deepEqual(warnings, [
+      'diagram "login" is linked from 2 nodes (main/User, main/Server); zooming goes to the first placement'
+    ]);
+  });
+
   it('links nothing without a manifest and warns that the child is unreachable', async () => {
     const { svg, warnings } = await buildSet(undefined);
     assert.equal(anchorsTo(svg, 'diagram-login'), 0);

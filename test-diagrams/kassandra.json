@@ -1,5 +1,1 @@
-{
-  "links": [
-    { "diagram": "main", "node": "Client", "target": "auth" }
-  ]
-}
+{ "links": [] }

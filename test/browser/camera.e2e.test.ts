@@ -18,6 +18,12 @@
  *   area (CHILD_CAMERA_FIT_PADDING) within 2% along their limiting dimension (`designAreaFill`: the
  *   design area is the 1200x800 space scaled by `designScale`, so in 800x1200 it is 800x533; the
  *   window fill is reported next to it).
+ *   Nothing cut off: every drawn node of the target's visible instance (the first `#<id>`) lies
+ *   inside the window within 1% of its size per axis. The nodes are chosen in the browser as the
+ *   parser chooses them (`.node` elements, else every `g` with text and a rect/circle/polygon/
+ *   ellipse), excluding nested child wrappers and their contents; each node's box is its
+ *   `getBBox()` mapped through its own screen CTM (instance CTM times node transforms), so it is
+ *   what is drawn, not the plan's estimated node frame (see `targetNodes`).
  * - click (1200x800): a real mouse click on the first root-level node linking to a child sets
  *   that hash and frames it as above; a click on Reset View clears the hash and restores the
  *   initial framing (centred within 3%).
@@ -58,6 +64,7 @@ import {
   diagramTargets,
   evaluateNesting,
   evaluateRootView,
+  evaluateCutOff,
   evaluateTargetView,
   Failure,
   framedBoundsOf,
@@ -74,6 +81,7 @@ import {
   rootBox,
   rootLinkNodeCentre,
   screenBoxIn,
+  targetNodes,
   WindowSize
 } from './svg-page';
 
@@ -229,7 +237,11 @@ describe('presentation camera in a real browser', () => {
   const targetFailures = async (t: TestContext, page: Page, name: string, target: string, size: WindowSize) => {
     const box = await screenBoxIn(page, target, framedBoundsOf(presentation(name).compiled, target));
     if (box) t.diagnostic(`${name} ${size.width}x${size.height} ${target}: ${describeTargetView(box, size)}`);
-    return [...evaluateTargetView(box, size), ...(await scrollFailures(page))];
+    return [
+      ...evaluateTargetView(box, size),
+      ...evaluateCutOff(await targetNodes(page, target), size),
+      ...(await scrollFailures(page))
+    ];
   };
 
   for (const name of Object.keys(targetsOf)) {
