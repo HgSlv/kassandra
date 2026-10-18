@@ -1,3 +1,5 @@
+import type { Matrix } from './transform';
+
 export interface Point {
   readonly x: number;
   readonly y: number;
@@ -7,17 +9,12 @@ export interface Point {
 export interface ShapeData {
   readonly tag: string | undefined;
   readonly attributes: Readonly<Record<string, string | undefined>>;
+  /**
+   * Maps the shape's attribute coordinates into the coordinate system it is read in (its own
+   * and its ancestors' transforms, composed); absent when that is the identity.
+   */
+  readonly transform?: Matrix;
 }
 
 export const readNumber = (shape: ShapeData, name: string, defaultValue: string): number =>
   parseFloat(shape.attributes[name] || defaultValue);
-
-export function parseTranslate(transform: string | undefined): Point {
-  if (transform) {
-    const match = transform.match(/translate\(([^,]+)[,\s]+([^)]+)\)/);
-    if (match) {
-      return { x: parseFloat(match[1]), y: parseFloat(match[2]) };
-    }
-  }
-  return { x: 0, y: 0 };
-}

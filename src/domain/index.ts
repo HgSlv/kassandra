@@ -8,4 +8,5 @@ export * from './link-manifest';
 export * from './link-resolver';
 export * from './presentation-plan';
 export * from './shape';
+export * from './transform';
 export * from './viewport';

@@ -2,13 +2,19 @@ import * as fs from 'fs-extra';
 import * as path from 'path';
 import * as cheerio from 'cheerio';
 import type { Cheerio, CheerioAPI } from 'cheerio';
-import type { Element } from 'domhandler';
+import { isTag } from 'domhandler';
+import type { AnyNode, Element } from 'domhandler';
 import { ParsedDiagrams, SvgParser } from '../application';
 import {
+  composeMatrices,
   createDiagram,
   Diagram,
   GroupSnapshot,
+  IDENTITY_MATRIX,
+  isIdentityMatrix,
+  Matrix,
   NodeSnapshot,
+  parseTransform,
   parseViewBox,
   ShapeData,
   toDiagramTargetId
@@ -29,17 +35,40 @@ const MAIN_SHAPE_SELECTOR = '.label-container, .basic, rect, circle, polygon, el
 const FRAME_SHAPE_SELECTOR = '.label-container, .basic, rect, circle, polygon';
 const LABEL_SELECTOR = 'text tspan, text, foreignObject';
 
-export function toShapeData(element: Cheerio<Element>): ShapeData {
+const CONTENT_SHAPE_TAGS = ['rect', 'circle', 'ellipse', 'polygon'];
+/** Containers whose shapes are templates, not drawn where their coordinates say. */
+const TEMPLATE_CONTAINER_SELECTOR = 'defs, marker, symbol';
+
+/**
+ * Maps `element`'s own coordinates into those of its ancestor `container`: the `transform`
+ * attributes of `element` and of every ancestor below `container`, composed.
+ */
+function transformInto(element: Element, container: Element): Matrix {
+  let matrix = IDENTITY_MATRIX;
+  let current: Element | null = element;
+  while (current && current !== container) {
+    matrix = composeMatrices(parseTransform(current.attribs.transform), matrix);
+    const parent: AnyNode | null = current.parent;
+    current = parent && isTag(parent) ? parent : null;
+  }
+  return matrix;
+}
+
+/** The shape's tag and attributes; with `container`, also how its coordinates map into that container's. */
+export function toShapeData(element: Cheerio<Element>, container?: Element): ShapeData {
   const attributes: Record<string, string> = {};
   const raw = element.attr();
   if (raw) Object.assign(attributes, raw);
   const tagName: string | undefined = element.prop('tagName');
-  return { tag: tagName?.toLowerCase(), attributes };
+  const shape = { tag: tagName?.toLowerCase(), attributes };
+  if (!container) return shape;
+  const transform = transformInto(element[0], container);
+  return isIdentityMatrix(transform) ? shape : { ...shape, transform };
 }
 
-function firstShape(element: Cheerio<Element>, selector: string): ShapeData | null {
+function firstShape(element: Cheerio<Element>, selector: string, container?: Element): ShapeData | null {
   const shape = element.find(selector).first();
-  return shape.length > 0 ? toShapeData(shape) : null;
+  return shape.length > 0 ? toShapeData(shape, container) : null;
 }
 
 function labelTexts($: CheerioAPI, element: Cheerio<Element>): string[] {
@@ -68,13 +97,13 @@ function findDiagramNodes($: CheerioAPI, root: Cheerio<Element>): Element[] {
     .toArray();
 }
 
-function snapshotNode($: CheerioAPI, element: Element): NodeSnapshot {
+function snapshotNode($: CheerioAPI, root: Cheerio<Element>, element: Element): NodeSnapshot {
   const node = $(element);
   return {
     labelTexts: labelTexts($, node),
-    frameShape: firstShape(node, FRAME_SHAPE_SELECTOR),
+    frameShape: firstShape(node, FRAME_SHAPE_SELECTOR, element),
     foreignObject: firstShape(node, 'foreignObject'),
-    transform: node.attr('transform')
+    transform: transformInto(element, root[0])
   };
 }
 
@@ -82,18 +111,19 @@ function snapshotGroups($: CheerioAPI, root: Cheerio<Element>): GroupSnapshot[] 
   const groups: GroupSnapshot[] = [];
   root.find('g').each((_, el) => {
     const group = $(el);
-    const shape = firstShape(group, MAIN_SHAPE_SELECTOR);
+    const shape = firstShape(group, MAIN_SHAPE_SELECTOR, root[0]);
     if (shape) groups.push({ shape, labelTexts: labelTexts($, group) });
   });
   return groups;
 }
 
 function contentShapes($: CheerioAPI, root: Cheerio<Element>): ShapeData[] {
-  return ['rect', 'circle', 'ellipse'].flatMap((tag) =>
+  return CONTENT_SHAPE_TAGS.flatMap((tag) =>
     root
       .find(tag)
       .toArray()
-      .map((el) => toShapeData($(el)))
+      .filter((el) => $(el).closest(TEMPLATE_CONTAINER_SELECTOR).length === 0)
+      .map((el) => toShapeData($(el), root[0]))
   );
 }
 
@@ -128,7 +158,7 @@ export class CheerioSvgParser implements SvgParser<CheerioParsedDiagrams> {
           name,
           viewBox,
           contentShapes: contentShapes($, root),
-          nodes: nodeElements.map((element) => snapshotNode($, element)),
+          nodes: nodeElements.map((element) => snapshotNode($, root, element)),
           groups: snapshotGroups($, root)
         })
       );

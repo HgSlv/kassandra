@@ -1,4 +1,5 @@
 import { readNumber, ShapeData } from './shape';
+import { applyMatrix, Matrix } from './transform';
 
 export interface Bounds {
   readonly x: number;
@@ -65,7 +66,7 @@ function polygonBounds(points: string | undefined, rules: ShapeReadingRules): Bo
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 }
 
-function fromShape(shape: ShapeData, rules: ShapeReadingRules = STRICT_SHAPE_RULES): Bounds | null {
+function fromShapeAttributes(shape: ShapeData, rules: ShapeReadingRules): Bounds | null {
   if (shape.tag === 'rect') {
     return {
       x: readNumber(shape, 'x', '0'),
@@ -97,6 +98,39 @@ function fromShape(shape: ShapeData, rules: ShapeReadingRules = STRICT_SHAPE_RUL
   return null;
 }
 
+/** Box of the shape in the coordinate system it is read in: its attribute box mapped by `shape.transform`. */
+function fromShape(shape: ShapeData, rules: ShapeReadingRules = STRICT_SHAPE_RULES): Bounds | null {
+  const box = fromShapeAttributes(shape, rules);
+  return box && shape.transform ? transformed(box, shape.transform) : box;
+}
+
+/** Smallest box enclosing `box` mapped by `matrix`; exact (no corner round trip) for axis-aligned matrices. */
+function transformed({ x, y, width, height }: Bounds, matrix: Matrix): Bounds {
+  if (matrix.b === 0 && matrix.c === 0) {
+    const mappedX = matrix.a * x + matrix.e;
+    const mappedY = matrix.d * y + matrix.f;
+    const mappedWidth = matrix.a * width;
+    const mappedHeight = matrix.d * height;
+    return {
+      x: mappedWidth < 0 ? mappedX + mappedWidth : mappedX,
+      y: mappedHeight < 0 ? mappedY + mappedHeight : mappedY,
+      width: Math.abs(mappedWidth),
+      height: Math.abs(mappedHeight)
+    };
+  }
+  const corners = [
+    { x, y },
+    { x: x + width, y },
+    { x, y: y + height },
+    { x: x + width, y: y + height }
+  ].map((corner) => applyMatrix(matrix, corner));
+  const xs = corners.map((corner) => corner.x);
+  const ys = corners.map((corner) => corner.y);
+  const minX = Math.min(...xs);
+  const minY = Math.min(...ys);
+  return { x: minX, y: minY, width: Math.max(...xs) - minX, height: Math.max(...ys) - minY };
+}
+
 /** Smallest box enclosing every finite input box, or null when there is none. */
 function enclosing(boxes: Iterable<Bounds>): Bounds | null {
   let minX = Infinity;
@@ -123,7 +157,7 @@ function union(first: Bounds, second: Bounds): Bounds | null {
   return enclosing([first, second]);
 }
 
-/** Bounds of the content shapes (rect, circle, ellipse), or the fallback when none is finite. */
+/** Bounds of the content shapes, or the fallback when none is finite. */
 function ofContent(shapes: readonly ShapeData[], fallback: Bounds): Bounds {
   const boxes: Bounds[] = [];
   for (const shape of shapes) {
@@ -150,4 +184,4 @@ function ofNodeFrame(frameShape: ShapeData | null, foreignObject: ShapeData | nu
 
 const area = (box: Bounds): number => box.width * box.height;
 
-export const Bounds = { fromShape, enclosing, union, ofContent, ofNodeFrame, area };
+export const Bounds = { fromShape, transformed, enclosing, union, ofContent, ofNodeFrame, area };

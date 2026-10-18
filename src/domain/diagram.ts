@@ -1,12 +1,15 @@
 import { Bounds } from './bounds';
-import { parseTranslate, Point, ShapeData } from './shape';
+import { Point, ShapeData } from './shape';
+import { linearPart, Matrix } from './transform';
 import { ViewBox } from './viewport';
 
 /** A node that may link to a child diagram; `index` is its position in the diagram's node list. */
 export interface DiagramNode {
   readonly index: number;
   readonly labels: readonly string[];
+  /** The node's frame in diagram units, relative to `translate`. */
   readonly frame: Bounds;
+  /** Where the node's own origin lies in the diagram's coordinate system. */
   readonly translate: Point;
 }
 
@@ -27,10 +30,11 @@ export interface Diagram {
 
 export interface NodeSnapshot {
   readonly labelTexts: readonly string[];
-  /** First of `.label-container, .basic, rect, circle, polygon`. */
+  /** First of `.label-container, .basic, rect, circle, polygon`, read in the node's own coordinates. */
   readonly frameShape: ShapeData | null;
   readonly foreignObject: ShapeData | null;
-  readonly transform: string | undefined;
+  /** Maps the node's own coordinates into the diagram's (its own and its ancestors' transforms). */
+  readonly transform: Matrix;
 }
 
 export interface GroupSnapshot {
@@ -43,10 +47,10 @@ export interface GroupSnapshot {
 export interface DiagramSnapshot {
   readonly name: string;
   readonly viewBox: ViewBox;
-  /** Every rect, circle and ellipse in the diagram. */
+  /** Every drawn rect, circle, ellipse and polygon, read in the diagram's coordinates. */
   readonly contentShapes: readonly ShapeData[];
   readonly nodes: readonly NodeSnapshot[];
-  /** Every group that contains a shape, in document order. */
+  /** Every group that contains a shape (read in the diagram's coordinates), in document order. */
   readonly groups: readonly GroupSnapshot[];
 }
 
@@ -72,8 +76,8 @@ export function createDiagram(snapshot: DiagramSnapshot): Diagram {
   const nodes = snapshot.nodes.map((node, index): DiagramNode => ({
     index,
     labels: toLabelCandidates(node.labelTexts),
-    frame: Bounds.ofNodeFrame(node.frameShape, node.foreignObject),
-    translate: parseTranslate(node.transform)
+    frame: Bounds.transformed(Bounds.ofNodeFrame(node.frameShape, node.foreignObject), linearPart(node.transform)),
+    translate: { x: node.transform.e, y: node.transform.f }
   }));
 
   const groups: DiagramGroup[] = [];

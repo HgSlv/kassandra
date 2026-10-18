@@ -1,0 +1,56 @@
+import { after, before, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Diagram } from '../src/domain';
+import { CheerioSvgParser } from '../src/infrastructure';
+
+/**
+ * Nested transforms around a node and a plain rect, plus a marker circle that must not count:
+ * - node rect: translate(100, 50) scale(2) translate(10, 10) maps (-5, -5)..(5, 5) to (110, 60)..(130, 80);
+ * - plain rect: translate(100, 50) matrix(1 0 0 1 50 0) maps (0, 0)..(20, 20) to (150, 50)..(170, 70).
+ */
+const NESTED_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+  <defs><marker id="dot"><circle cx="5" cy="5" r="5"/></marker></defs>
+  <g transform="translate(100, 50)">
+    <g transform="scale(2)">
+      <g class="node" transform="translate(10, 10)">
+        <rect class="label-container" x="-5" y="-5" width="10" height="10"/>
+        <text>child</text>
+      </g>
+    </g>
+    <g transform="matrix(1 0 0 1 50 0)"><rect x="0" y="0" width="20" height="20"/></g>
+  </g>
+</svg>`;
+
+describe('CheerioSvgParser geometry', () => {
+  let workDir: string;
+  let diagram: Diagram;
+
+  before(async () => {
+    workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-parser-'));
+    const svgPath = path.join(workDir, 'nested.svg');
+    fs.writeFileSync(svgPath, NESTED_SVG);
+    const parsed = await new CheerioSvgParser().parse([svgPath]);
+    diagram = parsed.diagrams[0];
+  });
+
+  after(() => {
+    if (workDir) fs.rmSync(workDir, { recursive: true, force: true });
+  });
+
+  it('reads content bounds in the diagram coordinates, leaving out marker shapes', () => {
+    assert.deepEqual(diagram.contentBounds, { x: 110, y: 50, width: 60, height: 30 });
+  });
+
+  it('places the node frame through every enclosing transform', () => {
+    const [node] = diagram.nodes;
+    assert.deepEqual(node.translate, { x: 120, y: 70 });
+    assert.deepEqual(node.frame, { x: -10, y: -10, width: 20, height: 20 });
+  });
+
+  it('reads group focus bounds in the diagram coordinates', () => {
+    assert.deepEqual(diagram.groups[0].bounds, { x: 110, y: 60, width: 20, height: 20 });
+  });
+});
