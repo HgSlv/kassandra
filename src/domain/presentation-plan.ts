@@ -33,6 +33,8 @@ export type PlanStep = AnchorStep | ChildWrapperStep;
  */
 export interface CameraRule {
   readonly targetId: string;
+  /** The diagram the camera zooms to, for the title shown while it is the target. */
+  readonly diagramName: string;
   readonly frame: Frame;
   /** The bounds the frame fits, in the target diagram's own coordinates. */
   readonly framedBounds: Bounds;
@@ -101,7 +103,7 @@ export function planPresentation(
         backdrop: placement.backdrop
       });
       if (!cameraRules.some((rule) => rule.targetId === targetId)) {
-        cameraRules.push({ targetId, ...camera.targetFrame(childDiagram, placement.childWorld, childHasChildren) });
+        cameraRules.push({ targetId, diagramName: childName, ...camera.targetFrame(childDiagram, placement.childWorld, childHasChildren) });
       }
     }
   };

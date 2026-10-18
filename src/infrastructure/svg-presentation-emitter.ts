@@ -55,7 +55,7 @@ function baseCss(plan: PresentationPlan): string {
     .child-diagram:target,
     .child-diagram:has(:target) {
       opacity: 1;
-      transition: opacity 0.6s ease 0.35s;
+      transition: opacity 0.35s ease 0.05s;
     }
     .child-diagram:target a,
     .child-diagram:target a *,
@@ -74,17 +74,105 @@ function baseCss(plan: PresentationPlan): string {
       vector-effect: non-scaling-stroke;
     }
     ${plan.cameraRules.map(cameraRuleCss).join('\n')}
+    #master-svg > a[href="#"], .nav-title {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+    #master-svg:has(.child-diagram:target) > a[href="#"] {
+      opacity: 1;
+      pointer-events: all;
+    }
+    .nav-reset-hit {
+      fill: transparent;
+      transition: fill 0.15s ease;
+    }
+    .nav-reset-icon {
+      fill: none;
+      stroke: #6b6b80;
+      stroke-width: 1.75px;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: stroke 0.15s ease;
+    }
+    #master-svg > a[href="#"]:hover .nav-reset-hit { fill: #ececff; }
+    #master-svg > a[href="#"]:hover .nav-reset-icon { stroke: #5b3fa6; }
+    .nav-title rect {
+      fill: rgba(255, 255, 255, 0.94);
+      stroke: #e2e2ea;
+      stroke-width: 1px;
+    }
+    .nav-title line { stroke: #e2e2ea; stroke-width: 1px; }
+    .nav-title text {
+      font-family: ${NAV_FONT};
+      font-size: ${NAV_FONT_SIZE}px;
+      font-weight: 600;
+      fill: #3a3a4c;
+    }
+    ${plan.cameraRules.map(titleRuleCss).join('\n')}
   `;
 }
 
+const NAV_FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
+const NAV_FONT_SIZE = 15;
+
+/**
+ * The navigation bar: a pill in the top-left corner of the design space, holding a back button and
+ * the title. The design space stays at the top of the window except on tall windows.
+ */
+const NAV_BAR = { x: 14, y: 14, height: 40, buttonInset: 4, titleX: 67, endPadding: 18 } as const;
+
+/**
+ * A round back button at the left end of the navigation bar, shown only while a child diagram is
+ * the target; its rect is the hit area.
+ */
+const BUTTON_ORIGIN = { x: NAV_BAR.x + NAV_BAR.buttonInset, y: NAV_BAR.y + NAV_BAR.buttonInset };
 const RESET_BUTTON = `
     <a href="#">
-      <g transform="translate(20, 20)">
-        <rect width="100" height="40" rx="5" fill="#fff" stroke="#ccc" />
-        <text x="50" y="25" text-anchor="middle" font-family="sans-serif" font-size="14">Reset View</text>
-      </g>
+      <title>Back to overview</title>
+      <rect class="nav-reset-hit" x="${BUTTON_ORIGIN.x}" y="${BUTTON_ORIGIN.y}" width="32" height="32" rx="16" />
+      <path class="nav-reset-icon" transform="translate(${BUTTON_ORIGIN.x}, ${BUTTON_ORIGIN.y})" d="M18.5 10.5 L13 16 L18.5 21.5" />
     </a>
   `;
+
+const escapeXml = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/**
+ * A generous estimate of the title's width in the system UI font: SVG cannot size the pill to its
+ * text, and the end padding absorbs the difference between fonts.
+ */
+const estimatedTitleWidth = (title: string): number =>
+  NAV_FONT_SIZE *
+  Array.from(title).reduce((em, char) => {
+    if (/[ilj.,:;'|!\s]/.test(char)) return em + 0.3;
+    if (/[frt\-()]/.test(char)) return em + 0.4;
+    if (/[mwMW]/.test(char)) return em + 0.88;
+    if (/[A-Z]/.test(char)) return em + 0.7;
+    return em + 0.6;
+  }, 0);
+
+/**
+ * The navigation bar of every zoom target: a pill behind the back button holding the target's
+ * title, shown while that target is selected.
+ */
+const titleElements = (rules: readonly CameraRule[]): string =>
+  rules
+    .map((rule, index) => {
+      const { x, y, height, titleX, endPadding } = NAV_BAR;
+      const width = titleX - x + estimatedTitleWidth(rule.diagramName) + endPadding;
+      const dividerX = titleX - 10;
+      return (
+        `<g class="nav-title nav-title-${index}">` +
+        `<rect x="${x}" y="${y}" width="${Math.round(width)}" height="${height}" rx="${height / 2}" />` +
+        `<line x1="${dividerX}" y1="${y + 11}" x2="${dividerX}" y2="${y + height - 11}" />` +
+        `<text x="${titleX}" y="${y + height / 2 + 5}">${escapeXml(rule.diagramName)}</text>` +
+        `</g>`
+      );
+    })
+    .join('');
+
+const titleRuleCss = ({ targetId }: CameraRule, index: number): string =>
+  `#master-svg:has(#${targetId}:target) .nav-title-${index} { opacity: 1; }`;
 
 /** Applies a presentation plan to the parsed diagram documents and serializes the master SVG. */
 export class SvgPresentationEmitter implements PresentationEmitter<CheerioParsedDiagrams> {
@@ -115,6 +203,7 @@ export class SvgPresentationEmitter implements PresentationEmitter<CheerioParsed
     camera.append(documentOf(plan.rootName).root);
     masterSvg.append(camera);
 
+    masterSvg.append(finalSvg(titleElements(plan.cameraRules)));
     masterSvg.append(finalSvg(RESET_BUTTON));
 
     return finalSvg.html();
