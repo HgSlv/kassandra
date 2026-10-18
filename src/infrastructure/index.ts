@@ -1,3 +1,4 @@
+export * from './caching-renderer';
 export * from './cheerio-svg-parser';
 export * from './fs-diagram-source';
 export * from './fs-presentation-writer';
