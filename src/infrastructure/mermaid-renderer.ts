@@ -1,26 +1,39 @@
-import { exec } from 'child_process';
-import { promisify } from 'util';
 import * as path from 'path';
 import * as fs from 'fs-extra';
+import type { LaunchOptions } from 'puppeteer';
 import { DiagramEntry, DiagramRenderer } from '../application';
 
-const execAsync = promisify(exec);
+export interface MermaidRendererOptions {
+  /** Puppeteer launch options, merged over mermaid-cli's own default of `headless: 'shell'`. */
+  readonly puppeteerConfig?: LaunchOptions;
+}
 
-/** Renders each diagram with mermaid-cli into `outputDir/<name>.svg`. */
+/** Renders every diagram with mermaid-cli in one shared headless browser into `outputDir/<name>.svg`. */
 export class MermaidRenderer implements DiagramRenderer {
-  constructor(private readonly outputDir: string) {}
+  constructor(
+    private readonly outputDir: string,
+    private readonly options: MermaidRendererOptions = {}
+  ) {}
 
   async render(entries: readonly DiagramEntry[]): Promise<string[]> {
     await fs.ensureDir(this.outputDir);
-    const generatedSvgs: string[] = [];
+    // mermaid-cli is ESM-only; with module Node16 tsc emits a real import() here, not a require().
+    const { renderMermaid } = await import('@mermaid-js/mermaid-cli');
+    const { default: puppeteer } = await import('puppeteer');
 
-    for (const entry of entries) {
-      const outputPath = path.join(this.outputDir, `${entry.name}.svg`);
-      // npx mmdc resolves the locally installed mermaid-cli.
-      await execAsync(`npx mmdc -i "${entry.path}" -o "${outputPath}" -b transparent`);
-      generatedSvgs.push(outputPath);
+    const browser = await puppeteer.launch({ headless: 'shell', ...this.options.puppeteerConfig });
+    try {
+      const generatedSvgs: string[] = [];
+      for (const entry of entries) {
+        const definition = await fs.readFile(entry.path, 'utf-8');
+        const { data } = await renderMermaid(browser, definition, 'svg', { backgroundColor: 'transparent' });
+        const outputPath = path.join(this.outputDir, `${entry.name}.svg`);
+        await fs.writeFile(outputPath, Buffer.from(data));
+        generatedSvgs.push(outputPath);
+      }
+      return generatedSvgs;
+    } finally {
+      await browser.close();
     }
-
-    return generatedSvgs;
   }
 }

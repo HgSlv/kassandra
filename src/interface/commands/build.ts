@@ -31,6 +31,10 @@ export default class Build extends Command {
       description: 'Name of the root diagram file (without extension)',
       default: 'main',
     }),
+    'puppeteer-config': Flags.string({
+      char: 'p',
+      description: 'Puppeteer launch options JSON, e.g. {"args":["--no-sandbox"]}',
+    }),
   };
 
   async run(): Promise<void> {
@@ -39,11 +43,15 @@ export default class Build extends Command {
     const outputFile = path.resolve(flags.output);
     const tempDir = path.join(process.cwd(), '.kassandra-temp');
 
+    const puppeteerConfig = flags['puppeteer-config']
+      ? await fs.readJson(path.resolve(flags['puppeteer-config']))
+      : undefined;
+
     this.log(`Building interactive SVG from ${inputDir}...`);
 
     const buildPresentation = new BuildPresentation({
       source: new FsDiagramSource(inputDir),
-      renderer: new MermaidRenderer(tempDir),
+      renderer: new MermaidRenderer(tempDir, { puppeteerConfig }),
       parser: new CheerioSvgParser(),
       emitter: new SvgPresentationEmitter(),
       writer: new FsPresentationWriter(),

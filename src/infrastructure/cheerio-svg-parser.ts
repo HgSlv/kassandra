@@ -1,6 +1,8 @@
 import * as fs from 'fs-extra';
 import * as path from 'path';
 import * as cheerio from 'cheerio';
+import type { Cheerio, CheerioAPI } from 'cheerio';
+import type { Element } from 'domhandler';
 import { ParsedDiagrams, SvgParser } from '../application';
 import {
   createDiagram,
@@ -14,9 +16,9 @@ import {
 
 /** A parsed diagram document: its cheerio root, `<svg>` element and node elements by index. */
 export interface DiagramDocument {
-  readonly $: cheerio.Root;
-  readonly root: cheerio.Cheerio;
-  readonly nodeElements: readonly cheerio.Element[];
+  readonly $: CheerioAPI;
+  readonly root: Cheerio<Element>;
+  readonly nodeElements: readonly Element[];
 }
 
 export interface CheerioParsedDiagrams extends ParsedDiagrams {
@@ -27,7 +29,7 @@ const MAIN_SHAPE_SELECTOR = '.label-container, .basic, rect, circle, polygon, el
 const FRAME_SHAPE_SELECTOR = '.label-container, .basic, rect, circle, polygon';
 const LABEL_SELECTOR = 'text tspan, text, foreignObject';
 
-export function toShapeData(element: cheerio.Cheerio): ShapeData {
+export function toShapeData(element: Cheerio<Element>): ShapeData {
   const attributes: Record<string, string> = {};
   const raw = element.attr();
   if (raw) Object.assign(attributes, raw);
@@ -35,12 +37,12 @@ export function toShapeData(element: cheerio.Cheerio): ShapeData {
   return { tag: tagName?.toLowerCase(), attributes };
 }
 
-function firstShape(element: cheerio.Cheerio, selector: string): ShapeData | null {
+function firstShape(element: Cheerio<Element>, selector: string): ShapeData | null {
   const shape = element.find(selector).first();
   return shape.length > 0 ? toShapeData(shape) : null;
 }
 
-function labelTexts($: cheerio.Root, element: cheerio.Cheerio): string[] {
+function labelTexts($: CheerioAPI, element: Cheerio<Element>): string[] {
   const texts: string[] = element
     .find(LABEL_SELECTOR)
     .map((_, el) => $(el).text())
@@ -49,7 +51,7 @@ function labelTexts($: cheerio.Root, element: cheerio.Cheerio): string[] {
 }
 
 /** Flowchart `.node` elements, else groups that hold both text and a shape. */
-function findDiagramNodes($: cheerio.Root, root: cheerio.Cheerio): cheerio.Element[] {
+function findDiagramNodes($: CheerioAPI, root: Cheerio<Element>): Element[] {
   const flowchartNodes = root.find('.node');
   if (flowchartNodes.length > 0) {
     return flowchartNodes.toArray();
@@ -66,7 +68,7 @@ function findDiagramNodes($: cheerio.Root, root: cheerio.Cheerio): cheerio.Eleme
     .toArray();
 }
 
-function snapshotNode($: cheerio.Root, element: cheerio.Element): NodeSnapshot {
+function snapshotNode($: CheerioAPI, element: Element): NodeSnapshot {
   const node = $(element);
   return {
     labelTexts: labelTexts($, node),
@@ -77,7 +79,7 @@ function snapshotNode($: cheerio.Root, element: cheerio.Element): NodeSnapshot {
   };
 }
 
-function snapshotGroups($: cheerio.Root, root: cheerio.Cheerio): GroupSnapshot[] {
+function snapshotGroups($: CheerioAPI, root: Cheerio<Element>): GroupSnapshot[] {
   const groups: GroupSnapshot[] = [];
   root.find('g').each((_, el) => {
     const group = $(el);
@@ -87,7 +89,7 @@ function snapshotGroups($: cheerio.Root, root: cheerio.Cheerio): GroupSnapshot[]
   return groups;
 }
 
-function contentShapes($: cheerio.Root, root: cheerio.Cheerio): ShapeData[] {
+function contentShapes($: CheerioAPI, root: Cheerio<Element>): ShapeData[] {
   return ['rect', 'circle', 'ellipse'].flatMap((tag) =>
     root
       .find(tag)

@@ -43,6 +43,12 @@ npm run build
 
 This generates `final.svg` in the root of the project.
 
+On restricted Linux hosts where Chrome cannot start its sandbox, pass Puppeteer launch options with `-p`:
+
+```bash
+./bin/run.js build ./test-diagrams -o final.svg -r main -p puppeteer-config.json
+```
+
 To preview it in a local server on port 3000:
 
 ```bash

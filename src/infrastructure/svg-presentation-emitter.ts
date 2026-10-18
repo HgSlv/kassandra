@@ -1,4 +1,6 @@
 import * as cheerio from 'cheerio';
+import type { Cheerio, CheerioAPI } from 'cheerio';
+import type { AnyNode } from 'domhandler';
 import { PresentationEmitter } from '../application';
 import {
   CameraRule,
@@ -153,7 +155,7 @@ export class SvgPresentationEmitter implements PresentationEmitter<CheerioParsed
     parent.root.append(childWrapper);
   }
 
-  private appendOverlay(finalSvg: cheerio.Root, overlay: OverlaySpec, document: DiagramDocument): void {
+  private appendOverlay(finalSvg: CheerioAPI, overlay: OverlaySpec, document: DiagramDocument): void {
     const { viewBox } = overlay;
     const overlayGroup = finalSvg(`<g id="${overlay.overlayId}" class="fullscreen-diagram"></g>`);
     overlayGroup.append(finalSvg(`<rect x="0" y="0" width="100%" height="100%" fill="#f4f4f4"></rect>`));
@@ -170,8 +172,8 @@ export class SvgPresentationEmitter implements PresentationEmitter<CheerioParsed
 
   /** In connector-heavy groups, keeps only connectors inside the focus area and drops everything else. */
   private pruneConnectorGroups(
-    finalSvg: cheerio.Root,
-    contentGroup: cheerio.Cheerio,
+    finalSvg: CheerioAPI,
+    contentGroup: Cheerio<AnyNode>,
     overlay: OverlaySpec
   ): void {
     contentGroup.children('g').each((_, element) => {
