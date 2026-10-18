@@ -287,3 +287,29 @@ export function evaluateView(view: ViewMeasurement, rootAtDesignSize: Box | null
   }
   return failures;
 }
+
+export interface NodeStyle {
+  /** Computed fill of the node's first shape (rect, path, polygon, circle or ellipse). */
+  readonly shapeFill: string | null;
+  /** Computed text colour of the node's label (`.nodeLabel`, else its first text). */
+  readonly labelColor: string | null;
+  readonly labelSize: { readonly width: number; readonly height: number } | null;
+}
+
+/** Styles of the root diagram's own flowchart nodes (not those of nested child diagrams), in document order. */
+export async function rootNodeStyles(page: Page): Promise<NodeStyle[]> {
+  return page.evaluate(() =>
+    Array.from(document.querySelectorAll('#camera > svg .node'))
+      .filter((node) => !node.closest('.child-diagram'))
+      .map((node) => {
+        const shape = node.querySelector('rect, path, polygon, circle, ellipse');
+        const label = node.querySelector('.nodeLabel') ?? node.querySelector('text');
+        const rect = label?.getBoundingClientRect();
+        return {
+          shapeFill: shape ? getComputedStyle(shape).fill : null,
+          labelColor: label ? getComputedStyle(label)[label.matches('text') ? 'fill' : 'color'] : null,
+          labelSize: rect ? { width: rect.width, height: rect.height } : null
+        };
+      })
+  );
+}

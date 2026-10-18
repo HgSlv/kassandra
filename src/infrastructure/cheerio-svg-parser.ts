@@ -19,6 +19,7 @@ import {
   ShapeData,
   toDiagramTargetId
 } from '../domain';
+import { renameDiagramIdPrefix } from './svg-id-rename';
 
 /** A parsed diagram document: its cheerio root, `<svg>` element and node elements by index. */
 export interface DiagramDocument {
@@ -146,7 +147,10 @@ export class CheerioSvgParser implements SvgParser<CheerioParsedDiagrams> {
       });
 
       // The original <svg> element is kept so its viewBox semantics are preserved.
-      root.attr('id', toDiagramTargetId(name));
+      const targetId = toDiagramTargetId(name);
+      const renderedId = root.attr('id');
+      if (renderedId) renameDiagramIdPrefix($, root, renderedId, targetId);
+      root.attr('id', targetId);
       root.addClass('diagram-group');
       root.attr('width', viewBox.width.toString());
       root.attr('height', viewBox.height.toString());
