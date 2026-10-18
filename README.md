@@ -108,4 +108,4 @@ The script passes `-p puppeteer-config.json` (Chrome without its sandbox, for re
 
 ## How it Works
 
-Kassandra renders your Mermaid diagrams headlessly, parses the resulting SVGs, and calculates the exact bounding boxes of your nodes. It then injects the child SVGs directly into the parent nodes and generates dynamic CSS rules. When you click a link, the URL hash changes (e.g., `#diagram-auth`), triggering a CSS `:target` selector that translates and scales the viewport to perfectly frame the child diagram.
+Kassandra renders your Mermaid diagrams headlessly, parses the resulting SVGs, and calculates the exact bounding boxes of your nodes. It then injects the child SVGs directly into the parent nodes and generates dynamic CSS rules. When you click a link, the URL hash changes (e.g., `#diagram-auth`), triggering a CSS `:target` selector that translates and scales the viewport to perfectly frame the child diagram. The camera works in a fixed 1200x800 design space that the SVG declares as its `viewBox`, so the browser scales the whole presentation uniformly to any window size or aspect ratio.
