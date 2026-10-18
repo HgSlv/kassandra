@@ -1,8 +1,14 @@
 import { Command, Flags, Args } from '@oclif/core';
 import * as path from 'path';
 import * as fs from 'fs-extra';
-import { renderMermaidFiles } from '../utils/renderer';
-import { parseDiagrams, compileFractalSvg } from '../utils/compiler';
+import { BuildPresentation } from '../../application';
+import {
+  CheerioSvgParser,
+  FsDiagramSource,
+  FsPresentationWriter,
+  MermaidRenderer,
+  SvgPresentationEmitter
+} from '../../infrastructure';
 
 export default class Build extends Command {
   static description = 'Compile multiple Mermaid files into a single interactive SVG';
@@ -35,24 +41,18 @@ export default class Build extends Command {
 
     this.log(`Building interactive SVG from ${inputDir}...`);
 
+    const buildPresentation = new BuildPresentation({
+      source: new FsDiagramSource(inputDir),
+      renderer: new MermaidRenderer(tempDir),
+      parser: new CheerioSvgParser(),
+      emitter: new SvgPresentationEmitter(),
+      writer: new FsPresentationWriter(),
+      progress: { report: (message) => this.log(message) },
+    });
+
     try {
-      // Step 1: Render Mermaid files to SVGs
-      this.log('Rendering Mermaid files...');
-      const svgPaths = await renderMermaidFiles(inputDir, tempDir);
-      this.log(`Rendered ${svgPaths.length} diagrams.`);
-
-      // Step 2: Parse SVGs
-      this.log('Parsing SVGs...');
-      const diagrams = await parseDiagrams(svgPaths);
-
-      // Step 3: Compile Fractal SVG
-      this.log(`Compiling fractal SVG starting from root: ${flags.root}...`);
-      const { svg } = compileFractalSvg(diagrams, flags.root);
-
-      // Step 4: Write output
-      await fs.writeFile(outputFile, svg);
+      await buildPresentation.execute({ rootName: flags.root, outputPath: outputFile });
       this.log(`Successfully created ${outputFile}`);
-
     } catch (error: any) {
       this.error(`Build failed: ${error.message}`);
     } finally {

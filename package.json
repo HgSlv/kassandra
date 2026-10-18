@@ -9,7 +9,7 @@
   "oclif": {
     "bin": "kassandra",
     "dirname": "kassandra",
-    "commands": "./dist/commands"
+    "commands": "./dist/interface/commands"
   },
   "directories": {
     "doc": "docs"
