@@ -22,9 +22,7 @@ const formatCameraTransform = (frame: Frame): string => {
 };
 
 const formatWrapperTransform = ({ translate, scale, contentOffset }: ChildWrapperTransform): string =>
-  contentOffset
-    ? `translate(${translate.x}, ${translate.y}) scale(${scale}) translate(${contentOffset.x}, ${contentOffset.y})`
-    : `translate(${translate.x}, ${translate.y}) scale(${scale})`;
+  `translate(${translate.x}, ${translate.y}) scale(${scale}) translate(${contentOffset.x}, ${contentOffset.y})`;
 
 const cameraRuleCss = ({ targetId, frame }: CameraRule): string => `
           #master-svg:has(#${targetId}:target) #camera {

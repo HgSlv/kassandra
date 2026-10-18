@@ -11,39 +11,70 @@ export interface FocusBounds {
   readonly matchedName: boolean;
 }
 
-/** Position and scale of a diagram's coordinate system in world (camera) space. */
+/**
+ * Uniform scale plus translation, as the wrappers and the root `<svg>` apply them: a point p of
+ * the diagram's own coordinates lands at (x + scale * p.x, y + scale * p.y) in the outer system.
+ * Relative to world (camera) space, it is where the diagram is drawn before the camera moves.
+ */
 export interface WorldTransform {
   readonly x: number;
   readonly y: number;
   readonly scale: number;
 }
 
-/** Transform of the wrapper group that places a child diagram inside its parent node. */
+/** The transform that applies `inner` first, then `outer`. */
+export function composeWorldTransforms(outer: WorldTransform, inner: WorldTransform): WorldTransform {
+  return { x: outer.x + outer.scale * inner.x, y: outer.y + outer.scale * inner.y, scale: outer.scale * inner.scale };
+}
+
+export function worldBounds(transform: WorldTransform, bounds: Bounds): Bounds {
+  return {
+    x: transform.x + transform.scale * bounds.x,
+    y: transform.y + transform.scale * bounds.y,
+    width: bounds.width * transform.scale,
+    height: bounds.height * transform.scale
+  };
+}
+
+/**
+ * Transform of the wrapper group that places a child diagram inside its parent node:
+ * `translate(translate) scale(scale) translate(contentOffset)`, in the parent's coordinates.
+ */
 export interface ChildWrapperTransform {
   readonly translate: Point;
   readonly scale: number;
-  /** Shift that moves the child's viewBox origin to 0,0; null leaves it unshifted. */
-  readonly contentOffset: Point | null;
+  /** Moves the child's viewBox origin to 0,0, as its own `<svg>` would. */
+  readonly contentOffset: Point;
+}
+
+export function wrapperAsWorldTransform({ translate, scale, contentOffset }: ChildWrapperTransform): WorldTransform {
+  return { x: translate.x + scale * contentOffset.x, y: translate.y + scale * contentOffset.y, scale };
 }
 
 /** Where a child diagram sits inside the node of its parent that links to it. */
 export interface ChildPlacement {
-  /** World position of the node frame's top-left corner. */
-  readonly nodeOrigin: Point;
-  /** Offset that centers the scaled child inside the node frame, in parent units. */
-  readonly offset: Point;
+  /** Scale of the child's coordinates relative to its parent's. */
   readonly childScale: number;
-  readonly childWorld: WorldTransform;
   readonly wrapper: ChildWrapperTransform;
+  /** The child's coordinates in world space: the parent's world transform composed with the wrapper's. */
+  readonly childWorld: WorldTransform;
   readonly backdrop: Bounds;
+}
+
+/** A camera frame and the bounds of the target diagram it frames, in that diagram's own coordinates. */
+export interface TargetFrame {
+  readonly frame: Frame;
+  readonly framedBounds: Bounds;
 }
 
 export const CHILD_FIT_RATIO = 0.9;
 export const CHILD_CAMERA_FIT_PADDING = 0.85;
 export const ROOT_CAMERA_FIT_PADDING = 0.88;
 export const MIN_CAMERA_SCALE = 0.2;
-export const MAX_LEAF_CAMERA_SCALE = 10;
-export const MAX_PARENT_CAMERA_SCALE = 20;
+/** Largest scale at which a leaf target's own coordinates are drawn in the design space. */
+export const MAX_LEAF_ZOOM = 10;
+/** Largest scale at which a target with children has its own coordinates drawn in the design space. */
+export const MAX_PARENT_ZOOM = 20;
 const BACKDROP_MARGIN = 10000;
 
 /** Camera translation that brings `frame.center`, zoomed by `frame.scale`, to the centre of `viewport`. */
@@ -94,85 +125,68 @@ export class CameraPlanner {
     return result;
   }
 
-  placeChild(node: DiagramNode, child: Diagram, parent: WorldTransform, childHasChildren: boolean): ChildPlacement {
+  /** The root `<svg>` draws its viewBox origin at the world origin. */
+  rootWorld(root: Diagram): WorldTransform {
+    return { x: -root.viewBox.x, y: -root.viewBox.y, scale: 1 };
+  }
+
+  /** Fits the child's viewBox, scaled by CHILD_FIT_RATIO, centred in the node frame. */
+  placeChild(node: DiagramNode, child: Diagram, parent: WorldTransform): ChildPlacement {
     const { frame, translate } = node;
-    const nodeOrigin = {
-      x: parent.x + (translate.x + frame.x) * parent.scale,
-      y: parent.y + (translate.y + frame.y) * parent.scale
-    };
+    const { viewBox } = child;
+    const childScale = Math.min(frame.width / viewBox.width, frame.height / viewBox.height) * CHILD_FIT_RATIO;
 
-    const scaleX = frame.width / child.viewBox.width;
-    const scaleY = frame.height / child.viewBox.height;
-    const childScale = Math.min(scaleX, scaleY) * CHILD_FIT_RATIO;
-
-    const offset = {
-      x: (frame.width - child.viewBox.width * childScale) / 2,
-      y: (frame.height - child.viewBox.height * childScale) / 2
-    };
-
-    const childWorld = {
-      x: nodeOrigin.x + offset.x * parent.scale,
-      y: nodeOrigin.y + offset.y * parent.scale,
-      scale: parent.scale * childScale
-    };
-
-    const finalX = frame.x + offset.x;
-    const finalY = frame.y + offset.y;
     const wrapper = {
-      translate: { x: translate.x + finalX, y: translate.y + finalY },
+      translate: {
+        x: translate.x + frame.x + (frame.width - viewBox.width * childScale) / 2,
+        y: translate.y + frame.y + (frame.height - viewBox.height * childScale) / 2
+      },
       scale: childScale,
-      contentOffset: childHasChildren ? { x: -child.viewBox.x, y: -child.viewBox.y } : null
+      contentOffset: { x: -viewBox.x, y: -viewBox.y }
     };
 
     const backdrop = {
-      x: child.viewBox.x - BACKDROP_MARGIN,
-      y: child.viewBox.y - BACKDROP_MARGIN,
-      width: child.viewBox.width + BACKDROP_MARGIN * 2,
-      height: child.viewBox.height + BACKDROP_MARGIN * 2
+      x: viewBox.x - BACKDROP_MARGIN,
+      y: viewBox.y - BACKDROP_MARGIN,
+      width: viewBox.width + BACKDROP_MARGIN * 2,
+      height: viewBox.height + BACKDROP_MARGIN * 2
     };
 
-    return { nodeOrigin, offset, childScale, childWorld, wrapper, backdrop };
+    return {
+      childScale,
+      wrapper,
+      childWorld: composeWorldTransforms(parent, wrapperAsWorldTransform(wrapper)),
+      backdrop
+    };
   }
 
-  /** Camera frame that zooms onto a child diagram placed by `placement` inside a parent at `parent`. */
-  childFrame(
-    placement: ChildPlacement,
-    child: Diagram,
-    parent: WorldTransform,
-    childHasChildren: boolean
-  ): Frame {
-    const { nodeOrigin, offset, childScale } = placement;
-    const childFocus = this.focus(child);
-    const focusBounds = childFocus.bounds;
-    const frameBounds = childHasChildren ? child.contentBounds : focusBounds;
+  /** What the camera frames of a target: its focus bounds when it is a leaf, its content bounds when it has children. */
+  framedBounds(target: Diagram, targetHasChildren: boolean): Bounds {
+    return targetHasChildren ? target.contentBounds : this.focus(target).bounds;
+  }
 
-    const childWorldWidth = frameBounds.width * parent.scale * childScale;
-    const childWorldHeight = frameBounds.height * parent.scale * childScale;
-    const rawCameraScale = Math.min(
-      (this.viewport.width * CHILD_CAMERA_FIT_PADDING) / childWorldWidth,
-      (this.viewport.height * CHILD_CAMERA_FIT_PADDING) / childWorldHeight
+  /**
+   * Camera frame that centres the target's framed bounds, drawn where `targetWorld` puts them,
+   * and fits them into the padded viewport. The scale is clamped so the target's own coordinates
+   * are drawn at most MAX_LEAF_ZOOM (leaf) or MAX_PARENT_ZOOM times, and the camera scale is at
+   * least MIN_CAMERA_SCALE.
+   */
+  targetFrame(target: Diagram, targetWorld: WorldTransform, targetHasChildren: boolean): TargetFrame {
+    const framedBounds = this.framedBounds(target, targetHasChildren);
+    const world = worldBounds(targetWorld, framedBounds);
+    const fitScale = Math.min(
+      (this.viewport.width * CHILD_CAMERA_FIT_PADDING) / world.width,
+      (this.viewport.height * CHILD_CAMERA_FIT_PADDING) / world.height
     );
-    const maxCameraScale = childHasChildren ? MAX_PARENT_CAMERA_SCALE : MAX_LEAF_CAMERA_SCALE;
-    const scale = Math.max(MIN_CAMERA_SCALE, Math.min(rawCameraScale, maxCameraScale));
-
-    const contentCenterX = focusBounds.x + focusBounds.width / 2;
-    const contentCenterY = focusBounds.y + focusBounds.height / 2;
-    const centerX =
-      nodeOrigin.x +
-      (offset.x + (contentCenterX - (childHasChildren ? child.viewBox.x : 0)) * childScale) * parent.scale;
-    const focusBiasY =
-      childHasChildren && childFocus.matchedName
-        ? Math.max(0, focusBounds.y - child.contentBounds.y) * parent.scale * childScale
-        : 0;
-    const centerY =
-      nodeOrigin.y +
-      (offset.y + (contentCenterY - (childHasChildren ? child.viewBox.y : 0)) * childScale) * parent.scale +
-      focusBiasY;
-
-    return { center: { x: centerX, y: centerY }, scale };
+    const maxZoom = targetHasChildren ? MAX_PARENT_ZOOM : MAX_LEAF_ZOOM;
+    const scale = Math.max(MIN_CAMERA_SCALE, Math.min(fitScale, maxZoom / targetWorld.scale));
+    return {
+      frame: { center: { x: world.x + world.width / 2, y: world.y + world.height / 2 }, scale },
+      framedBounds
+    };
   }
 
-  /** Initial camera: the root diagram centered, scaled down to fit but never enlarged. */
+  /** Initial camera: the root's viewBox centred, scaled down to fit but never enlarged. */
   rootFrame(root: Diagram): Frame {
     const scale = Math.min(
       1,
@@ -181,9 +195,8 @@ export class CameraPlanner {
         (this.viewport.height * ROOT_CAMERA_FIT_PADDING) / root.viewBox.height
       )
     );
-    const centerX = root.contentBounds.x + root.contentBounds.width / 2;
-    const centerY = root.contentBounds.y + root.contentBounds.height / 2;
-    return { center: { x: centerX, y: centerY }, scale };
+    const viewBox = worldBounds(this.rootWorld(root), root.viewBox);
+    return { center: { x: viewBox.x + viewBox.width / 2, y: viewBox.y + viewBox.height / 2 }, scale };
   }
 
   /** Padded window used when a diagram is shown full screen as an overlay. */

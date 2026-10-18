@@ -4,10 +4,13 @@ import {
   CameraPlanner,
   cameraTranslation,
   CHILD_CAMERA_FIT_PADDING,
+  composeWorldTransforms,
   DESIGN_VIEWPORT,
   Diagram,
   DiagramNode,
   ROOT_CAMERA_FIT_PADDING,
+  worldBounds,
+  wrapperAsWorldTransform,
   WorldTransform
 } from '../../src/domain';
 
@@ -32,47 +35,158 @@ const linkingNode: DiagramNode = {
 
 const rootTransform: WorldTransform = { x: 0, y: 0, scale: 1 };
 
+const node = (frame: DiagramNode['frame'], translate: DiagramNode['translate']): DiagramNode => ({
+  index: 0,
+  labels: [],
+  frame,
+  translate
+});
+
+const diagram = (name: string, viewBox: Diagram['viewBox'], contentBounds: Diagram['contentBounds']): Diagram => ({
+  name,
+  targetId: `diagram-${name}`,
+  viewBox,
+  contentBounds,
+  nodes: [],
+  groups: []
+});
+
+const approxBounds = (actual: Diagram['viewBox'], expected: Diagram['viewBox']) => {
+  approx(actual.x, expected.x);
+  approx(actual.y, expected.y);
+  approx(actual.width, expected.width);
+  approx(actual.height, expected.height);
+};
+
+describe('world transforms', () => {
+  it('composes inner first, then outer', () => {
+    assert.deepEqual(composeWorldTransforms({ x: 10, y: 20, scale: 2 }, { x: 3, y: 4, scale: 0.5 }), {
+      x: 16,
+      y: 28,
+      scale: 1
+    });
+  });
+
+  it('maps bounds and reads a wrapper as one transform', () => {
+    assert.deepEqual(worldBounds({ x: 10, y: 20, scale: 2 }, { x: 1, y: -1, width: 5, height: 3 }), {
+      x: 12,
+      y: 18,
+      width: 10,
+      height: 6
+    });
+    // translate(100, 50) scale(0.5) translate(0, 70): (0, -70) lands on (100, 50).
+    assert.deepEqual(
+      wrapperAsWorldTransform({ translate: { x: 100, y: 50 }, scale: 0.5, contentOffset: { x: 0, y: 70 } }),
+      { x: 100, y: 85, scale: 0.5 }
+    );
+  });
+});
+
 describe('CameraPlanner child placement and frame', () => {
   it('fits and centers a leaf child inside the node and frames it', () => {
     const planner = new CameraPlanner();
     const child = square('child', 100);
-    const placement = planner.placeChild(linkingNode, child, rootTransform, false);
+    const placement = planner.placeChild(linkingNode, child, rootTransform);
 
-    // scale = min(200/100, 100/100) * 0.9; offset centers the 90x90 child in the 200x100 frame.
+    // scale = min(200/100, 100/100) * 0.9; the 90x90 child is centred in the 200x100 frame at (10, 20).
     approx(placement.childScale, 0.9);
-    approx(placement.offset.x, 55);
-    approx(placement.offset.y, 5);
-    assert.deepEqual(placement.nodeOrigin, { x: 10, y: 20 });
+    approx(placement.wrapper.translate.x, 65);
+    approx(placement.wrapper.translate.y, 25);
+    assert.deepEqual(placement.wrapper.contentOffset, { x: -0, y: -0 });
     approx(placement.childWorld.x, 65);
     approx(placement.childWorld.y, 25);
     approx(placement.childWorld.scale, 0.9);
-    assert.equal(placement.wrapper.contentOffset, null);
     assert.deepEqual(placement.backdrop, { x: -10000, y: -10000, width: 20100, height: 20100 });
 
-    const frame = planner.childFrame(placement, child, rootTransform, false);
-    // world size 90x90: min(1200*0.85/90, 800*0.85/90) = 680/90; center = origin + offset + 50*0.9.
+    const { frame, framedBounds } = planner.targetFrame(child, placement.childWorld, false);
+    // world size 90x90: min(1200*0.85/90, 800*0.85/90) = 680/90; center = (65, 25) + 50*0.9.
+    assert.deepEqual(framedBounds, child.contentBounds);
     approx(frame.scale, (DESIGN_VIEWPORT.height * CHILD_CAMERA_FIT_PADDING) / 90);
     approx(frame.scale, 680 / 90);
     approx(frame.center.x, 110);
     approx(frame.center.y, 70);
   });
 
-  it('clamps the camera scale to 10 for leaves and 20 for diagrams with children', () => {
+  /**
+   * root (viewBox origin 0,-70) -> mid (viewBox origin 0,-70, has a child) -> leaf (viewBox origin -50,-10).
+   * Every number below is computed by hand from these inputs.
+   */
+  it('places and frames a three-level chain through its composed wrapper transforms', () => {
+    const planner = new CameraPlanner();
+    const root = diagram('root', { x: 0, y: -70, width: 1000, height: 1000 }, { x: 100, y: 0, width: 800, height: 800 });
+    const mid = diagram('mid', { x: 0, y: -70, width: 400, height: 200 }, { x: 20, y: -50, width: 360, height: 160 });
+    const leaf = diagram('leaf', { x: -50, y: -10, width: 200, height: 100 }, { x: -30, y: 0, width: 180, height: 80 });
+
+    // The root <svg> draws (0, -70) at the world origin.
+    const rootWorld = planner.rootWorld(root);
+    assert.deepEqual(rootWorld, { x: -0, y: 70, scale: 1 });
+    // The viewBox (0, -70) 1000x1000 lands on (0, 0) 1000x1000: centre (500, 500); scale min(1, 1056/1000, 704/1000).
+    const rootFrame = planner.rootFrame(root);
+    approx(rootFrame.center.x, 500);
+    approx(rootFrame.center.y, 500);
+    approx(rootFrame.scale, 0.704);
+
+    // mid in a 200x100 node frame at (400, 250): scale min(200/400, 100/200) * 0.9 = 0.45, so its
+    // 180x90 viewBox is centred at offset (10, 5): translate(410, 255) scale(0.45) translate(0, 70).
+    const midPlacement = planner.placeChild(node({ x: -100, y: -50, width: 200, height: 100 }, { x: 500, y: 300 }), mid, rootWorld);
+    approx(midPlacement.childScale, 0.45);
+    approx(midPlacement.wrapper.translate.x, 410);
+    approx(midPlacement.wrapper.translate.y, 255);
+    assert.deepEqual(midPlacement.wrapper.contentOffset, { x: -0, y: 70 });
+    // World: x = 0 + 410 + 0.45 * 0; y = 70 + 255 + 0.45 * 70 = 356.5. The viewBox top (-70) lands on
+    // 356.5 - 31.5 = 325, the node frame top (250 + 70) plus the offset 5.
+    approx(midPlacement.childWorld.x, 410);
+    approx(midPlacement.childWorld.y, 356.5);
+    approx(midPlacement.childWorld.scale, 0.45);
+
+    // leaf in mid's 100x50 node frame at (150, 5): scale min(100/200, 50/100) * 0.9 = 0.45, its 90x45
+    // viewBox centred at offset (5, 2.5): translate(155, 7.5) scale(0.45) translate(50, 10).
+    const leafPlacement = planner.placeChild(node({ x: -50, y: -25, width: 100, height: 50 }, { x: 200, y: 30 }), leaf, midPlacement.childWorld);
+    approx(leafPlacement.wrapper.translate.x, 155);
+    approx(leafPlacement.wrapper.translate.y, 7.5);
+    assert.deepEqual(leafPlacement.wrapper.contentOffset, { x: 50, y: 10 });
+    // In mid: (155 + 0.45 * 50, 7.5 + 0.45 * 10) = (177.5, 12); in world: (410 + 0.45 * 177.5, 356.5 + 0.45 * 12).
+    approx(leafPlacement.childWorld.x, 489.875);
+    approx(leafPlacement.childWorld.y, 361.9);
+    approx(leafPlacement.childWorld.scale, 0.2025);
+
+    // mid has children: frames its content bounds, (419, 334) 162x72 in world.
+    const midFrame = planner.targetFrame(mid, midPlacement.childWorld, true);
+    assert.deepEqual(midFrame.framedBounds, mid.contentBounds);
+    approx(midFrame.frame.center.x, 500);
+    approx(midFrame.frame.center.y, 370);
+    approx(midFrame.frame.scale, 1020 / 162);
+
+    // leaf has no groups: frames its content bounds as focus, (483.8, 361.9) 36.45x16.2 in world.
+    const leafFrame = planner.targetFrame(leaf, leafPlacement.childWorld, false);
+    assert.deepEqual(leafFrame.framedBounds, leaf.contentBounds);
+    approxBounds(worldBounds(leafPlacement.childWorld, leafFrame.framedBounds), {
+      x: 483.8,
+      y: 361.9,
+      width: 36.45,
+      height: 16.2
+    });
+    approx(leafFrame.frame.center.x, 502.025);
+    approx(leafFrame.frame.center.y, 370);
+    approx(leafFrame.frame.scale, 1020 / 36.45);
+  });
+
+  it('clamps the zoom of the target\'s own coordinates to 10 for leaves and 20 for diagrams with children', () => {
     const planner = new CameraPlanner();
     const tinyFocus = square('tiny', 100, [{ bounds: { x: 0, y: 0, width: 1, height: 1 }, labels: [] }]);
-    const placement = planner.placeChild(linkingNode, tinyFocus, rootTransform, false);
-    assert.equal(planner.childFrame(placement, tinyFocus, rootTransform, false).scale, 10);
+    const placement = planner.placeChild(linkingNode, tinyFocus, rootTransform);
+    approx(planner.targetFrame(tinyFocus, placement.childWorld, false).frame.scale * placement.childWorld.scale, 10);
 
     const tinyContent: Diagram = { ...square('tiny-parent', 100), contentBounds: { x: 0, y: 0, width: 1, height: 1 } };
-    const parentPlacement = planner.placeChild(linkingNode, tinyContent, rootTransform, true);
-    assert.equal(planner.childFrame(parentPlacement, tinyContent, rootTransform, true).scale, 20);
+    const parentPlacement = planner.placeChild(linkingNode, tinyContent, rootTransform);
+    approx(planner.targetFrame(tinyContent, parentPlacement.childWorld, true).frame.scale * parentPlacement.childWorld.scale, 20);
   });
 
   it('clamps the camera scale to at least 0.2', () => {
     const planner = new CameraPlanner();
     const child = square('child', 100);
-    const placement = planner.placeChild(linkingNode, child, { x: 0, y: 0, scale: 1000 }, false);
-    assert.equal(planner.childFrame(placement, child, { x: 0, y: 0, scale: 1000 }, false).scale, 0.2);
+    const placement = planner.placeChild(linkingNode, child, { x: 0, y: 0, scale: 1000 });
+    assert.equal(planner.targetFrame(child, placement.childWorld, false).frame.scale, 0.2);
   });
 });
 

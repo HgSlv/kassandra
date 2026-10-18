@@ -28,10 +28,15 @@ export interface ChildWrapperStep {
 /** Diagram edits in the exact order they must be applied; later copies include earlier edits. */
 export type PlanStep = AnchorStep | ChildWrapperStep;
 
-/** The camera frame to use while the diagram with `targetId` is the URL target. */
+/**
+ * The camera frame to use while the diagram with `targetId` is the URL target. It frames the
+ * diagram's first copy in document order, the element `:target` matches.
+ */
 export interface CameraRule {
   readonly targetId: string;
   readonly frame: Frame;
+  /** The bounds the frame fits, in the target diagram's own coordinates. */
+  readonly framedBounds: Bounds;
 }
 
 /** A full-screen rendering of one non-root diagram, shown while it is targeted. */
@@ -98,7 +103,7 @@ export function planPresentation(
       steps.push({ kind: 'anchor', diagramName, nodeIndex: node.index, targetId });
 
       const childHasChildren = resolver.hasLinkableChildren(childName);
-      const placement = camera.placeChild(node, childDiagram, parentTransform, childHasChildren);
+      const placement = camera.placeChild(node, childDiagram, parentTransform);
 
       processDiagram(childName, placement.childWorld);
 
@@ -110,14 +115,13 @@ export function planPresentation(
         transform: placement.wrapper,
         backdrop: placement.backdrop
       });
-      cameraRules.push({
-        targetId,
-        frame: camera.childFrame(placement, childDiagram, parentTransform, childHasChildren)
-      });
+      if (!cameraRules.some((rule) => rule.targetId === targetId)) {
+        cameraRules.push({ targetId, ...camera.targetFrame(childDiagram, placement.childWorld, childHasChildren) });
+      }
     }
   };
 
-  processDiagram(rootName, { x: 0, y: 0, scale: 1 });
+  processDiagram(rootName, camera.rootWorld(rootDiagram));
 
   const overlays: OverlaySpec[] = [];
   for (const [diagramName, diagram] of catalog.entries()) {
