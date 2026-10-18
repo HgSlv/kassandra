@@ -17,7 +17,8 @@
   "scripts": {
     "dev": "npx --yes serve -l 3000 .",
     "build": "tsc",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "tsx --test \"test/**/*.test.ts\"",
+    "smoke": "bash scripts/smoke.sh"
   },
   "keywords": [],
   "author": "",
@@ -34,6 +35,7 @@
     "@types/fs-extra": "^11.0.4",
     "@types/node": "^25.3.0",
     "ts-node": "^10.9.2",
+    "tsx": "^4.23.15",
     "typescript": "^5.9.3"
   }
 }
