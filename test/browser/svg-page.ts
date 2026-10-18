@@ -2,7 +2,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Browser, LaunchOptions, Page } from 'puppeteer';
-import { Bounds, Diagram, DESIGN_VIEWPORT, planPresentation, PresentationPlan, resolveLinkManifest } from '../../src/domain';
+import {
+  Bounds,
+  CHILD_CAMERA_FIT_PADDING,
+  Diagram,
+  DESIGN_VIEWPORT,
+  planPresentation,
+  PresentationPlan,
+  resolveLinkManifest
+} from '../../src/domain';
 import { CheerioSvgParser, FsLinkManifestSource, SvgPresentationEmitter } from '../../src/infrastructure';
 
 const repoRoot = path.resolve(__dirname, '..', '..');
@@ -103,8 +111,13 @@ export const ROOT_CENTRE_TOLERANCE = 0.03;
 export const TARGET_CENTRE_TOLERANCE = 0.05;
 /** The root's on-screen size must be its 1200x800 size times `designScale`, within this fraction. */
 export const FIT_TOLERANCE = 0.02;
-/** A target's framed bounds must span at least this fraction of the design area on screen (see `designAreaFill`). */
-export const MIN_TARGET_FILL = 0.55;
+/**
+ * A target's framed bounds must span this fraction of the design area on screen (see
+ * `designAreaFill`), within FIT_TOLERANCE: the camera fits them into the design space padded by
+ * CHILD_CAMERA_FIT_PADDING (0.95 since S6c, raised from 0.85 so a whole target diagram is drawn
+ * about as large as the old overlay drew a part of it), and no target here hits a zoom clamp.
+ */
+export const TARGET_FILL = CHILD_CAMERA_FIT_PADDING;
 /** Screen pixels a nested child's frame may exceed its node frame by. */
 export const NESTING_TOLERANCE_PX = 1;
 
@@ -347,7 +360,7 @@ export function evaluateRootView(box: Box | null, size: WindowSize, rootAtDesign
   return failures;
 }
 
-/** Target view: the framed bounds are inside the window, centred within 5% and fill at least 55% of the design area. */
+/** Target view: the framed bounds are inside the window, centred within 5% and fill TARGET_FILL of the design area. */
 export function evaluateTargetView(box: Box | null, size: WindowSize): Failure[] {
   if (!box) return [{ check: 'shown', detail: 'the target is not in the document' }];
   const failures: Failure[] = [];
@@ -360,8 +373,11 @@ export function evaluateTargetView(box: Box | null, size: WindowSize): Failure[]
     });
   }
   const fill = designAreaFill(box, size);
-  if (fill < MIN_TARGET_FILL) {
-    failures.push({ check: 'fill', detail: `fills ${percent(fill)} of the design area (min ${percent(MIN_TARGET_FILL)}), ${boxText(box)}` });
+  if (Math.abs(fill - TARGET_FILL) > FIT_TOLERANCE) {
+    failures.push({
+      check: 'fill',
+      detail: `fills ${percent(fill)} of the design area (expected ${percent(TARGET_FILL)} within ${percent(FIT_TOLERANCE)}), ${boxText(box)}`
+    });
   }
   return failures;
 }
@@ -395,5 +411,64 @@ export async function rootNodeStyles(page: Page): Promise<NodeStyle[]> {
           labelSize: rect ? { width: rect.width, height: rect.height } : null
         };
       })
+  );
+}
+
+/** Screen pixels a hovered node's outline may be drawn at. */
+export const MAX_HOVER_OUTLINE_PX = 4;
+
+/**
+ * A point of the window over the root-level node that links to `targetId` (the first anchor of
+ * the root diagram itself, not of a nested copy), where no nested anchor is on top: the first
+ * point of a 40x40 grid whose topmost element lies inside that anchor.
+ */
+export async function pointOverRootLinkNode(page: Page, targetId: string): Promise<{ x: number; y: number } | null> {
+  return page.evaluate((id) => {
+    const root = document.querySelector('#camera > svg');
+    const anchor = Array.from(document.querySelectorAll(`a[href="#${id}"]`)).find(
+      (candidate) => candidate.closest('g.child-diagram, svg') === root
+    );
+    if (!anchor) return null;
+    const steps = 40;
+    for (let row = 1; row < steps; row++) {
+      for (let column = 1; column < steps; column++) {
+        const x = (window.innerWidth * column) / steps;
+        const y = (window.innerHeight * row) / steps;
+        if (document.elementFromPoint(x, y)?.closest('a') === anchor) return { x, y };
+      }
+    }
+    return null;
+  }, targetId);
+}
+
+export interface HoverOutline {
+  readonly element: string;
+  readonly strokeWidth: string;
+  readonly vectorEffect: string;
+  /** Scale of the shape's coordinates on screen (its screen CTM). */
+  readonly ctmScale: number;
+  /** Drawn width in screen pixels: the stroke width, times `ctmScale` unless the stroke does not scale. */
+  readonly screenPx: number;
+}
+
+/** Every shape the hover outline rule currently applies to, with its drawn outline width. */
+export async function hoverOutlines(page: Page): Promise<HoverOutline[]> {
+  return page.evaluate(() =>
+    Array.from(
+      document.querySelectorAll<SVGGraphicsElement>('a:hover > g > rect, a:hover > g > polygon, a:hover > g > circle')
+    ).map((shape) => {
+      const style = getComputedStyle(shape);
+      const ctm = shape.getScreenCTM()!;
+      const ctmScale = Math.hypot(ctm.a, ctm.b);
+      const strokeWidth = style.strokeWidth;
+      const vectorEffect = style.getPropertyValue('vector-effect');
+      return {
+        element: `${shape.tagName}.${shape.getAttribute('class') ?? ''}`,
+        strokeWidth,
+        vectorEffect,
+        ctmScale,
+        screenPx: parseFloat(strokeWidth) * (vectorEffect === 'non-scaling-stroke' ? 1 : ctmScale)
+      };
+    })
   );
 }

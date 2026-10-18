@@ -182,6 +182,4 @@ function ofNodeFrame(frameShape: ShapeData | null, foreignObject: ShapeData | nu
   return frame;
 }
 
-const area = (box: Bounds): number => box.width * box.height;
-
-export const Bounds = { fromShape, transformed, enclosing, union, ofContent, ofNodeFrame, area };
+export const Bounds = { fromShape, transformed, enclosing, union, ofContent, ofNodeFrame };

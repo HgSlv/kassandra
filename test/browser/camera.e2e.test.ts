@@ -12,14 +12,19 @@
  *   backdrop, the child's viewBox) lies inside the node frame it is fitted into, within 1 px;
  *   there is no `.fullscreen-diagram`.
  * - target: `location.hash` is set; `#camera` must keep opacity 1 at 50, 500 and 1500 ms. After
- *   1500 ms the camera rule's framed bounds (the target's focus bounds for a leaf, its content
- *   bounds with children), mapped through the screen CTM of the first `#<id>` wrapper, must lie
- *   inside the window, be centred within 5% and span at least 55% of the design area along their
- *   limiting dimension (`designAreaFill`: the design area is the 1200x800 space scaled by
- *   `designScale`, so in 800x1200 it is 800x533; the window fill is reported next to it).
+ *   1500 ms the camera rule's framed bounds (a leaf's group named after it, else the target's
+ *   content bounds enclosed with its node frames), mapped through the screen CTM of the first
+ *   `#<id>` wrapper, must lie inside the window, be centred within 5% and span 95% of the design
+ *   area (CHILD_CAMERA_FIT_PADDING) within 2% along their limiting dimension (`designAreaFill`: the
+ *   design area is the 1200x800 space scaled by `designScale`, so in 800x1200 it is 800x533; the
+ *   window fill is reported next to it).
  * - click (1200x800): a real mouse click on the first root-level node linking to a child sets
  *   that hash and frames it as above; a click on Reset View clears the hash and restores the
  *   initial framing (centred within 3%).
+ * - hover (kassandra-c4, 1200x800, at the Example zoom): the mouse rests on the root-level node
+ *   linking to the target, whose rect encloses the whole view; every outline the hover rule draws
+ *   must be `vector-effect: non-scaling-stroke` and at most 4 screen px wide (stroke width times
+ *   the shape's screen CTM scale unless the stroke does not scale; about 33 px without it).
  * - the document never scrolls: `scrollTo(10000, 10000)` leaves the scroll offsets at 0.
  * Each target case reports its measurements as a test diagnostic; each initial case reports how far
  * each nested child's frame reaches outside the drawn node shape (rounded flowchart nodes are
@@ -56,6 +61,9 @@ import {
   evaluateTargetView,
   Failure,
   framedBoundsOf,
+  hoverOutlines,
+  MAX_HOVER_OUTLINE_PX,
+  pointOverRootLinkNode,
   isScrollLocked,
   launchBrowser,
   linkNodeFrames,
@@ -297,4 +305,25 @@ describe('presentation camera in a real browser', () => {
       });
     });
   }
+
+  const hoverCase = { name: 'kassandra-c4', target: 'diagram-Example System' };
+  it(`outlines a hovered node at most ${MAX_HOVER_OUTLINE_PX} px wide at the ${hoverCase.target} zoom (1200x800)`, async (t) => {
+    const { name, target } = hoverCase;
+    await withPage(name, DESIGN_VIEWPORT, `${name}-1200x800-hover-${target}`, async (page) => {
+      await page.evaluate((hash) => {
+        location.hash = hash;
+      }, target);
+      await delay(CAMERA_SETTLE_MS);
+      const point = await pointOverRootLinkNode(page, target);
+      assert.ok(point, `no point of the window lies over the root node linking to ${target}`);
+      await page.mouse.move(point.x, point.y);
+      const outlines = await hoverOutlines(page);
+      for (const outline of outlines) t.diagnostic(`${name} hover ${target}: ${JSON.stringify(outline)}`);
+      assert.ok(outlines.length > 0, 'the hover rule outlines nothing');
+      for (const outline of outlines) {
+        assert.equal(outline.vectorEffect, 'non-scaling-stroke', `${outline.element} outline scales with the camera`);
+        assert.ok(outline.screenPx <= MAX_HOVER_OUTLINE_PX, `${outline.element} outline is ${outline.screenPx.toFixed(1)} px wide`);
+      }
+    });
+  });
 });

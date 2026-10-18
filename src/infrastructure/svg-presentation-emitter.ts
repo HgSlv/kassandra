@@ -52,6 +52,7 @@ function baseCss(plan: PresentationPlan): string {
     a:hover > g > rect, a:hover > g > polygon, a:hover > g > circle {
       stroke: #007bff !important;
       stroke-width: 3px !important;
+      vector-effect: non-scaling-stroke;
     }
     ${plan.cameraRules.map(cameraRuleCss).join('\n')}
   `;

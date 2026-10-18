@@ -1,15 +1,9 @@
 import { Bounds } from './bounds';
-import { Diagram, DiagramNode } from './diagram';
+import { Diagram, DiagramNode, nodeBounds } from './diagram';
 import { Frame } from './frame';
 import { normalizeName } from './link-resolver';
 import { Point } from './shape';
 import { DESIGN_VIEWPORT, Viewport } from './viewport';
-
-export interface FocusBounds {
-  readonly bounds: Bounds;
-  /** True when the focus is a group labelled with the diagram's own name. */
-  readonly matchedName: boolean;
-}
 
 /**
  * Uniform scale plus translation, as the wrappers and the root `<svg>` apply them: a point p of
@@ -69,7 +63,7 @@ export interface TargetFrame {
 }
 
 export const CHILD_FIT_RATIO = 0.9;
-export const CHILD_CAMERA_FIT_PADDING = 0.85;
+export const CHILD_CAMERA_FIT_PADDING = 0.95;
 export const ROOT_CAMERA_FIT_PADDING = 0.88;
 export const MIN_CAMERA_SCALE = 0.2;
 /** Largest scale at which a leaf target's own coordinates are drawn in the design space. */
@@ -87,42 +81,13 @@ export function cameraTranslation(frame: Frame, viewport: Viewport = DESIGN_VIEW
 
 /** Computes child placement and camera frames from diagram geometry. */
 export class CameraPlanner {
-  private readonly focusCache = new Map<string, FocusBounds>();
-
   constructor(private readonly viewport: Viewport = DESIGN_VIEWPORT) {}
 
-  /**
-   * The group labelled with the diagram's name, else the largest group, else the content bounds.
-   * Cached per diagram name.
-   */
-  focus(diagram: Diagram): FocusBounds {
-    const cached = this.focusCache.get(diagram.name);
-    if (cached) return cached;
-
-    let focusBounds = diagram.contentBounds;
-    let largestBounds = diagram.contentBounds;
-    let largestArea = -1;
-    let foundNameMatch = false;
-    for (const group of diagram.groups) {
-      const area = Bounds.area(group.bounds);
-      if (area > largestArea) {
-        largestArea = area;
-        largestBounds = group.bounds;
-      }
-      if (group.labels.some((label) => normalizeName(label) === normalizeName(diagram.name))) {
-        foundNameMatch = true;
-        focusBounds = group.bounds;
-        break;
-      }
-    }
-
-    if (!foundNameMatch && largestArea > 0) {
-      focusBounds = largestBounds;
-    }
-
-    const result = { bounds: focusBounds, matchedName: foundNameMatch };
-    this.focusCache.set(diagram.name, result);
-    return result;
+  /** Bounds of the first group labelled with the diagram's own name, or null when there is none. */
+  namedFocus(diagram: Diagram): Bounds | null {
+    const name = normalizeName(diagram.name);
+    const named = diagram.groups.find((group) => group.labels.some((label) => normalizeName(label) === name));
+    return named ? named.bounds : null;
   }
 
   /** The root `<svg>` draws its viewBox origin at the world origin. */
@@ -153,9 +118,15 @@ export class CameraPlanner {
     };
   }
 
-  /** What the camera frames of a target: its focus bounds when it is a leaf, its content bounds when it has children. */
+  /**
+   * What the camera frames of a target: a leaf with a group labelled with its own name frames that
+   * group; every other target frames its whole drawing, the content bounds enclosed with every
+   * node frame (nodes drawn as paths are not content shapes).
+   */
   framedBounds(target: Diagram, targetHasChildren: boolean): Bounds {
-    return targetHasChildren ? target.contentBounds : this.focus(target).bounds;
+    const namedFocus = targetHasChildren ? null : this.namedFocus(target);
+    if (namedFocus) return namedFocus;
+    return Bounds.enclosing([target.contentBounds, ...target.nodes.map(nodeBounds)]) ?? target.contentBounds;
   }
 
   /**

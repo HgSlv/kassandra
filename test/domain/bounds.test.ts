@@ -69,6 +69,17 @@ describe('Bounds.union and Bounds.enclosing', () => {
     );
   });
 
+  it('encloses several boxes, negative coordinates included', () => {
+    assert.deepEqual(
+      Bounds.enclosing([
+        { x: -10, y: 5, width: 20, height: 10 },
+        { x: 0, y: -5, width: 5, height: 5 },
+        { x: 30, y: 30, width: 1, height: 2 }
+      ]),
+      { x: -10, y: -5, width: 41, height: 37 }
+    );
+  });
+
   it('skips non-finite boxes and returns null when nothing is left', () => {
     assert.deepEqual(
       Bounds.enclosing([

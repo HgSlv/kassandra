@@ -13,7 +13,15 @@ export interface DiagramNode {
   readonly translate: Point;
 }
 
-/** A group with a measurable shape, considered when choosing where the camera focuses. */
+/** The node's frame in the diagram's coordinate system. */
+export const nodeBounds = ({ frame, translate }: DiagramNode): Bounds => ({
+  x: translate.x + frame.x,
+  y: translate.y + frame.y,
+  width: frame.width,
+  height: frame.height
+});
+
+/** A group with a measurable shape; one labelled with the diagram's own name is where the camera focuses. */
 export interface DiagramGroup {
   readonly bounds: Bounds;
   readonly labels: readonly string[];

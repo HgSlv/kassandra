@@ -99,10 +99,10 @@ describe('CameraPlanner child placement and frame', () => {
     assert.deepEqual(placement.backdrop, child.viewBox);
 
     const { frame, framedBounds } = planner.targetFrame(child, placement.childWorld, false);
-    // world size 90x90: min(1200*0.85/90, 800*0.85/90) = 680/90; center = (65, 25) + 50*0.9.
+    // world size 90x90: min(1200*0.95/90, 800*0.95/90) = 760/90; center = (65, 25) + 50*0.9.
     assert.deepEqual(framedBounds, child.contentBounds);
     approx(frame.scale, (DESIGN_VIEWPORT.height * CHILD_CAMERA_FIT_PADDING) / 90);
-    approx(frame.scale, 680 / 90);
+    approx(frame.scale, 760 / 90);
     approx(frame.center.x, 110);
     approx(frame.center.y, 70);
   });
@@ -151,14 +151,16 @@ describe('CameraPlanner child placement and frame', () => {
     approx(leafPlacement.childWorld.y, 361.9);
     approx(leafPlacement.childWorld.scale, 0.2025);
 
-    // mid has children: frames its content bounds, (419, 334) 162x72 in world.
+    // mid has children and no nodes: frames its content bounds, (419, 334) 162x72 in world;
+    // scale min(1140/162, 760/72) = 1140/162.
     const midFrame = planner.targetFrame(mid, midPlacement.childWorld, true);
     assert.deepEqual(midFrame.framedBounds, mid.contentBounds);
     approx(midFrame.frame.center.x, 500);
     approx(midFrame.frame.center.y, 370);
-    approx(midFrame.frame.scale, 1020 / 162);
+    approx(midFrame.frame.scale, 1140 / 162);
 
-    // leaf has no groups: frames its content bounds as focus, (483.8, 361.9) 36.45x16.2 in world.
+    // leaf has no named group and no nodes: frames its content bounds, (483.8, 361.9) 36.45x16.2 in
+    // world; scale min(1140/36.45, 760/16.2) = 1140/36.45.
     const leafFrame = planner.targetFrame(leaf, leafPlacement.childWorld, false);
     assert.deepEqual(leafFrame.framedBounds, leaf.contentBounds);
     approxBounds(worldBounds(leafPlacement.childWorld, leafFrame.framedBounds), {
@@ -169,12 +171,12 @@ describe('CameraPlanner child placement and frame', () => {
     });
     approx(leafFrame.frame.center.x, 502.025);
     approx(leafFrame.frame.center.y, 370);
-    approx(leafFrame.frame.scale, 1020 / 36.45);
+    approx(leafFrame.frame.scale, 1140 / 36.45);
   });
 
   it('clamps the zoom of the target\'s own coordinates to 10 for leaves and 20 for diagrams with children', () => {
     const planner = new CameraPlanner();
-    const tinyFocus = square('tiny', 100, [{ bounds: { x: 0, y: 0, width: 1, height: 1 }, labels: [] }]);
+    const tinyFocus = square('tiny', 100, [{ bounds: { x: 0, y: 0, width: 1, height: 1 }, labels: ['Tiny'] }]);
     const placement = planner.placeChild(linkingNode, tinyFocus, rootTransform);
     approx(planner.targetFrame(tinyFocus, placement.childWorld, false).frame.scale * placement.childWorld.scale, 10);
 
@@ -191,22 +193,93 @@ describe('CameraPlanner child placement and frame', () => {
   });
 });
 
-describe('CameraPlanner focus and root frame', () => {
-  it('focuses on the group named after the diagram, else the largest group', () => {
-    const planner = new CameraPlanner();
-    const named = square('Orders', 500, [
-      { bounds: { x: 0, y: 0, width: 400, height: 400 }, labels: ['Big'] },
-      { bounds: { x: 10, y: 10, width: 50, height: 50 }, labels: ['orders'] }
-    ]);
-    assert.deepEqual(planner.focus(named), { bounds: { x: 10, y: 10, width: 50, height: 50 }, matchedName: true });
+describe('CameraPlanner framed bounds', () => {
+  const identity: WorldTransform = { x: 0, y: 0, scale: 1 };
 
-    const unnamed = square('Other', 500, [
-      { bounds: { x: 0, y: 0, width: 10, height: 10 }, labels: [] },
-      { bounds: { x: 5, y: 5, width: 300, height: 100 }, labels: [] }
-    ]);
-    assert.deepEqual(planner.focus(unnamed), { bounds: { x: 5, y: 5, width: 300, height: 100 }, matchedName: false });
+  /**
+   * A flowchart whose content shapes are one rect, (0, 0) 100x50, and whose second node is a
+   * rounded node drawn as a path (no content shape): its estimated frame (-40, -25) 80x50 at
+   * (50, 150) is (10, 125) 80x50, so the drawing spans (0, 0) to (100, 175).
+   */
+  const withPathNode: Diagram = {
+    ...diagram('flow', { x: 0, y: 0, width: 120, height: 200 }, { x: 0, y: 0, width: 100, height: 50 }),
+    nodes: [
+      { index: 0, labels: ['Start'], frame: { x: -50, y: -25, width: 100, height: 50 }, translate: { x: 50, y: 25 } },
+      { index: 1, labels: ['leaf'], frame: { x: -40, y: -25, width: 80, height: 50 }, translate: { x: 50, y: 150 } }
+    ],
+    groups: [{ bounds: { x: 0, y: 0, width: 100, height: 50 }, labels: ['Start'] }]
+  };
+
+  it('encloses node frames drawn as paths, with or without children', () => {
+    const planner = new CameraPlanner();
+    for (const hasChildren of [true, false]) {
+      const { frame, framedBounds } = planner.targetFrame(withPathNode, identity, hasChildren);
+      assert.deepEqual(framedBounds, { x: 0, y: 0, width: 100, height: 175 });
+      // min(1140/100, 760/175) = 760/175, centred on (50, 87.5).
+      approx(frame.scale, 760 / 175);
+      approx(frame.center.x, 50);
+      approx(frame.center.y, 87.5);
+    }
   });
 
+  it('frames every box of a sequence-like leaf, not its largest or first group', () => {
+    const planner = new CameraPlanner();
+    const box = (x: number, y: number) => ({ x, y, width: 150, height: 65 });
+    const participant = (index: number, label: string, x: number, y: number): DiagramNode => ({
+      index,
+      labels: [label],
+      frame: { x: 0, y: 0, width: 150, height: 65 },
+      translate: { x, y }
+    });
+    const sequence: Diagram = {
+      ...diagram('auth', { x: -50, y: -10, width: 450, height: 261 }, { x: 0, y: 0, width: 350, height: 240 }),
+      nodes: [participant(0, 'Server', 200, 175), participant(1, 'User', 0, 175), participant(2, 'User', 0, 0)],
+      groups: [
+        { bounds: box(200, 175), labels: ['Server'] },
+        { bounds: { x: 0, y: 0, width: 350, height: 100 }, labels: ['Login Request'] }
+      ]
+    };
+    const { frame, framedBounds } = planner.targetFrame(sequence, identity, false);
+    assert.deepEqual(framedBounds, { x: 0, y: 0, width: 350, height: 240 });
+    // min(1140/350, 760/240) = 760/240, centred on (175, 120).
+    approx(frame.scale, 760 / 240);
+    approx(frame.center.x, 175);
+    approx(frame.center.y, 120);
+  });
+
+  it('frames a leaf\'s group named after the diagram, ignoring the rest of the drawing', () => {
+    const planner = new CameraPlanner();
+    const named: Diagram = {
+      ...square('Orders', 500, [
+        { bounds: { x: 0, y: 0, width: 400, height: 400 }, labels: ['Big'] },
+        { bounds: { x: 10, y: 10, width: 50, height: 50 }, labels: ['orders'] }
+      ]),
+      nodes: [node({ x: 0, y: 0, width: 450, height: 450 }, { x: 0, y: 0 })]
+    };
+    assert.deepEqual(planner.namedFocus(named), { x: 10, y: 10, width: 50, height: 50 });
+    const leaf = planner.targetFrame(named, identity, false);
+    assert.deepEqual(leaf.framedBounds, { x: 10, y: 10, width: 50, height: 50 });
+    // min(1140/50, 760/50) = 15.2, clamped to MAX_LEAF_ZOOM / 1 = 10; centred on (35, 35).
+    approx(leaf.frame.scale, 10);
+    approx(leaf.frame.center.x, 35);
+    approx(leaf.frame.center.y, 35);
+
+    // With children the whole drawing is framed: content (0, 0) 500x500 encloses the node.
+    assert.deepEqual(planner.targetFrame(named, identity, true).framedBounds, { x: 0, y: 0, width: 500, height: 500 });
+  });
+
+  it('has no named focus without a group labelled with the diagram name', () => {
+    const planner = new CameraPlanner();
+    const unnamed = square('Other', 500, [
+      { bounds: { x: 0, y: 0, width: 10, height: 10 }, labels: [] },
+      { bounds: { x: 5, y: 5, width: 300, height: 100 }, labels: ['Big'] }
+    ]);
+    assert.equal(planner.namedFocus(unnamed), null);
+    assert.deepEqual(planner.targetFrame(unnamed, identity, false).framedBounds, unnamed.contentBounds);
+  });
+});
+
+describe('CameraPlanner root frame', () => {
   it('centers the root and never enlarges it', () => {
     const planner = new CameraPlanner();
     assert.deepEqual(planner.rootFrame(square('small', 100)), { center: { x: 50, y: 50 }, scale: 1 });
