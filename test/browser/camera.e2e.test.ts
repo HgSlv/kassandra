@@ -248,7 +248,7 @@ describe('presentation camera in a real browser', () => {
     for (const size of windowSizes) {
       const sizeName = `${size.width}x${size.height}`;
 
-      it(`frames ${name}-${sizeName}-initial with every child nested in its node`, async (t) => {
+      it(`frames ${name}-${sizeName}-initial with every child nested in its node, hidden until targeted (S7)`, async (t) => {
         const caseName = `${name}-${sizeName}-initial`;
         await withPage(name, size, caseName, async (page) => {
           const children = await nestedChildren(page, linkNodeFrames(presentation(name).compiled));

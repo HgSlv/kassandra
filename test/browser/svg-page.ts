@@ -279,12 +279,18 @@ export function overhang(outer: Box, inner: Box): number {
   );
 }
 
-/** Seamless nesting: every nested child is opaque and lies inside the node frame it is fitted into. */
+/**
+ * Nesting in the initial view: every nested child is hidden (opacity 0; since S7 a child stays
+ * hidden until it is targeted, so its parent node shows its own label) and lies inside the node
+ * frame it is fitted into.
+ */
 export function evaluateNesting(children: readonly NestedChild[]): Failure[] {
   const failures: Failure[] = [];
   for (const child of children) {
     const name = `${child.parentId} > ${child.id}`;
-    if (child.opacity !== '1') failures.push({ check: 'opacity', detail: `${name} has opacity ${child.opacity}` });
+    if (child.opacity !== '0') {
+      failures.push({ check: 'opacity', detail: `${name} has opacity ${child.opacity} (hidden until targeted since S7)` });
+    }
     if (!child.nodeFrame) {
       failures.push({ check: 'nesting', detail: `${name} has no node frame` });
     } else if (overhang(child.nodeFrame, child.frame) > NESTING_TOLERANCE_PX) {

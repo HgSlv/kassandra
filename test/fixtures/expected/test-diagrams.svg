@@ -7,6 +7,8 @@
       transform: translate(530.75px, 226.75px) scale(1);
     }
     .child-diagram {
+      opacity: 0;
+      transition: opacity 0.4s ease;
       pointer-events: none;
     }
     .child-diagram * {
@@ -15,9 +17,20 @@
     .child-diagram-backdrop {
       pointer-events: none;
     }
-    .child-diagram a,
-    .child-diagram a * {
+    .child-diagram:target,
+    .child-diagram:has(:target) {
+      opacity: 1;
+      transition: opacity 0.6s ease 0.35s;
+    }
+    .child-diagram:target a,
+    .child-diagram:target a *,
+    .child-diagram:has(:target) a,
+    .child-diagram:has(:target) a * {
       pointer-events: all;
+    }
+    .child-diagram:not(:target):not(:has(:target)) a,
+    .child-diagram:not(:target):not(:has(:target)) a * {
+      pointer-events: none;
     }
     a { cursor: pointer; }
     a:hover &gt; g &gt; rect, a:hover &gt; g &gt; polygon, a:hover &gt; g &gt; circle {

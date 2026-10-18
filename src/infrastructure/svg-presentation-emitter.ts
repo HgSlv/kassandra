@@ -26,6 +26,12 @@ const cameraRuleCss = ({ targetId, frame }: CameraRule): string => `
           }
         `;
 
+/**
+ * A nested child stays transparent and inert over its parent node, so the node's label shows,
+ * until it is the target or holds it: then it fades in once the camera is under way, and fades out
+ * quickly when the target leaves it. Its anchors are live only while no enclosing child is hidden
+ * (the last rule outranks the reveal rule).
+ */
 function baseCss(plan: PresentationPlan): string {
   return `
     body { margin: 0; overflow: hidden; background: #f4f4f4; }
@@ -36,6 +42,8 @@ function baseCss(plan: PresentationPlan): string {
       transform: ${formatCameraTransform(plan.rootCamera)};
     }
     .child-diagram {
+      opacity: 0;
+      transition: opacity 0.4s ease;
       pointer-events: none;
     }
     .child-diagram * {
@@ -44,9 +52,20 @@ function baseCss(plan: PresentationPlan): string {
     .child-diagram-backdrop {
       pointer-events: none;
     }
-    .child-diagram a,
-    .child-diagram a * {
+    .child-diagram:target,
+    .child-diagram:has(:target) {
+      opacity: 1;
+      transition: opacity 0.6s ease 0.35s;
+    }
+    .child-diagram:target a,
+    .child-diagram:target a *,
+    .child-diagram:has(:target) a,
+    .child-diagram:has(:target) a * {
       pointer-events: all;
+    }
+    .child-diagram:not(:target):not(:has(:target)) a,
+    .child-diagram:not(:target):not(:has(:target)) a * {
+      pointer-events: none;
     }
     a { cursor: pointer; }
     a:hover > g > rect, a:hover > g > polygon, a:hover > g > circle {

@@ -139,3 +139,50 @@ describe('presentation svg nesting and reset button', () => {
     });
   }
 });
+
+describe('presentation svg child reveal css', () => {
+  interface CssRule {
+    selectors: string[];
+    declarations: string;
+  }
+
+  /** The master stylesheet, the first `<style>` of the output (diagram styles follow inside the camera), as flat rules. */
+  const masterRules = (svg: string): { css: string; rules: CssRule[] } => {
+    const css = svg.slice(svg.indexOf('<style>') + '<style>'.length, svg.indexOf('</style>'));
+    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((match) => ({
+      selectors: match[1].split(',').map((selector) => selector.trim()),
+      declarations: match[2]
+    }));
+    return { css, rules };
+  };
+
+  for (const [setName, diagramSet] of Object.entries(diagramSets)) {
+    it(`hides ${setName} children until they hold the target, and keeps hidden links inert`, async () => {
+      const svg = await compile(setName, diagramSet);
+      const { css, rules } = masterRules(svg);
+      const ruleFor = (selector: string) => rules.find((rule) => rule.selectors.includes(selector));
+
+      assert.match(ruleFor('.child-diagram')?.declarations ?? '', /opacity: 0;/, 'children are hidden by default');
+      const reveal = ruleFor('.child-diagram:has(:target)');
+      assert.ok(reveal, 'a rule reveals the child holding the target');
+      assert.ok(reveal.selectors.includes('.child-diagram:target'), 'the same rule reveals the target itself');
+      assert.match(reveal.declarations, /opacity: 1;/);
+
+      for (const rule of rules.filter((candidate) => /pointer-events:\s*all/.test(candidate.declarations))) {
+        for (const selector of rule.selectors) {
+          assert.ok(selector.includes(':target'), `"${selector}" makes links clickable whatever the target`);
+        }
+      }
+      assert.match(
+        ruleFor('.child-diagram:not(:target):not(:has(:target)) a')?.declarations ?? '',
+        /pointer-events: none;/,
+        'links inside a hidden child stay inert under a revealed one'
+      );
+
+      assert.ok(!svg.includes('<script'), `${setName} contains a script`);
+      for (const forbidden of [/[0-9]\s*vw/, /[0-9]\s*vh/, /calc\(/]) {
+        assert.doesNotMatch(css, forbidden);
+      }
+    });
+  }
+});
