@@ -10,8 +10,7 @@ const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/
 const ID_TOKEN_CONTINUATION = '[A-Za-z0-9-]';
 
 /** `#<id>` used as a whole token or as the prefix of a derived id, as in CSS selectors, `url(#…)` and `href="#…"`. */
-const idReferencePattern = (id: string): RegExp =>
-  new RegExp(`#${escapeRegExp(id)}(?!${ID_TOKEN_CONTINUATION})`, 'g');
+const idReferencePattern = (id: string): RegExp => new RegExp(`#${escapeRegExp(id)}(?!${ID_TOKEN_CONTINUATION})`, 'g');
 
 /** An `id` attribute value that is `id` itself or an id derived from it. */
 const ownIdPattern = (id: string): RegExp => new RegExp(`^${escapeRegExp(id)}(?!${ID_TOKEN_CONTINUATION})`);

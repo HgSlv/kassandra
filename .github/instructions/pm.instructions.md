@@ -1,5 +1,5 @@
 ---
-applyTo: "docs/**/*.md,README.md"
+applyTo: 'docs/**/*.md,README.md'
 ---
 
 # PM / README-first Instructions

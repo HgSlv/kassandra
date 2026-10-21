@@ -300,10 +300,14 @@ describe('presentation camera in a real browser', () => {
   const hiddenChildFailures = async (t: TestContext, page: Page, activeId: string | null, size: WindowSize) => {
     const labels = await linkLabels(page, activeId);
     for (const label of labels) {
-      t.diagnostic(`${activeId ?? 'root'} ${size.width}x${size.height} node "${label.text}": fill ${label.fill}, ${label.probes.length} fill probes`);
+      t.diagnostic(
+        `${activeId ?? 'root'} ${size.width}x${size.height} node "${label.text}": fill ${label.fill}, ${label.probes.length} fill probes`
+      );
     }
     const probes = await pointerProbes(page);
-    t.diagnostic(`${activeId ?? 'root'} ${size.width}x${size.height}: ${probes.length} pointer probes in hidden children`);
+    t.diagnostic(
+      `${activeId ?? 'root'} ${size.width}x${size.height}: ${probes.length} pointer probes in hidden children`
+    );
     return [
       ...(await evaluateWrapperVisibility(page, activeId)),
       ...(activeId === null || labels.length > 0 ? evaluateLinkLabels(labels, size) : []),
@@ -322,7 +326,9 @@ describe('presentation camera in a real browser', () => {
           const children = await nestedChildren(page, linkNodeFrames(presentation(name).compiled));
           for (const child of children) {
             const drawn = child.drawnNode ? `${overhang(child.drawnNode, child.frame).toFixed(2)} px` : 'n/a';
-            t.diagnostic(`${caseName} ${child.parentId} > ${child.id}: outside drawn node shape by ${drawn} (reported only)`);
+            t.diagnostic(
+              `${caseName} ${child.parentId} > ${child.id}: outside drawn node shape by ${drawn} (reported only)`
+            );
           }
           const failures = [
             ...evaluateRootView(await rootBox(page), size, await baselineOf(name)),
@@ -433,7 +439,10 @@ describe('presentation camera in a real browser', () => {
       assert.ok(outlines.length > 0, 'the hover rule outlines nothing');
       for (const outline of outlines) {
         assert.equal(outline.vectorEffect, 'non-scaling-stroke', `${outline.element} outline scales with the camera`);
-        assert.ok(outline.screenPx <= MAX_HOVER_OUTLINE_PX, `${outline.element} outline is ${outline.screenPx.toFixed(1)} px wide`);
+        assert.ok(
+          outline.screenPx <= MAX_HOVER_OUTLINE_PX,
+          `${outline.element} outline is ${outline.screenPx.toFixed(1)} px wide`
+        );
       }
     });
   });

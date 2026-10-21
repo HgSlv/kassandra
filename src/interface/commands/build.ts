@@ -18,25 +18,25 @@ export default class Build extends Command {
   static args = {
     input: Args.string({
       description: 'Directory containing .mmd files',
-      required: true,
-    }),
+      required: true
+    })
   };
 
   static flags = {
     output: Flags.string({
       char: 'o',
       description: 'Output SVG file path',
-      default: 'output.svg',
+      default: 'output.svg'
     }),
     root: Flags.string({
       char: 'r',
       description: 'Name of the root diagram file (without extension)',
-      default: 'main',
+      default: 'main'
     }),
     'puppeteer-config': Flags.string({
       char: 'p',
-      description: 'Puppeteer launch options JSON, e.g. {"args":["--no-sandbox"]}',
-    }),
+      description: 'Puppeteer launch options JSON, e.g. {"args":["--no-sandbox"]}'
+    })
   };
 
   async run(): Promise<void> {
@@ -58,7 +58,7 @@ export default class Build extends Command {
       parser: new CheerioSvgParser(),
       emitter: new SvgPresentationEmitter(),
       writer: new FsPresentationWriter(),
-      progress: { report: (message) => this.log(message) },
+      progress: { report: (message) => this.log(message) }
     });
 
     try {

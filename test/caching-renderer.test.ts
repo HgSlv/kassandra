@@ -57,7 +57,10 @@ describe('CachingRenderer', () => {
     const paths = await renderer.render(entries);
 
     assert.deepEqual(inner.calls, [['auth', 'main', 'store']]);
-    assert.deepEqual(paths, entries.map((entry) => path.join(outputDir, `${entry.name}.svg`)));
+    assert.deepEqual(
+      paths,
+      entries.map((entry) => path.join(outputDir, `${entry.name}.svg`))
+    );
     assert.equal(readOutput('main'), '<svg>graph TD; C-->D</svg>');
     assert.deepEqual(renderer.lastRenderStats, { rendered: 3, cached: 0 });
   });
@@ -69,7 +72,10 @@ describe('CachingRenderer', () => {
     const paths = await renderer.render(entries);
 
     assert.equal(inner.calls.length, 1);
-    assert.deepEqual(paths, entries.map((entry) => path.join(outputDir, `${entry.name}.svg`)));
+    assert.deepEqual(
+      paths,
+      entries.map((entry) => path.join(outputDir, `${entry.name}.svg`))
+    );
     assert.equal(readOutput('auth'), '<svg>graph TD; A-->B</svg>');
     assert.deepEqual(renderer.lastRenderStats, { rendered: 0, cached: 3 });
   });
@@ -81,7 +87,10 @@ describe('CachingRenderer', () => {
     const paths = await renderer.render(entries);
 
     assert.deepEqual(inner.calls, [['auth', 'main', 'store'], ['main']]);
-    assert.deepEqual(paths, entries.map((entry) => path.join(outputDir, `${entry.name}.svg`)));
+    assert.deepEqual(
+      paths,
+      entries.map((entry) => path.join(outputDir, `${entry.name}.svg`))
+    );
     assert.equal(readOutput('main'), '<svg>graph TD; C-->X</svg>');
     assert.equal(readOutput('store'), '<svg>graph TD; E-->F</svg>');
     assert.deepEqual(renderer.lastRenderStats, { rendered: 1, cached: 2 });

@@ -63,10 +63,12 @@ describe('Bounds.fromShape', () => {
 
 describe('Bounds.union and Bounds.enclosing', () => {
   it('unions two boxes', () => {
-    assert.deepEqual(
-      Bounds.union({ x: 0, y: 0, width: 10, height: 10 }, { x: 5, y: -5, width: 20, height: 5 }),
-      { x: 0, y: -5, width: 25, height: 15 }
-    );
+    assert.deepEqual(Bounds.union({ x: 0, y: 0, width: 10, height: 10 }, { x: 5, y: -5, width: 20, height: 5 }), {
+      x: 0,
+      y: -5,
+      width: 25,
+      height: 15
+    });
   });
 
   it('encloses several boxes, negative coordinates included', () => {

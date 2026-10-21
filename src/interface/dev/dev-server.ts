@@ -124,7 +124,9 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
     if (request.method !== 'GET') {
       response.writeHead(405).end();
     } else if (pathname === '/') {
-      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' }).end(devPageHtml);
+      response
+        .writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' })
+        .end(devPageHtml);
     } else if (pathname === '/presentation.svg') {
       if (latestSvg === undefined) {
         response.writeHead(503, { 'Content-Type': 'text/plain' }).end(lastError ?? 'No successful build yet');
@@ -132,7 +134,11 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
         response.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-cache' }).end(latestSvg);
       }
     } else if (pathname === '/events') {
-      response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+      response.writeHead(200, {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        Connection: 'keep-alive'
+      });
       response.write(': connected\n\n');
       if (lastError !== undefined) {
         response.write(sseEvent('error', { message: lastError }));

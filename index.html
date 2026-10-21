@@ -1,30 +1,30 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Kassandra - Interactive SVG Viewer</title>
     <style>
-        body {
-            margin: 0;
-            padding: 0;
-            background-color: #f4f4f4;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
-            overflow: hidden;
-        }
-        /* The object tag is the best way to embed an interactive SVG while keeping its internal CSS/JS isolated but functional */
-        object {
-            width: 100vw;
-            height: 100vh;
-            border: none;
-        }
+      body {
+        margin: 0;
+        padding: 0;
+        background-color: #f4f4f4;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 100vh;
+        overflow: hidden;
+      }
+      /* The object tag is the best way to embed an interactive SVG while keeping its internal CSS/JS isolated but functional */
+      object {
+        width: 100vw;
+        height: 100vh;
+        border: none;
+      }
     </style>
-</head>
-<body>
+  </head>
+  <body>
     <!-- Embed the generated SVG -->
     <object data="final.svg" type="image/svg+xml"></object>
-</body>
+  </body>
 </html>

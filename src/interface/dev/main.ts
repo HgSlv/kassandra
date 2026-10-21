@@ -5,7 +5,8 @@ import type { LaunchOptions } from 'puppeteer';
 import { parseArgs } from 'util';
 import { startDevServer } from './dev-server';
 
-const usage = 'Usage: tsx src/interface/dev/main.ts <input-dir> [-r root] [-p puppeteer-config.json] [--port 3000] [-o output.svg]';
+const usage =
+  'Usage: tsx src/interface/dev/main.ts <input-dir> [-r root] [-p puppeteer-config.json] [--port 3000] [-o output.svg]';
 
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({

@@ -106,7 +106,11 @@ export function planPresentation(
         cover: placement.cover
       });
       if (!cameraRules.some((rule) => rule.targetId === targetId)) {
-        cameraRules.push({ targetId, diagramName: childName, ...camera.targetFrame(childDiagram, placement.childWorld, childHasChildren) });
+        cameraRules.push({
+          targetId,
+          diagramName: childName,
+          ...camera.targetFrame(childDiagram, placement.childWorld, childHasChildren)
+        });
       }
     }
   };
@@ -125,9 +129,7 @@ export function planPresentation(
 /** Diagrams other than the root that no node of the plan links to, in catalog order. */
 export function findUnlinkedDiagrams(diagrams: readonly Diagram[], plan: PresentationPlan): string[] {
   const linkedNames = new Set(plan.links.map((link) => link.childName));
-  return diagrams
-    .map((diagram) => diagram.name)
-    .filter((name) => name !== plan.rootName && !linkedNames.has(name));
+  return diagrams.map((diagram) => diagram.name).filter((name) => name !== plan.rootName && !linkedNames.has(name));
 }
 
 /** A node that places a child diagram: its parent diagram and its first label. */

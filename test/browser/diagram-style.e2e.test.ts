@@ -44,7 +44,10 @@ describe('diagram styling in a real browser', () => {
       assert.equal(nodes.length, 3, 'Client, auth and Database nodes');
       assert.ok(nodes[0].shapeFill && nodes[0].shapeFill !== BLACK, `first node fill is ${nodes[0].shapeFill}`);
       for (const [index, node] of nodes.entries()) {
-        assert.ok(node.labelSize && node.labelSize.width > 0 && node.labelSize.height > 0, `node ${index} label has no size`);
+        assert.ok(
+          node.labelSize && node.labelSize.width > 0 && node.labelSize.height > 0,
+          `node ${index} label has no size`
+        );
         assert.ok(node.labelColor, `node ${index} has no label`);
         assert.notEqual(node.labelColor, node.shapeFill, `node ${index} label colour equals its fill`);
       }

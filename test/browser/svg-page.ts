@@ -229,7 +229,12 @@ export function linkNodeFrames(compiled: CompiledPresentation): Record<string, B
     if (!parent || !child) throw new Error(`Link ${link.parentName} -> ${link.childName} names an uncompiled diagram`);
     const { frame, translate } = parent.nodes[link.nodeIndex];
     const key = `${parent.targetId} ${child.targetId}`;
-    (frames[key] ??= []).push({ x: translate.x + frame.x, y: translate.y + frame.y, width: frame.width, height: frame.height });
+    (frames[key] ??= []).push({
+      x: translate.x + frame.x,
+      y: translate.y + frame.y,
+      width: frame.width,
+      height: frame.height
+    });
   }
   return frames;
 }
@@ -264,7 +269,8 @@ export async function nestedChildren(page: Page, nodeFrames: Record<string, Boun
       const backdrop = wrapper.querySelector<SVGRectElement>(':scope > rect.child-diagram-backdrop');
       const wrapperCtm = wrapper.getScreenCTM();
       const parentCtm = parent.getScreenCTM();
-      if (!backdrop || !wrapperCtm || !parentCtm) throw new Error(`Child wrapper #${wrapper.id} has no backdrop or CTM`);
+      if (!backdrop || !wrapperCtm || !parentCtm)
+        throw new Error(`Child wrapper #${wrapper.id} has no backdrop or CTM`);
       const nodeFrame = framesByLink[`${parent.id} ${wrapper.id}`]?.[index];
       const anchors = Array.from(parent.querySelectorAll(`a[href="#${wrapper.id}"]`)).filter(
         (anchor) => anchor.closest('g.child-diagram, svg') === parent
@@ -309,7 +315,10 @@ export function evaluateNesting(children: readonly NestedChild[]): Failure[] {
   for (const child of children) {
     const name = `${child.parentId} > ${child.id}`;
     if (child.opacity !== '0') {
-      failures.push({ check: 'opacity', detail: `${name} has opacity ${child.opacity} (hidden until targeted since S7)` });
+      failures.push({
+        check: 'opacity',
+        detail: `${name} has opacity ${child.opacity} (hidden until targeted since S7)`
+      });
     }
     if (!child.nodeFrame) {
       failures.push({ check: 'nesting', detail: `${name} has no node frame` });
@@ -374,7 +383,8 @@ export function windowFill(box: Box, size: WindowSize): number {
 export function evaluateRootView(box: Box | null, size: WindowSize, rootAtDesignSize: Box | null): Failure[] {
   if (!box) return [{ check: 'shown', detail: 'no root diagram' }];
   const failures: Failure[] = [];
-  if (!isInside(box, size)) failures.push({ check: 'inside', detail: `${boxText(box)} leaves ${size.width}x${size.height}` });
+  if (!isInside(box, size))
+    failures.push({ check: 'inside', detail: `${boxText(box)} leaves ${size.width}x${size.height}` });
   const offset = centreOffset(box, size);
   if (Math.abs(offset.x) > ROOT_CENTRE_TOLERANCE || Math.abs(offset.y) > ROOT_CENTRE_TOLERANCE) {
     failures.push({
@@ -402,7 +412,8 @@ export function evaluateRootView(box: Box | null, size: WindowSize, rootAtDesign
 export function evaluateTargetView(box: Box | null, size: WindowSize): Failure[] {
   if (!box) return [{ check: 'shown', detail: 'the target is not in the document' }];
   const failures: Failure[] = [];
-  if (!isInside(box, size)) failures.push({ check: 'inside', detail: `${boxText(box)} leaves ${size.width}x${size.height}` });
+  if (!isInside(box, size))
+    failures.push({ check: 'inside', detail: `${boxText(box)} leaves ${size.width}x${size.height}` });
   const offset = centreOffset(box, size);
   if (Math.abs(offset.x) > TARGET_CENTRE_TOLERANCE || Math.abs(offset.y) > TARGET_CENTRE_TOLERANCE) {
     failures.push({
@@ -456,7 +467,10 @@ export async function targetNodes(page: Page, targetId: string): Promise<DrawnNo
     let nodes = Array.from(instance.querySelectorAll('.node')).filter(ownedByInstance);
     if (nodes.length === 0) {
       nodes = Array.from(instance.querySelectorAll('g')).filter(
-        (group) => ownedByInstance(group) && textOf(group) !== '' && group.querySelector('rect, circle, polygon, ellipse') !== null
+        (group) =>
+          ownedByInstance(group) &&
+          textOf(group) !== '' &&
+          group.querySelector('rect, circle, polygon, ellipse') !== null
       );
     }
     return nodes.map((node) => {
@@ -654,7 +668,9 @@ export async function linkLabels(page: Page, activeId: string | null): Promise<L
       seen.set(href, index + 1);
       const htmlLabels = Array.from(anchor.querySelectorAll('.nodeLabel'));
       const labels = htmlLabels.length > 0 ? htmlLabels : Array.from(anchor.querySelectorAll('text'));
-      const rects = labels.map((label) => label.getBoundingClientRect()).filter((rect) => rect.width > 0 && rect.height > 0);
+      const rects = labels
+        .map((label) => label.getBoundingClientRect())
+        .filter((rect) => rect.width > 0 && rect.height > 0);
       let box: { x: number; y: number; width: number; height: number } | null = null;
       if (rects.length > 0) {
         const x = Math.min(...rects.map((rect) => rect.left));
@@ -695,7 +711,9 @@ export async function linkLabels(page: Page, activeId: string | null): Promise<L
           backdrop.y.baseVal.value + backdrop.height.baseVal.value
         ).matrixTransform(wrapperCtm);
         const inset = 3;
-        const textRects = Array.from(anchor.querySelectorAll('text, foreignObject')).map((text) => text.getBoundingClientRect());
+        const textRects = Array.from(anchor.querySelectorAll('text, foreignObject')).map((text) =>
+          text.getBoundingClientRect()
+        );
         const toShape = shapeCtm.inverse();
         const steps = 8;
         for (let row = 0; row <= steps; row++) {
@@ -704,7 +722,8 @@ export async function linkLabels(page: Page, activeId: string | null): Promise<L
             const y = topLeft.y + inset + ((bottomRight.y - topLeft.y - 2 * inset) * row) / steps;
             if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) continue;
             const onText = textRects.some(
-              (rect) => x >= rect.left - inset && x <= rect.right + inset && y >= rect.top - inset && y <= rect.bottom + inset
+              (rect) =>
+                x >= rect.left - inset && x <= rect.right + inset && y >= rect.top - inset && y <= rect.bottom + inset
             );
             if (onText) continue;
             const local = new DOMPoint(x, y).matrixTransform(toShape);
@@ -735,7 +754,10 @@ export function evaluateLinkLabels(labels: readonly LinkLabel[], size: WindowSiz
     if (!label.box || label.box.width <= 0 || label.box.height <= 0) {
       failures.push({ check: 'label', detail: `${name} has an empty label box` });
     } else if (!isInside(label.box, size)) {
-      failures.push({ check: 'label', detail: `${name} label ${boxText(label.box)} leaves ${size.width}x${size.height}` });
+      failures.push({
+        check: 'label',
+        detail: `${name} label ${boxText(label.box)} leaves ${size.width}x${size.height}`
+      });
     }
     if (label.translucent.length > 0) {
       failures.push({ check: 'label', detail: `${name} label is not opaque: ${label.translucent.join('; ')}` });
@@ -790,8 +812,15 @@ export function decodePng(buffer: Buffer): Png {
       else if (filter === 3) predictor = (left + up) >> 1;
       else if (filter === 4) {
         const estimate = left + up - upLeft;
-        const [distanceLeft, distanceUp, distanceUpLeft] = [left, up, upLeft].map((value) => Math.abs(estimate - value));
-        predictor = distanceLeft <= distanceUp && distanceLeft <= distanceUpLeft ? left : distanceUp <= distanceUpLeft ? up : upLeft;
+        const [distanceLeft, distanceUp, distanceUpLeft] = [left, up, upLeft].map((value) =>
+          Math.abs(estimate - value)
+        );
+        predictor =
+          distanceLeft <= distanceUp && distanceLeft <= distanceUpLeft
+            ? left
+            : distanceUp <= distanceUpLeft
+              ? up
+              : upLeft;
       }
       pixels[row * stride + i] = (line[i] + predictor) & 0xff;
     }
@@ -823,13 +852,18 @@ export function evaluateNodeFill(labels: readonly LinkLabel[], screenshot: Png):
     if (!label.fill) continue;
     const name = `node "${label.text}" (${label.href})`;
     if (label.probes.length < MIN_FILL_PROBES) {
-      failures.push({ check: 'pixel', detail: `${name} keeps ${label.probes.length} probe points (need ${MIN_FILL_PROBES})` });
+      failures.push({
+        check: 'pixel',
+        detail: `${name} keeps ${label.probes.length} probe points (need ${MIN_FILL_PROBES})`
+      });
       continue;
     }
     const expected = (label.fill.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map(Number);
     const off = label.probes
       .map((probe) => ({ probe, actual: screenshot.pixel(probe.x, probe.y) }))
-      .filter(({ actual }) => actual.some((channel, index) => Math.abs(channel - expected[index]) > FILL_COLOUR_TOLERANCE));
+      .filter(({ actual }) =>
+        actual.some((channel, index) => Math.abs(channel - expected[index]) > FILL_COLOUR_TOLERANCE)
+      );
     if (off.length > 0) {
       const { probe, actual } = off[0];
       failures.push({
@@ -880,7 +914,10 @@ export async function pointerProbes(page: Page): Promise<PointerProbe[]> {
     const probes: PointerProbe[] = [];
     for (const wrapper of outermost) {
       const points: { kind: PointerProbe['kind']; rect: DOMRect | undefined }[] = [
-        { kind: 'backdrop', rect: wrapper.querySelector(':scope > rect.child-diagram-backdrop')?.getBoundingClientRect() },
+        {
+          kind: 'backdrop',
+          rect: wrapper.querySelector(':scope > rect.child-diagram-backdrop')?.getBoundingClientRect()
+        },
         ...Array.from(wrapper.querySelectorAll('a')).map((anchor) => ({
           kind: 'anchor' as const,
           rect: anchor.querySelector('rect, path, polygon, circle, ellipse')?.getBoundingClientRect()
@@ -919,10 +956,16 @@ export function evaluatePointerProbes(probes: readonly PointerProbe[]): Failure[
   for (const probe of probes) {
     const where = `${probe.kind} of hidden ${probe.wrapperId} at ${probe.x.toFixed(1)},${probe.y.toFixed(1)}`;
     if (probe.hitInHidden) {
-      failures.push({ check: 'pointer', detail: `${where} hits an element of hidden ${probe.hitInHidden} (link ${probe.hitHref})` });
+      failures.push({
+        check: 'pointer',
+        detail: `${where} hits an element of hidden ${probe.hitInHidden} (link ${probe.hitHref})`
+      });
     }
     if (probe.kind === 'backdrop' && probe.hitHref !== `#${probe.wrapperId}`) {
-      failures.push({ check: 'pointer', detail: `${where} hits link ${probe.hitHref}, not the parent node's #${probe.wrapperId}` });
+      failures.push({
+        check: 'pointer',
+        detail: `${where} hits link ${probe.hitHref}, not the parent node's #${probe.wrapperId}`
+      });
     }
   }
   return failures;
@@ -947,7 +990,11 @@ export const SAMPLE_SPAN_MS = 1600;
  * the page's click event, the camera's and the target wrapper's computed opacities (an in-page
  * timer, so the samples do not wait on the test's round trips).
  */
-export async function clickAndSample(page: Page, point: { x: number; y: number }, targetId: string): Promise<RevealSample[]> {
+export async function clickAndSample(
+  page: Page,
+  point: { x: number; y: number },
+  targetId: string
+): Promise<RevealSample[]> {
   await page.evaluate(
     (id, step, span) => {
       const store = window as unknown as { revealSamples: RevealSample[] };
@@ -956,7 +1003,8 @@ export async function clickAndSample(page: Page, point: { x: number; y: number }
         'click',
         () => {
           const clickedAt = performance.now();
-          const opacityOf = (element: Element | null) => (element ? parseFloat(getComputedStyle(element).opacity) : NaN);
+          const opacityOf = (element: Element | null) =>
+            element ? parseFloat(getComputedStyle(element).opacity) : NaN;
           const sample = () => {
             const target = document.getElementById(id);
             const ancestors: number[] = [];
@@ -1009,12 +1057,18 @@ export function evaluateReveal(samples: readonly RevealSample[]): Failure[] {
   const failures: Failure[] = [];
   const translucentCamera = samples.filter((sample) => sample.camera !== 1);
   if (translucentCamera.length > 0) {
-    failures.push({ check: 'opacity', detail: `#camera opacity ${translucentCamera[0].camera} at ${translucentCamera[0].t.toFixed(0)} ms` });
+    failures.push({
+      check: 'opacity',
+      detail: `#camera opacity ${translucentCamera[0].camera} at ${translucentCamera[0].t.toFixed(0)} ms`
+    });
   }
   const early = sampleAt(samples, 100);
   if (!early) throw new Error('No reveal sample near 100 ms');
   if (!(early.target < EARLY_REVEAL_LIMIT)) {
-    failures.push({ check: 'reveal', detail: `target opacity ${early.target} at ${early.t.toFixed(0)} ms (limit ${EARLY_REVEAL_LIMIT})` });
+    failures.push({
+      check: 'reveal',
+      detail: `target opacity ${early.target} at ${early.t.toFixed(0)} ms (limit ${EARLY_REVEAL_LIMIT})`
+    });
   }
   for (let index = 1; index < samples.length; index++) {
     if (samples[index].target < samples[index - 1].target) {

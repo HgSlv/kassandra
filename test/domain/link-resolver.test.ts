@@ -1,6 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { Diagram, DiagramNode, findRepeatedLinks, findUnlinkedDiagrams, LinkResolver, planPresentation } from '../../src/domain';
+import {
+  Diagram,
+  DiagramNode,
+  findRepeatedLinks,
+  findUnlinkedDiagrams,
+  LinkResolver,
+  planPresentation
+} from '../../src/domain';
 
 const node = (index: number, labels: string[]): DiagramNode => ({
   index,
@@ -105,7 +112,15 @@ describe('planPresentation linking', () => {
     const plan = planPresentation(
       [diagram('main', [node(0, ['User']), node(1, ['Server']), node(2, ['User'])]), diagram('login')],
       'main',
-      new Map([['main', new Map([[0, 'login'], [2, 'login']])]])
+      new Map([
+        [
+          'main',
+          new Map([
+            [0, 'login'],
+            [2, 'login']
+          ])
+        ]
+      ])
     );
     assert.deepEqual(
       plan.links.map((link) => link.nodeIndex),
@@ -177,14 +192,38 @@ describe('findRepeatedLinks', () => {
 
   it('counts nodes of one parent sharing a label once, as a sequence diagram draws each participant twice', () => {
     const diagrams = [diagram('main', [node(0, ['Server']), node(1, ['User']), node(2, ['Server'])]), diagram('login')];
-    const plan = planPresentation(diagrams, 'main', new Map([['main', new Map([[0, 'login'], [2, 'login']])]]));
+    const plan = planPresentation(
+      diagrams,
+      'main',
+      new Map([
+        [
+          'main',
+          new Map([
+            [0, 'login'],
+            [2, 'login']
+          ])
+        ]
+      ])
+    );
     assert.equal(plan.links.length, 2);
     assert.deepEqual(findRepeatedLinks(diagrams, plan), []);
   });
 
   it('names an unlabelled node by its index', () => {
     const diagrams = [diagram('main', [node(0, []), node(1, ['Client'])]), diagram('auth')];
-    const plan = planPresentation(diagrams, 'main', new Map([['main', new Map([[0, 'auth'], [1, 'auth']])]]));
+    const plan = planPresentation(
+      diagrams,
+      'main',
+      new Map([
+        [
+          'main',
+          new Map([
+            [0, 'auth'],
+            [1, 'auth']
+          ])
+        ]
+      ])
+    );
     assert.deepEqual(findRepeatedLinks(diagrams, plan), [
       {
         childName: 'auth',

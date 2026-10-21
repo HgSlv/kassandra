@@ -89,7 +89,11 @@ describe('CheerioSvgParser diagram id', () => {
     assert.ok(html.includes('id="diagram-auth-service_flowchart-v2-pointEnd"'));
     assert.ok(html.includes('marker-end="url(#diagram-auth-service_flowchart-v2-pointEnd)"'));
     assert.ok(html.includes('style="stroke:url(#diagram-auth-service_gradient)"'));
-    assert.ok(html.includes('<use href="#diagram-auth-service_flowchart-v2-pointEnd" xlink:href="#diagram-auth-service_flowchart-v2-pointEnd"/>'));
+    assert.ok(
+      html.includes(
+        '<use href="#diagram-auth-service_flowchart-v2-pointEnd" xlink:href="#diagram-auth-service_flowchart-v2-pointEnd"/>'
+      )
+    );
   });
 
   it('rescopes the style selectors to the diagram target id', () => {

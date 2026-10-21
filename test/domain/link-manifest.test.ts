@@ -78,13 +78,18 @@ describe('resolveLinkManifest: errors', () => {
   });
 
   it('rejects unknown top-level keys and a missing or non-array links', () => {
-    assert.deepEqual(problemsOf({ link: [] }), ['kassandra.json: unknown key "link"', 'kassandra.json: "links" is missing']);
+    assert.deepEqual(problemsOf({ link: [] }), [
+      'kassandra.json: unknown key "link"',
+      'kassandra.json: "links" is missing'
+    ]);
     assert.deepEqual(problemsOf({ links: {} }), ['kassandra.json: "links" must be an array']);
   });
 
   it('rejects malformed entries: wrong type, unknown keys, missing or non-string fields', () => {
     assert.deepEqual(
-      problemsOf({ links: ['main', { diagram: 'main', node: 'Client', target: 'auth', via: 'x' }, { diagram: 'main', node: 3 }] }),
+      problemsOf({
+        links: ['main', { diagram: 'main', node: 'Client', target: 'auth', via: 'x' }, { diagram: 'main', node: 3 }]
+      }),
       [
         'kassandra.json links[0]: expected an object with "diagram", "node" and "target"',
         'kassandra.json links[1]: unknown key "via"',

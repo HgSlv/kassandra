@@ -58,7 +58,10 @@ class LinkRecordingEmitter extends SvgPresentationEmitter {
   }
 }
 
-async function compileWithLinks(setName: string, diagramSet: DiagramSet): Promise<{ svg: string; links: readonly Link[] }> {
+async function compileWithLinks(
+  setName: string,
+  diagramSet: DiagramSet
+): Promise<{ svg: string; links: readonly Link[] }> {
   const writer = new CapturingWriter();
   const emitter = new LinkRecordingEmitter();
   await new BuildPresentation({

@@ -1,6 +1,6 @@
 # Kassandra
 
-A Pure CSS, infinite-zoom presentation generator powered by Mermaid.js. 
+A Pure CSS, infinite-zoom presentation generator powered by Mermaid.js.
 
 Kassandra takes a collection of Mermaid diagrams and compiles them into a **single, portable SVG file**. It uses a zero-JavaScript CSS camera engine (`:target` and `:has()`) to create a Prezi-style zooming presentation.
 
@@ -70,9 +70,7 @@ Each `.mmd` file is one diagram, named after its file (`auth.mmd` is the diagram
 
 ```json
 {
-  "links": [
-    { "diagram": "Example System", "node": "Example System", "target": "component" }
-  ]
+  "links": [{ "diagram": "Example System", "node": "Example System", "target": "component" }]
 }
 ```
 

@@ -113,7 +113,11 @@ describe('CameraPlanner child placement and frame', () => {
    */
   it('places and frames a three-level chain through its composed wrapper transforms', () => {
     const planner = new CameraPlanner();
-    const root = diagram('root', { x: 0, y: -70, width: 1000, height: 1000 }, { x: 100, y: 0, width: 800, height: 800 });
+    const root = diagram(
+      'root',
+      { x: 0, y: -70, width: 1000, height: 1000 },
+      { x: 100, y: 0, width: 800, height: 800 }
+    );
     const mid = diagram('mid', { x: 0, y: -70, width: 400, height: 200 }, { x: 20, y: -50, width: 360, height: 160 });
     const leaf = diagram('leaf', { x: -50, y: -10, width: 200, height: 100 }, { x: -30, y: 0, width: 180, height: 80 });
 
@@ -128,7 +132,11 @@ describe('CameraPlanner child placement and frame', () => {
 
     // mid in a 200x100 node frame at (400, 250): scale min(200/400, 100/200) * 0.9 = 0.45, so its
     // 180x90 viewBox is centred at offset (10, 5): translate(410, 255) scale(0.45) translate(0, 70).
-    const midPlacement = planner.placeChild(node({ x: -100, y: -50, width: 200, height: 100 }, { x: 500, y: 300 }), mid, rootWorld);
+    const midPlacement = planner.placeChild(
+      node({ x: -100, y: -50, width: 200, height: 100 }, { x: 500, y: 300 }),
+      mid,
+      rootWorld
+    );
     approx(midPlacement.childScale, 0.45);
     approx(midPlacement.wrapper.translate.x, 410);
     approx(midPlacement.wrapper.translate.y, 255);
@@ -141,7 +149,11 @@ describe('CameraPlanner child placement and frame', () => {
 
     // leaf in mid's 100x50 node frame at (150, 5): scale min(100/200, 50/100) * 0.9 = 0.45, its 90x45
     // viewBox centred at offset (5, 2.5): translate(155, 7.5) scale(0.45) translate(50, 10).
-    const leafPlacement = planner.placeChild(node({ x: -50, y: -25, width: 100, height: 50 }, { x: 200, y: 30 }), leaf, midPlacement.childWorld);
+    const leafPlacement = planner.placeChild(
+      node({ x: -50, y: -25, width: 100, height: 50 }, { x: 200, y: 30 }),
+      leaf,
+      midPlacement.childWorld
+    );
     approx(leafPlacement.wrapper.translate.x, 155);
     approx(leafPlacement.wrapper.translate.y, 7.5);
     assert.deepEqual(leafPlacement.wrapper.contentOffset, { x: 50, y: 10 });
@@ -174,7 +186,7 @@ describe('CameraPlanner child placement and frame', () => {
     approx(leafFrame.frame.scale, 1140 / 36.45);
   });
 
-  it('clamps the zoom of the target\'s own coordinates to 10 for leaves and 20 for diagrams with children', () => {
+  it("clamps the zoom of the target's own coordinates to 10 for leaves and 20 for diagrams with children", () => {
     const planner = new CameraPlanner();
     const tinyFocus = square('tiny', 100, [{ bounds: { x: 0, y: 0, width: 1, height: 1 }, labels: ['Tiny'] }]);
     const placement = planner.placeChild(linkingNode, tinyFocus, rootTransform);
@@ -182,7 +194,10 @@ describe('CameraPlanner child placement and frame', () => {
 
     const tinyContent: Diagram = { ...square('tiny-parent', 100), contentBounds: { x: 0, y: 0, width: 1, height: 1 } };
     const parentPlacement = planner.placeChild(linkingNode, tinyContent, rootTransform);
-    approx(planner.targetFrame(tinyContent, parentPlacement.childWorld, true).frame.scale * parentPlacement.childWorld.scale, 20);
+    approx(
+      planner.targetFrame(tinyContent, parentPlacement.childWorld, true).frame.scale * parentPlacement.childWorld.scale,
+      20
+    );
   });
 
   it('clamps the camera scale to at least 0.2', () => {
@@ -247,7 +262,7 @@ describe('CameraPlanner framed bounds', () => {
     approx(frame.center.y, 120);
   });
 
-  it('frames a leaf\'s group named after the diagram, ignoring the rest of the drawing', () => {
+  it("frames a leaf's group named after the diagram, ignoring the rest of the drawing", () => {
     const planner = new CameraPlanner();
     const named: Diagram = {
       ...square('Orders', 500, [

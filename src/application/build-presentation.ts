@@ -1,4 +1,10 @@
-import { findRepeatedLinks, findUnlinkedDiagrams, planPresentation, RepeatedLink, resolveLinkManifest } from '../domain';
+import {
+  findRepeatedLinks,
+  findUnlinkedDiagrams,
+  planPresentation,
+  RepeatedLink,
+  resolveLinkManifest
+} from '../domain';
 import {
   BuildProgress,
   DiagramRenderer,

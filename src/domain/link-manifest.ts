@@ -119,7 +119,9 @@ export function resolveLinkManifest(raw: unknown, diagrams: readonly Diagram[]):
 
     const nodes = findManifestNodes(diagram, link.node);
     if (nodes.length === 0) {
-      problems.push(`${where}: node "${link.node}" not found in diagram "${link.diagram}" (nodes: ${nodeNames(diagram)})`);
+      problems.push(
+        `${where}: node "${link.node}" not found in diagram "${link.diagram}" (nodes: ${nodeNames(diagram)})`
+      );
       return;
     }
     if (!valid) return;
