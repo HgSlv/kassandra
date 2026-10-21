@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import type { LaunchOptions } from 'puppeteer';
 import { startDevServer } from '../src/interface/dev/dev-server';
 
 const repoRoot = path.resolve(process.cwd());
@@ -87,7 +88,9 @@ const chromeChildPids = (): string[] => {
 
 describe('dev server end to end (real headless Chrome)', () => {
   it('serves, live-rebuilds changed diagrams and reports errors', { skip: !runE2e && 'set KASSANDRA_E2E=1 to run' }, async () => {
-    const puppeteerConfig = JSON.parse(fs.readFileSync(path.join(repoRoot, 'puppeteer-config.json'), 'utf8'));
+    const puppeteerConfig = JSON.parse(
+      fs.readFileSync(path.join(repoRoot, 'puppeteer-config.json'), 'utf8')
+    ) as LaunchOptions;
     const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-dev-e2e-'));
     const inputDir = path.join(workDir, 'diagrams');
     fs.cpSync(path.join(repoRoot, 'test-diagrams'), inputDir, { recursive: true });
@@ -125,7 +128,7 @@ describe('dev server end to end (real headless Chrome)', () => {
       events = await EventStream.open(`${baseUrl}/events`);
 
       fs.writeFileSync(path.join(inputDir, 'auth.mmd'), 'graph TD\n    X[Token] --> Y[Session]\n');
-      const built = JSON.parse((await events.next('built')).data);
+      const built = JSON.parse((await events.next('built')).data) as { build: number };
       assert.ok(built.build > 1, `build number ${built.build} increased`);
       assert.match(logLines.at(-1) ?? '', /^rebuilt in \d+ ms \(1 rendered, 1 cached\)$/);
       const rebuiltSvg = await (await fetch(`${baseUrl}/presentation.svg?v=${built.build}`)).text();
@@ -133,7 +136,7 @@ describe('dev server end to end (real headless Chrome)', () => {
       assert.match(rebuiltSvg, /Session/);
 
       fs.writeFileSync(path.join(inputDir, 'auth.mmd'), 'graph TD\n    X[Token --> \n');
-      const failed = JSON.parse((await events.next('error')).data);
+      const failed = JSON.parse((await events.next('error')).data) as { message: string };
       assert.ok(failed.message.length > 0);
       assert.match(errorLines.at(-1) ?? '', /^build failed: /);
       const afterError = await fetch(`${baseUrl}/presentation.svg`);
@@ -147,7 +150,7 @@ describe('dev server end to end (real headless Chrome)', () => {
       const writeManifestLink = (node: string, target: string) =>
         fs.writeFileSync(manifestPath, JSON.stringify({ links: [{ diagram: 'main', node, target }] }));
       writeManifestLink('Client', 'authh');
-      const manifestFailed = JSON.parse((await events.next('error')).data);
+      const manifestFailed = JSON.parse((await events.next('error')).data) as { message: string };
       assert.match(manifestFailed.message, /^kassandra\.json links\[0\]: target "authh" is not a diagram \(diagrams: auth, main\)$/);
       assert.match(errorLines.at(-1) ?? '', /^build failed: kassandra\.json links\[0\]: target "authh"/);
 

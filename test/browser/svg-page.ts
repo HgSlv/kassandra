@@ -30,7 +30,7 @@ export interface Box {
 
 /** Headless Chrome with the repository's puppeteer-config.json, as the CLI launches it. */
 export async function launchBrowser(): Promise<Browser> {
-  const config: LaunchOptions = JSON.parse(fs.readFileSync(path.join(repoRoot, 'puppeteer-config.json'), 'utf8'));
+  const config = JSON.parse(fs.readFileSync(path.join(repoRoot, 'puppeteer-config.json'), 'utf8')) as LaunchOptions;
   const { default: puppeteer } = await import('puppeteer');
   return puppeteer.launch({ headless: 'shell', ...config });
 }
@@ -224,9 +224,11 @@ export function linkNodeFrames(compiled: CompiledPresentation): Record<string, B
   const byName = new Map(compiled.diagrams.map((diagram) => [diagram.name, diagram]));
   const frames: Record<string, Bounds[]> = {};
   for (const link of compiled.plan.links) {
-    const parent = byName.get(link.parentName)!;
+    const parent = byName.get(link.parentName);
+    const child = byName.get(link.childName);
+    if (!parent || !child) throw new Error(`Link ${link.parentName} -> ${link.childName} names an uncompiled diagram`);
     const { frame, translate } = parent.nodes[link.nodeIndex];
-    const key = `${parent.targetId} ${byName.get(link.childName)!.targetId}`;
+    const key = `${parent.targetId} ${child.targetId}`;
     (frames[key] ??= []).push({ x: translate.x + frame.x, y: translate.y + frame.y, width: frame.width, height: frame.height });
   }
   return frames;
@@ -259,7 +261,10 @@ export async function nestedChildren(page: Page, nodeFrames: Record<string, Boun
       const parent = wrapper.parentElement as unknown as SVGGraphicsElement;
       const siblings = Array.from(parent.children).filter((child) => child.id === wrapper.id);
       const index = siblings.indexOf(wrapper);
-      const backdrop = wrapper.querySelector<SVGRectElement>(':scope > rect.child-diagram-backdrop')!;
+      const backdrop = wrapper.querySelector<SVGRectElement>(':scope > rect.child-diagram-backdrop');
+      const wrapperCtm = wrapper.getScreenCTM();
+      const parentCtm = parent.getScreenCTM();
+      if (!backdrop || !wrapperCtm || !parentCtm) throw new Error(`Child wrapper #${wrapper.id} has no backdrop or CTM`);
       const nodeFrame = framesByLink[`${parent.id} ${wrapper.id}`]?.[index];
       const anchors = Array.from(parent.querySelectorAll(`a[href="#${wrapper.id}"]`)).filter(
         (anchor) => anchor.closest('g.child-diagram, svg') === parent
@@ -270,13 +275,13 @@ export async function nestedChildren(page: Page, nodeFrames: Record<string, Boun
         id: wrapper.id,
         parentId: parent.id,
         opacity: getComputedStyle(wrapper).opacity,
-        frame: mapped(wrapper.getScreenCTM()!, {
+        frame: mapped(wrapperCtm, {
           x: backdrop.x.baseVal.value,
           y: backdrop.y.baseVal.value,
           width: backdrop.width.baseVal.value,
           height: backdrop.height.baseVal.value
         }),
-        nodeFrame: nodeFrame ? mapped(parent.getScreenCTM()!, nodeFrame) : null,
+        nodeFrame: nodeFrame ? mapped(parentCtm, nodeFrame) : null,
         drawnNode: drawn ? { x: drawn.x, y: drawn.y, width: drawn.width, height: drawn.height } : null
       };
     });
@@ -457,7 +462,8 @@ export async function targetNodes(page: Page, targetId: string): Promise<DrawnNo
     return nodes.map((node) => {
       const graphics = node as unknown as SVGGraphicsElement;
       const local = graphics.getBBox();
-      const ctm = graphics.getScreenCTM()!;
+      const ctm = graphics.getScreenCTM();
+      if (!ctm) throw new Error('Target node has no screen CTM');
       const corners = [
         new DOMPoint(local.x, local.y),
         new DOMPoint(local.x + local.width, local.y),
@@ -572,7 +578,8 @@ export async function hoverOutlines(page: Page): Promise<HoverOutline[]> {
       document.querySelectorAll<SVGGraphicsElement>('a:hover > g > rect, a:hover > g > polygon, a:hover > g > circle')
     ).map((shape) => {
       const style = getComputedStyle(shape);
-      const ctm = shape.getScreenCTM()!;
+      const ctm = shape.getScreenCTM();
+      if (!ctm) throw new Error('Hovered shape has no screen CTM');
       const ctmScale = Math.hypot(ctm.a, ctm.b);
       const strokeWidth = style.strokeWidth;
       const vectorEffect = style.getPropertyValue('vector-effect');
@@ -641,7 +648,8 @@ export async function linkLabels(page: Page, activeId: string | null): Promise<L
     );
     const seen = new Map<string, number>();
     return anchors.map((anchor) => {
-      const href = anchor.getAttribute('href')!;
+      const href = anchor.getAttribute('href');
+      if (href === null) throw new Error('Anchor has no href');
       const index = seen.get(href) ?? 0;
       seen.set(href, index + 1);
       const htmlLabels = Array.from(anchor.querySelectorAll('.nodeLabel'));
@@ -1003,7 +1011,8 @@ export function evaluateReveal(samples: readonly RevealSample[]): Failure[] {
   if (translucentCamera.length > 0) {
     failures.push({ check: 'opacity', detail: `#camera opacity ${translucentCamera[0].camera} at ${translucentCamera[0].t.toFixed(0)} ms` });
   }
-  const early = sampleAt(samples, 100)!;
+  const early = sampleAt(samples, 100);
+  if (!early) throw new Error('No reveal sample near 100 ms');
   if (!(early.target < EARLY_REVEAL_LIMIT)) {
     failures.push({ check: 'reveal', detail: `target opacity ${early.target} at ${early.t.toFixed(0)} ms (limit ${EARLY_REVEAL_LIMIT})` });
   }

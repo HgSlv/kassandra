@@ -5,9 +5,10 @@ import path from 'node:path';
 import { FsDiagramSource, orderDiagramNames } from '../src/infrastructure';
 
 const repoRoot = path.resolve(process.cwd());
-const diagramSets: Record<string, { order: string[] }> = JSON.parse(
-  fs.readFileSync(path.join(repoRoot, 'test', 'fixtures', 'sets.json'), 'utf8')
-);
+const diagramSets = JSON.parse(fs.readFileSync(path.join(repoRoot, 'test', 'fixtures', 'sets.json'), 'utf8')) as Record<
+  string,
+  { order: string[] }
+>;
 const sourceDirs: Record<string, string> = {
   'test-diagrams': path.join(repoRoot, 'test-diagrams'),
   'kassandra-c4': path.join(repoRoot, '.kassandra-c4')

@@ -85,7 +85,8 @@ export function planPresentation(
       if (!nodeLink) continue;
       const { childName, via } = nodeLink;
 
-      const childDiagram = catalog.get(childName)!;
+      const childDiagram = catalog.get(childName);
+      if (!childDiagram) throw new Error(`Linked diagram "${childName}" is not in the catalog`);
       const targetId = childDiagram.targetId;
       links.push({ parentName: diagramName, nodeIndex: node.index, childName, via });
       steps.push({ kind: 'anchor', diagramName, nodeIndex: node.index, targetId });

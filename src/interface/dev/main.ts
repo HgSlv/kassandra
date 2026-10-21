@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import type { LaunchOptions } from 'puppeteer';
 import { parseArgs } from 'util';
 import { startDevServer } from './dev-server';
 
@@ -25,7 +26,7 @@ async function main(): Promise<void> {
 
   const puppeteerConfigPath = values['puppeteer-config'];
   const puppeteerConfig = puppeteerConfigPath
-    ? JSON.parse(await fs.promises.readFile(path.resolve(puppeteerConfigPath), 'utf-8'))
+    ? (JSON.parse(await fs.promises.readFile(path.resolve(puppeteerConfigPath), 'utf-8')) as LaunchOptions)
     : undefined;
 
   const server = await startDevServer({

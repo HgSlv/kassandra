@@ -32,7 +32,7 @@ const problemsOf = (raw: unknown): readonly string[] => {
   try {
     resolveLinkManifest(raw, diagrams);
   } catch (error) {
-    assert.ok(error instanceof ManifestError, `expected a ManifestError, got ${error}`);
+    assert.ok(error instanceof ManifestError, `expected a ManifestError, got ${String(error)}`);
     assert.equal(error.message, error.problems.join('\n'));
     return error.problems;
   }

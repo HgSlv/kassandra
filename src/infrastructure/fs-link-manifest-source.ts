@@ -15,7 +15,9 @@ export class FsLinkManifestSource implements LinkManifestSource {
     try {
       return JSON.parse(content);
     } catch (error) {
-      throw new Error(`${manifestPath}: invalid JSON: ${error instanceof Error ? error.message : String(error)}`);
+      throw new Error(`${manifestPath}: invalid JSON: ${error instanceof Error ? error.message : String(error)}`, {
+        cause: error
+      });
     }
   }
 }

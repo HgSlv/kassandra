@@ -19,9 +19,10 @@ interface DiagramSet {
 
 const repoRoot = path.resolve(process.cwd());
 const fixturesDir = path.join(repoRoot, 'test', 'fixtures');
-const diagramSets: Record<string, DiagramSet> = JSON.parse(
-  fs.readFileSync(path.join(fixturesDir, 'sets.json'), 'utf8')
-);
+const diagramSets = JSON.parse(fs.readFileSync(path.join(fixturesDir, 'sets.json'), 'utf8')) as Record<
+  string,
+  DiagramSet
+>;
 const sourceDirs: Record<string, string> = {
   'test-diagrams': path.join(repoRoot, 'test-diagrams'),
   'kassandra-c4': path.join(repoRoot, '.kassandra-c4')
@@ -31,16 +32,19 @@ const sourceDirs: Record<string, string> = {
 class CommittedRenders implements DiagramRenderer {
   constructor(private readonly setName: string) {}
 
-  async render(entries: readonly DiagramEntry[]): Promise<string[]> {
-    return entries.map((entry) => path.join(fixturesDir, 'rendered', this.setName, `${entry.name}.svg`));
+  render(entries: readonly DiagramEntry[]): Promise<string[]> {
+    return Promise.resolve(
+      entries.map((entry) => path.join(fixturesDir, 'rendered', this.setName, `${entry.name}.svg`))
+    );
   }
 }
 
 class CapturingWriter implements PresentationWriter {
   svg: string | undefined;
 
-  async write(_outputPath: string, svg: string): Promise<void> {
+  write(_outputPath: string, svg: string): Promise<void> {
     this.svg = svg;
+    return Promise.resolve();
   }
 }
 
@@ -114,7 +118,9 @@ describe('presentation svg nesting and reset button', () => {
         for (const link of links) if (link.childName === name) total += copiesOf(link.parentName);
         copies.set(name, total);
       }
-      return copies.get(name)!;
+      const count = copies.get(name);
+      assert.ok(count !== undefined);
+      return count;
     };
     for (const link of links) copiesOf(link.childName);
     return copies;

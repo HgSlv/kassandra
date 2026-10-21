@@ -1,6 +1,7 @@
 import { Command, Flags, Args } from '@oclif/core';
 import * as path from 'path';
 import * as fs from 'fs-extra';
+import type { LaunchOptions } from 'puppeteer';
 import { BuildPresentation } from '../../application';
 import {
   CheerioSvgParser,
@@ -45,7 +46,7 @@ export default class Build extends Command {
     const tempDir = path.join(process.cwd(), '.kassandra-temp');
 
     const puppeteerConfig = flags['puppeteer-config']
-      ? await fs.readJson(path.resolve(flags['puppeteer-config']))
+      ? ((await fs.readJson(path.resolve(flags['puppeteer-config']))) as LaunchOptions)
       : undefined;
 
     this.log(`Building interactive SVG from ${inputDir}...`);
@@ -64,8 +65,8 @@ export default class Build extends Command {
       const { warnings } = await buildPresentation.execute({ rootName: flags.root, outputPath: outputFile });
       warnings.forEach((warning) => this.logToStderr(`Warning: ${warning}`));
       this.log(`Successfully created ${outputFile}`);
-    } catch (error: any) {
-      this.error(`Build failed: ${error.message}`);
+    } catch (error) {
+      this.error(`Build failed: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
       // Cleanup temp directory
       if (await fs.pathExists(tempDir)) {

@@ -75,7 +75,8 @@ describe('CheerioSvgParser diagram id', () => {
     const svgPath = path.join(workDir, 'Auth Service.svg');
     fs.writeFileSync(svgPath, SCOPED_SVG);
     const parsed = await new CheerioSvgParser().parse([svgPath]);
-    const document = parsed.documents.get('Auth Service')!;
+    const document = parsed.documents.get('Auth Service');
+    assert.ok(document, 'Auth Service was not parsed');
     html = document.$.html(document.root);
   });
 

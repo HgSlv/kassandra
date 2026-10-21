@@ -66,7 +66,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { Browser, Page } from 'puppeteer';
+import type { Browser, LaunchOptions, Page } from 'puppeteer';
 import { BuildPresentation, PresentationWriter } from '../../src/application';
 import { DESIGN_VIEWPORT } from '../../src/domain';
 import {
@@ -122,9 +122,10 @@ const repoRoot = path.resolve(__dirname, '..', '..');
 const runE2e = process.env.KASSANDRA_E2E === '1';
 const shotsDir = process.env.KASSANDRA_E2E_SHOTS;
 const fixturesDir = path.join(repoRoot, 'test', 'fixtures');
-const fixtureSets: Record<string, { root: string; order: string[] }> = JSON.parse(
-  fs.readFileSync(path.join(fixturesDir, 'sets.json'), 'utf8')
-);
+const fixtureSets = JSON.parse(fs.readFileSync(path.join(fixturesDir, 'sets.json'), 'utf8')) as Record<
+  string,
+  { root: string; order: string[] }
+>;
 const fixtureSourceDirs: Record<string, string> = {
   'test-diagrams': path.join(repoRoot, 'test-diagrams'),
   'kassandra-c4': path.join(repoRoot, '.kassandra-c4')
@@ -166,8 +167,9 @@ const targetsOf: Record<string, string[]> = {
 class CapturingWriter implements PresentationWriter {
   svg = '';
 
-  async write(_outputPath: string, svg: string): Promise<void> {
+  write(_outputPath: string, svg: string): Promise<void> {
     this.svg = svg;
+    return Promise.resolve();
   }
 }
 
@@ -192,7 +194,9 @@ describe('presentation camera in a real browser', () => {
     for (const [name, source] of Object.entries(threeLevelSources)) {
       fs.writeFileSync(path.join(sourceDir, `${name}.mmd`), source);
     }
-    const puppeteerConfig = JSON.parse(fs.readFileSync(path.join(repoRoot, 'puppeteer-config.json'), 'utf8'));
+    const puppeteerConfig = JSON.parse(
+      fs.readFileSync(path.join(repoRoot, 'puppeteer-config.json'), 'utf8')
+    ) as LaunchOptions;
     const session = await MermaidSession.open(renderDir, { puppeteerConfig });
     const writer = new CapturingWriter();
     try {
@@ -260,7 +264,9 @@ describe('presentation camera in a real browser', () => {
         await page.close();
       }
     }
-    return rootAtDesignSize.get(name)!;
+    const baseline = rootAtDesignSize.get(name);
+    assert.ok(baseline !== undefined, `${name} has no baseline root box`);
+    return baseline;
   };
 
   const withPage = async (name: string, size: WindowSize, caseName: string, check: (page: Page) => Promise<void>) => {

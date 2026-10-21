@@ -21,16 +21,17 @@ const renders: Record<string, string> = {
 class HandWrittenRenders implements DiagramRenderer {
   constructor(private readonly renderedDir: string) {}
 
-  async render(entries: readonly DiagramEntry[]): Promise<string[]> {
-    return entries.map((entry) => path.join(this.renderedDir, `${entry.name}.svg`));
+  render(entries: readonly DiagramEntry[]): Promise<string[]> {
+    return Promise.resolve(entries.map((entry) => path.join(this.renderedDir, `${entry.name}.svg`)));
   }
 }
 
 class CapturingWriter implements PresentationWriter {
   svg = '';
 
-  async write(_outputPath: string, svg: string): Promise<void> {
+  write(_outputPath: string, svg: string): Promise<void> {
     this.svg = svg;
+    return Promise.resolve();
   }
 }
 

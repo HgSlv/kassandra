@@ -12,14 +12,16 @@ class CountingRenderer implements DiagramRenderer {
 
   constructor(private readonly outputDir: string) {}
 
-  async render(entries: readonly DiagramEntry[]): Promise<string[]> {
+  render(entries: readonly DiagramEntry[]): Promise<string[]> {
     this.calls.push(entries.map((entry) => entry.name));
     fs.mkdirSync(this.outputDir, { recursive: true });
-    return entries.map((entry) => {
-      const outputPath = path.join(this.outputDir, `${entry.name}.svg`);
-      fs.writeFileSync(outputPath, `<svg>${fs.readFileSync(entry.path, 'utf8')}</svg>`);
-      return outputPath;
-    });
+    return Promise.resolve(
+      entries.map((entry) => {
+        const outputPath = path.join(this.outputDir, `${entry.name}.svg`);
+        fs.writeFileSync(outputPath, `<svg>${fs.readFileSync(entry.path, 'utf8')}</svg>`);
+        return outputPath;
+      })
+    );
   }
 }
 
