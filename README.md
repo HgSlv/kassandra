@@ -4,6 +4,26 @@ A Pure CSS, infinite-zoom presentation generator powered by Mermaid.js.
 
 Kassandra takes a collection of Mermaid diagrams and compiles them into a **single, portable SVG file**. It uses a zero-JavaScript CSS camera engine (`:target` and `:has()`) to create a Prezi-style zooming presentation.
 
+## Example
+
+Click the `auth` node to zoom into the `auth` diagram:
+
+![Kassandra example: main diagram with a zoomable auth node](examples/test-diagrams.svg)
+
+A C4 example: click `Example System`, then its system boundary.
+
+![Kassandra C4 example: system context with zoomable containers](examples/kassandra-c4.svg)
+
+Open the files directly to compare: [test-diagrams.svg](examples/test-diagrams.svg), [kassandra-c4.svg](examples/kassandra-c4.svg).
+
+Regenerate them after a change:
+
+```bash
+npm run build
+./bin/run.js build ./test-diagrams -o examples/test-diagrams.svg -r main -p puppeteer-config.json
+./bin/run.js build ./.kassandra-c4 -o examples/kassandra-c4.svg -r system-context -p puppeteer-config.json
+```
+
 ## Features
 
 - **Zero JavaScript**: The final presentation is a single `.svg` file powered entirely by CSS transforms and pseudo-classes.
