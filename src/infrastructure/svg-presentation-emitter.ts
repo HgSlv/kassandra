@@ -49,7 +49,8 @@ function baseCss(plan: PresentationPlan): string {
     .child-diagram * {
       pointer-events: none;
     }
-    .child-diagram-backdrop {
+    .child-diagram-backdrop,
+    .child-diagram-cover {
       pointer-events: none;
     }
     .child-diagram:target,
@@ -219,11 +220,19 @@ export class SvgPresentationEmitter implements PresentationEmitter<CheerioParsed
     this.appendChildWrapper(step, documentOf(step.parentName), documentOf(step.childName));
   }
 
-  /** Copies the child diagram, as it stands now, over its own backdrop into a positioned wrapper inside the parent. */
+  /**
+   * Copies the child diagram, as it stands now, over its own backdrop into a positioned wrapper inside
+   * the parent, with the whole node covered behind it.
+   */
   private appendChildWrapper(step: ChildWrapperStep, parent: DiagramDocument, child: DiagramDocument): void {
-    const { backdrop } = step;
+    const { backdrop, cover } = step;
     const childWrapper = parent.$(
       `<g id="${step.targetId}" class="child-diagram" transform="${formatWrapperTransform(step.transform)}"></g>`
+    );
+    childWrapper.append(
+      parent.$(
+        `<rect class="child-diagram-cover" x="${cover.x}" y="${cover.y}" width="${cover.width}" height="${cover.height}" fill="#ffffff"></rect>`
+      )
     );
     childWrapper.append(
       parent.$(

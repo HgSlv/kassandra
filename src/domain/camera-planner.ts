@@ -54,6 +54,11 @@ export interface ChildPlacement {
   readonly childWorld: WorldTransform;
   /** The child's own frame, its viewBox, in its own coordinates: drawn behind it so it covers the node. */
   readonly backdrop: Bounds;
+  /**
+   * The whole node frame, in the child's own coordinates: drawn behind the backdrop so a child whose
+   * aspect differs from its node's hides the rest of the node (its label) when revealed.
+   */
+  readonly cover: Bounds;
 }
 
 /** A camera frame and the bounds of the target diagram it frames, in that diagram's own coordinates. */
@@ -114,7 +119,13 @@ export class CameraPlanner {
       childScale,
       wrapper,
       childWorld: composeWorldTransforms(parent, wrapperAsWorldTransform(wrapper)),
-      backdrop: { x: viewBox.x, y: viewBox.y, width: viewBox.width, height: viewBox.height }
+      backdrop: { x: viewBox.x, y: viewBox.y, width: viewBox.width, height: viewBox.height },
+      cover: {
+        x: viewBox.x - (frame.width / childScale - viewBox.width) / 2,
+        y: viewBox.y - (frame.height / childScale - viewBox.height) / 2,
+        width: frame.width / childScale,
+        height: frame.height / childScale
+      }
     };
   }
 

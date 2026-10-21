@@ -22,6 +22,7 @@ export interface ChildWrapperStep {
   readonly targetId: string;
   readonly transform: ChildWrapperTransform;
   readonly backdrop: Bounds;
+  readonly cover: Bounds;
 }
 
 /** Diagram edits in the exact order they must be applied; later copies include earlier edits. */
@@ -100,7 +101,8 @@ export function planPresentation(
         childName,
         targetId,
         transform: placement.wrapper,
-        backdrop: placement.backdrop
+        backdrop: placement.backdrop,
+        cover: placement.cover
       });
       if (!cameraRules.some((rule) => rule.targetId === targetId)) {
         cameraRules.push({ targetId, diagramName: childName, ...camera.targetFrame(childDiagram, placement.childWorld, childHasChildren) });
