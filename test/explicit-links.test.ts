@@ -71,7 +71,7 @@ describe('explicit links on a sequence-diagram-like set', () => {
   it('links every participant box the manifest names, and nothing warns', async () => {
     const { svg, warnings } = await buildSet({ links: [{ diagram: 'main', node: 'server', target: 'login' }] });
     assert.equal(anchorsTo(svg, 'diagram-login'), 2);
-    assert.match(svg, /<a href="#diagram-login"><g><rect x="200" y="0"/);
+    assert.match(svg, /<a href="#diagram-login"><title>Open login diagram<\/title><g><rect x="200" y="0"/);
     assert.deepEqual(warnings, []);
   });
 

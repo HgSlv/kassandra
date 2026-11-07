@@ -43,7 +43,8 @@ function baseCss(plan: PresentationPlan): string {
     }
     .child-diagram {
       opacity: 0;
-      transition: opacity 0.4s ease;
+      visibility: hidden;
+      transition: opacity 0.4s ease, visibility 0s linear 0.4s;
       pointer-events: none;
     }
     .child-diagram * {
@@ -56,7 +57,8 @@ function baseCss(plan: PresentationPlan): string {
     .child-diagram:target,
     .child-diagram:has(:target) {
       opacity: 1;
-      transition: opacity 0.35s ease 0.05s;
+      visibility: visible;
+      transition: opacity 0.35s ease 0.05s, visibility 0s;
     }
     .child-diagram:target a,
     .child-diagram:target a *,
@@ -69,7 +71,15 @@ function baseCss(plan: PresentationPlan): string {
       pointer-events: none;
     }
     a { cursor: pointer; }
-    a:hover > g > rect, a:hover > g > polygon, a:hover > g > circle {
+    a:hover > g > rect, a:hover > g > polygon, a:hover > g > circle,
+    a:hover > g > g.label-container > :is(path, rect, polygon, circle) {
+      stroke: #007bff !important;
+      stroke-width: 3px !important;
+      vector-effect: non-scaling-stroke;
+    }
+    a:focus-visible { outline: none; }
+    a:focus-visible > g > rect, a:focus-visible > g > polygon, a:focus-visible > g > circle,
+    a:focus-visible > g > g.label-container > :is(path, rect, polygon, circle) {
       stroke: #007bff !important;
       stroke-width: 3px !important;
       vector-effect: non-scaling-stroke;
@@ -80,9 +90,15 @@ function baseCss(plan: PresentationPlan): string {
       pointer-events: none;
       transition: opacity 0.3s ease;
     }
+    #master-svg > a[href="#"] {
+      visibility: hidden;
+      transition: opacity 0.3s ease, visibility 0s linear 0.3s;
+    }
     #master-svg:has(.child-diagram:target) > a[href="#"] {
       opacity: 1;
+      visibility: visible;
       pointer-events: all;
+      transition: opacity 0.3s ease, visibility 0s;
     }
     .nav-reset-hit {
       fill: transparent;
@@ -98,6 +114,13 @@ function baseCss(plan: PresentationPlan): string {
     }
     #master-svg > a[href="#"]:hover .nav-reset-hit { fill: #ececff; }
     #master-svg > a[href="#"]:hover .nav-reset-icon { stroke: #5b3fa6; }
+    #master-svg > a[href="#"]:focus-visible { outline: none; }
+    #master-svg > a[href="#"]:focus-visible .nav-reset-hit {
+      fill: #ececff;
+      stroke: #007bff;
+      stroke-width: 2px;
+      vector-effect: non-scaling-stroke;
+    }
     .nav-title rect {
       fill: rgba(255, 255, 255, 0.94);
       stroke: #e2e2ea;
@@ -111,6 +134,19 @@ function baseCss(plan: PresentationPlan): string {
       fill: #3a3a4c;
     }
     ${plan.cameraRules.map(titleRuleCss).join('\n')}
+    @media (prefers-reduced-motion: reduce) {
+      #camera,
+      .child-diagram,
+      .child-diagram:target,
+      .child-diagram:has(:target),
+      .nav-title,
+      #master-svg > a[href="#"],
+      #master-svg:has(.child-diagram:target) > a[href="#"],
+      .nav-reset-hit,
+      .nav-reset-icon {
+        transition: none;
+      }
+    }
   `;
 }
 
@@ -184,17 +220,19 @@ export class SvgPresentationEmitter implements PresentationEmitter<CheerioParsed
       return document;
     };
 
+    const diagramNameOf = new Map(plan.cameraRules.map((rule) => [rule.targetId, rule.diagramName]));
     for (const step of plan.steps) {
-      this.applyStep(step, documentOf);
+      this.applyStep(step, documentOf, diagramNameOf);
     }
 
     const { width, height } = DESIGN_VIEWPORT;
     const finalSvg = cheerio.load(
-      `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="master-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet" width="100%" height="100%"></svg>`,
+      `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="master-svg" xml:lang="en" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet" width="100%" height="100%"></svg>`,
       { xmlMode: true }
     );
 
     const masterSvg = finalSvg('#master-svg');
+    masterSvg.append(finalSvg(`<title>${escapeXml(plan.rootName)}</title>`));
 
     const style = finalSvg('<style></style>');
     style.text(baseCss(plan));
@@ -210,11 +248,17 @@ export class SvgPresentationEmitter implements PresentationEmitter<CheerioParsed
     return finalSvg.html();
   }
 
-  private applyStep(step: PlanStep, documentOf: (name: string) => DiagramDocument): void {
+  private applyStep(
+    step: PlanStep,
+    documentOf: (name: string) => DiagramDocument,
+    diagramNameOf: ReadonlyMap<string, string>
+  ): void {
     if (step.kind === 'anchor') {
       const document = documentOf(step.diagramName);
       const node = document.$(document.nodeElements[step.nodeIndex]);
+      const label = `Open ${escapeXml(diagramNameOf.get(step.targetId) ?? step.targetId)} diagram`;
       node.wrap(document.$(`<a href="#${step.targetId}"></a>`));
+      node.parent().prepend(`<title>${label}</title>`);
       return;
     }
     this.appendChildWrapper(step, documentOf(step.parentName), documentOf(step.childName));
