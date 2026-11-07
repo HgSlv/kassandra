@@ -10,6 +10,7 @@ import {
   PlanStep,
   PresentationPlan
 } from '../domain';
+import { ACCENT, ACCENT_TINT, FONT, GROUND } from './diagram-palette';
 import { CheerioParsedDiagrams, DiagramDocument } from './cheerio-svg-parser';
 
 const formatCameraTransform = (frame: Frame): string => {
@@ -34,8 +35,8 @@ const cameraRuleCss = ({ targetId, frame }: CameraRule): string => `
  */
 function baseCss(plan: PresentationPlan): string {
   return `
-    body { margin: 0; overflow: hidden; background: #f4f4f4; }
-    #master-svg { width: 100%; height: 100%; background: #f4f4f4; }
+    body { margin: 0; overflow: hidden; background: ${GROUND}; }
+    #master-svg { width: 100%; height: 100%; background: ${GROUND}; }
     #camera {
       transition: transform 1s cubic-bezier(0.25, 1, 0.5, 1);
       transform-origin: 0 0;
@@ -73,15 +74,15 @@ function baseCss(plan: PresentationPlan): string {
     a { cursor: pointer; }
     a:hover > g > rect, a:hover > g > polygon, a:hover > g > circle,
     a:hover > g > g.label-container > :is(path, rect, polygon, circle) {
-      stroke: #007bff !important;
-      stroke-width: 3px !important;
+      stroke: ${ACCENT} !important;
+      stroke-width: 4px !important;
       vector-effect: non-scaling-stroke;
     }
     a:focus-visible { outline: none; }
     a:focus-visible > g > rect, a:focus-visible > g > polygon, a:focus-visible > g > circle,
     a:focus-visible > g > g.label-container > :is(path, rect, polygon, circle) {
-      stroke: #007bff !important;
-      stroke-width: 3px !important;
+      stroke: ${ACCENT} !important;
+      stroke-width: 4px !important;
       vector-effect: non-scaling-stroke;
     }
     ${plan.cameraRules.map(cameraRuleCss).join('\n')}
@@ -112,12 +113,12 @@ function baseCss(plan: PresentationPlan): string {
       stroke-linejoin: round;
       transition: stroke 0.15s ease;
     }
-    #master-svg > a[href="#"]:hover .nav-reset-hit { fill: #ececff; }
-    #master-svg > a[href="#"]:hover .nav-reset-icon { stroke: #5b3fa6; }
+    #master-svg > a[href="#"]:hover .nav-reset-hit { fill: ${ACCENT_TINT}; }
+    #master-svg > a[href="#"]:hover .nav-reset-icon { stroke: ${ACCENT}; }
     #master-svg > a[href="#"]:focus-visible { outline: none; }
     #master-svg > a[href="#"]:focus-visible .nav-reset-hit {
-      fill: #ececff;
-      stroke: #007bff;
+      fill: ${ACCENT_TINT};
+      stroke: ${ACCENT};
       stroke-width: 2px;
       vector-effect: non-scaling-stroke;
     }
@@ -128,7 +129,7 @@ function baseCss(plan: PresentationPlan): string {
     }
     .nav-title line { stroke: #e2e2ea; stroke-width: 1px; }
     .nav-title text {
-      font-family: ${NAV_FONT};
+      font-family: ${FONT};
       font-size: ${NAV_FONT_SIZE}px;
       font-weight: 600;
       fill: #3a3a4c;
@@ -150,7 +151,6 @@ function baseCss(plan: PresentationPlan): string {
   `;
 }
 
-const NAV_FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
 const NAV_FONT_SIZE = 15;
 
 /**
@@ -275,12 +275,12 @@ export class SvgPresentationEmitter implements PresentationEmitter<CheerioParsed
     );
     childWrapper.append(
       parent.$(
-        `<rect class="child-diagram-cover" x="${cover.x}" y="${cover.y}" width="${cover.width}" height="${cover.height}" fill="#ffffff"></rect>`
+        `<rect class="child-diagram-cover" x="${cover.x}" y="${cover.y}" width="${cover.width}" height="${cover.height}" fill="${GROUND}"></rect>`
       )
     );
     childWrapper.append(
       parent.$(
-        `<rect class="child-diagram-backdrop" x="${backdrop.x}" y="${backdrop.y}" width="${backdrop.width}" height="${backdrop.height}" fill="#ffffff"></rect>`
+        `<rect class="child-diagram-backdrop" x="${backdrop.x}" y="${backdrop.y}" width="${backdrop.width}" height="${backdrop.height}" fill="${GROUND}"></rect>`
       )
     );
     childWrapper.append(child.root.contents().clone());

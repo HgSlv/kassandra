@@ -2,6 +2,7 @@ import * as path from 'path';
 import * as fs from 'fs-extra';
 import type { Browser, LaunchOptions } from 'puppeteer';
 import { DiagramEntry, DiagramRenderer } from '../application';
+import { MERMAID_CONFIG } from './diagram-palette';
 
 export interface MermaidRendererOptions {
   /** Puppeteer launch options, merged over mermaid-cli's own default of `headless: 'shell'`. */
@@ -29,7 +30,10 @@ export class MermaidSession implements DiagramRenderer {
     const generatedSvgs: string[] = [];
     for (const entry of entries) {
       const definition = await fs.readFile(entry.path, 'utf-8');
-      const { data } = await renderMermaid(this.browser, definition, 'svg', { backgroundColor: 'transparent' });
+      const { data } = await renderMermaid(this.browser, definition, 'svg', {
+        backgroundColor: 'transparent',
+        mermaidConfig: MERMAID_CONFIG
+      });
       const outputPath = path.join(this.outputDir, `${entry.name}.svg`);
       await fs.writeFile(outputPath, Buffer.from(data));
       generatedSvgs.push(outputPath);
