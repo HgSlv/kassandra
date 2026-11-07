@@ -6,8 +6,9 @@
  * MermaidSession. Each is opened as a file:// URL in windows of 1200x800, 1920x1080, 800x1200
  * and 600x600.
  * - initial view: the root diagram's box is its nested `<svg>` viewport mapped through its screen
- *   CTM (see `rootBox`). It must lie inside the window, be centred within 3%, and be drawn at its
- *   1200x800 size times min(W/1200, H/800), within 2% (the design space scales uniformly).
+ *   CTM (see `rootBox`). It must lie inside the window and below the chrome band, be centred in the
+ *   area below the band within 3%, and be drawn at its 1200x800 size times min(W/1200, H/800),
+ *   within 2% (the design space scales uniformly).
  *   Nesting: every nested child wrapper has computed opacity 0 (S6b asserted 1; since S7 a child
  *   stays hidden until it is targeted so its parent node shows its label) and its own frame (its
  *   backdrop, the child's viewBox) lies inside the node frame it is fitted into, within 1 px;
@@ -15,10 +16,11 @@
  * - target: `location.hash` is set; `#camera` must keep opacity 1 at 50, 500 and 1500 ms. After
  *   1500 ms the camera rule's framed bounds (a leaf's group named after it, else the target's
  *   content bounds enclosed with its node frames), mapped through the screen CTM of the first
- *   `#<id>` wrapper, must lie inside the window, be centred within 5% and span 95% of the design
- *   area (CHILD_CAMERA_FIT_PADDING) within 2% along their limiting dimension (`designAreaFill`: the
- *   design area is the 1200x800 space scaled by `designScale`, so in 800x1200 it is 800x533; the
- *   window fill is reported next to it).
+ *   `#<id>` wrapper, must lie inside the window and below the chrome band, be centred in the
+ *   area below the band within 5% and span 95% of the design area (CHILD_CAMERA_FIT_PADDING)
+ *   within 2% along their limiting dimension (`designAreaFill`: the design area is the 1200x800
+ *   space without its 68-unit chrome band, scaled by `designScale`, so in 800x1200 it is 800x488;
+ *   the window fill is reported next to it).
  *   Nothing cut off: every drawn node of the target's visible instance (the first `#<id>`) lies
  *   inside the window within 1% of its size per axis. The nodes are chosen in the browser as the
  *   parser chooses them (`.node` elements, else every `g` with text and a rect/circle/polygon/
@@ -50,10 +52,13 @@
  *   reported). Then the hash is the target and the view is framed and nothing is cut off as
  *   above, and (a) and (d) hold. A click on Reset View clears the hash and restores the initial
  *   framing (centred within 3%), every child is back at opacity 0 and the root labels show.
- * - hover (kassandra-c4, 1200x800, at the Example zoom): the mouse rests on the root-level node
- *   linking to the target, whose rect encloses the whole view; every outline the hover rule draws
+ * - hover (kassandra-c4, 1200x800, at the Example zoom): the mouse rests on the node of the target
+ *   linking to component (the root-level node is hidden then); every outline the hover rule draws
  *   must be `vector-effect: non-scaling-stroke` and at most 4 screen px wide (stroke width times
  *   the shape's screen CTM scale unless the stroke does not scale; about 33 px without it).
+ * - target surroundings (every target view): no painted, visible element of the camera lies outside
+ *   the `:target` wrapper (the parents' own content is hidden, so nothing shows around the child in
+ *   any window shape), and the visible navigation pill touches no painted element of the diagram.
  * - the document never scrolls: `scrollTo(10000, 10000)` leaves the scroll offsets at 0.
  * Each target case reports its measurements as a test diagnostic; each initial case reports how far
  * each nested child's frame reaches outside the drawn node shape (rounded flowchart nodes are
@@ -99,12 +104,12 @@ import {
   evaluateNesting,
   evaluateRootView,
   evaluateCutOff,
+  evaluateTargetSurroundings,
   evaluateTargetView,
   Failure,
   framedBoundsOf,
   hoverOutlines,
   MAX_HOVER_OUTLINE_PX,
-  pointOverRootLinkNode,
   isScrollLocked,
   launchBrowser,
   linkNodeFrames,
@@ -288,6 +293,7 @@ describe('presentation camera in a real browser', () => {
     return [
       ...evaluateTargetView(box, size),
       ...evaluateCutOff(await targetNodes(page, target), size),
+      ...(await evaluateTargetSurroundings(page)),
       ...(await scrollFailures(page))
     ];
   };
@@ -423,7 +429,7 @@ describe('presentation camera in a real browser', () => {
     }
   }
 
-  const hoverCase = { name: 'kassandra-c4', target: 'diagram-Example System' };
+  const hoverCase = { name: 'kassandra-c4', target: 'diagram-Example System', child: 'diagram-component' };
   it(`outlines a hovered node at most ${MAX_HOVER_OUTLINE_PX} px wide at the ${hoverCase.target} zoom (1200x800)`, async (t) => {
     const { name, target } = hoverCase;
     await withPage(name, DESIGN_VIEWPORT, `${name}-1200x800-hover-${target}`, async (page) => {
@@ -431,8 +437,9 @@ describe('presentation camera in a real browser', () => {
         location.hash = hash;
       }, target);
       await delay(CAMERA_SETTLE_MS);
-      const point = await pointOverRootLinkNode(page, target);
-      assert.ok(point, `no point of the window lies over the root node linking to ${target}`);
+      // The parent's own content is hidden under the target, so the node to hover is the target's own.
+      const point = await linkNodeCentre(page, target, hoverCase.child);
+      assert.ok(point, `no node of ${target} links to ${hoverCase.child}`);
       await page.mouse.move(point.x, point.y);
       const outlines = await hoverOutlines(page);
       for (const outline of outlines) t.diagnostic(`${name} hover ${target}: ${JSON.stringify(outline)}`);

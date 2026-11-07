@@ -6,6 +6,7 @@ import type { Browser, LaunchOptions, Page } from 'puppeteer';
 import {
   Bounds,
   CHILD_CAMERA_FIT_PADDING,
+  CHROME_BAND_HEIGHT,
   Diagram,
   DESIGN_VIEWPORT,
   planPresentation,
@@ -88,12 +89,22 @@ export async function isScrollLocked(page: Page): Promise<boolean> {
   });
 }
 
-/** Centre offset of `box` from the window centre, as a fraction of the window size per axis. */
+/**
+ * Centre offset of `box` from the centre of the fit area (the design space below the chrome band,
+ * scaled by `designScale` and centred in the window), as a fraction of the window size per axis.
+ */
 export function centreOffset(box: Box, size: WindowSize): { x: number; y: number } {
+  const areaCentreY = size.height / 2 + (CHROME_BAND_HEIGHT / 2) * designScale(size);
   return {
     x: (box.x + box.width / 2 - size.width / 2) / size.width,
-    y: (box.y + box.height / 2 - size.height / 2) / size.height
+    y: (box.y + box.height / 2 - areaCentreY) / size.height
   };
+}
+
+/** Screen y of the bottom of the chrome band: no diagram may start above it. */
+export function bandBottom(size: WindowSize): number {
+  const scale = designScale(size);
+  return (size.height - DESIGN_VIEWPORT.height * scale) / 2 + CHROME_BAND_HEIGHT * scale;
 }
 
 export function isInside(box: Box, size: WindowSize): boolean {
@@ -136,11 +147,62 @@ export type Check =
   | 'label'
   | 'pixel'
   | 'pointer'
-  | 'reveal';
+  | 'reveal'
+  | 'bleed'
+  | 'chrome';
 
 export interface Failure {
   readonly check: Check;
   readonly detail: string;
+}
+
+/**
+ * Chrome check at rest in a target view: nothing of the target's ancestors shows (every painted,
+ * visible graphics element of the camera lies inside the `:target` wrapper) and the visible
+ * navigation pill touches no painted element of the diagram.
+ */
+export async function evaluateTargetSurroundings(page: Page): Promise<Failure[]> {
+  const found = await page.evaluate(() => {
+    const target = document.querySelector(':target');
+    const outside: string[] = [];
+    const rects: { left: number; top: number; right: number; bottom: number }[] = [];
+    const skipped = 'defs, marker, clipPath, symbol, style, title, desc, mask';
+    for (const element of document.querySelectorAll(
+      '#camera path, #camera rect, #camera circle, #camera ellipse, #camera polygon, #camera polyline, #camera line, #camera text, #camera image, #camera foreignObject'
+    )) {
+      if (element.closest(skipped) || element.matches('.child-diagram-cover, .child-diagram-backdrop')) continue;
+      if (getComputedStyle(element).visibility !== 'visible') continue;
+      let opacity = 1;
+      for (let node: Element | null = element; node; node = node.parentElement) {
+        opacity *= Number(getComputedStyle(node).opacity);
+      }
+      if (opacity < 0.5) continue;
+      const box = element.getBoundingClientRect();
+      if (box.width === 0 && box.height === 0) continue;
+      rects.push(box);
+      if (target && !target.contains(element))
+        outside.push(`${element.tagName}.${element.getAttribute('class') ?? ''}`);
+    }
+    const pill = Array.from(document.querySelectorAll('.nav-title'))
+      .filter((title) => Number(getComputedStyle(title).opacity) > 0.5)
+      .map((title) => title.querySelector('rect')?.getBoundingClientRect())[0];
+    const touched = pill
+      ? rects.filter(
+          (box) => box.left < pill.right && box.right > pill.left && box.top < pill.bottom && box.bottom > pill.top
+        ).length
+      : 0;
+    return { outside, touched };
+  });
+  const failures: Failure[] = [];
+  if (found.outside.length > 0) {
+    failures.push({
+      check: 'bleed',
+      detail: `${found.outside.length} elements outside the target show: ${found.outside.slice(0, 3).join(', ')}`
+    });
+  }
+  if (found.touched > 0)
+    failures.push({ check: 'chrome', detail: `the pill covers ${found.touched} diagram elements` });
+  return failures;
 }
 
 export const percent = (fraction: number): string => `${(fraction * 100).toFixed(2)}%`;
@@ -366,12 +428,16 @@ export async function resetButtonCentre(page: Page): Promise<{ x: number; y: num
 /**
  * Fraction of the design area the box spans along its limiting dimension: the larger of its
  * width over the design area's on-screen width and its height over the on-screen height. The
- * design area is the 1200x800 design space scaled by `designScale` (the whole window at 1200x800,
- * letterboxed otherwise): the camera fits targets into it and cannot depend on the window aspect.
+ * design area is the 1200x800 design space without the chrome band, scaled by `designScale`
+ * (the whole window below the band at 1200x800, letterboxed otherwise): the camera fits targets
+ * into it and cannot depend on the window aspect.
  */
 export function designAreaFill(box: Box, size: WindowSize): number {
   const scale = designScale(size);
-  return Math.max(box.width / (DESIGN_VIEWPORT.width * scale), box.height / (DESIGN_VIEWPORT.height * scale));
+  return Math.max(
+    box.width / (DESIGN_VIEWPORT.width * scale),
+    box.height / ((DESIGN_VIEWPORT.height - CHROME_BAND_HEIGHT) * scale)
+  );
 }
 
 /** The same along the window itself, reported next to `designAreaFill`. */
@@ -385,6 +451,11 @@ export function evaluateRootView(box: Box | null, size: WindowSize, rootAtDesign
   const failures: Failure[] = [];
   if (!isInside(box, size))
     failures.push({ check: 'inside', detail: `${boxText(box)} leaves ${size.width}x${size.height}` });
+  if (box.y < bandBottom(size) - 0.5)
+    failures.push({
+      check: 'inside',
+      detail: `${boxText(box)} starts above the chrome band (${bandBottom(size).toFixed(1)})`
+    });
   const offset = centreOffset(box, size);
   if (Math.abs(offset.x) > ROOT_CENTRE_TOLERANCE || Math.abs(offset.y) > ROOT_CENTRE_TOLERANCE) {
     failures.push({
@@ -414,6 +485,11 @@ export function evaluateTargetView(box: Box | null, size: WindowSize): Failure[]
   const failures: Failure[] = [];
   if (!isInside(box, size))
     failures.push({ check: 'inside', detail: `${boxText(box)} leaves ${size.width}x${size.height}` });
+  if (box.y < bandBottom(size) - 0.5)
+    failures.push({
+      check: 'inside',
+      detail: `${boxText(box)} starts above the chrome band (${bandBottom(size).toFixed(1)})`
+    });
   const offset = centreOffset(box, size);
   if (Math.abs(offset.x) > TARGET_CENTRE_TOLERANCE || Math.abs(offset.y) > TARGET_CENTRE_TOLERANCE) {
     failures.push({
@@ -551,30 +627,6 @@ export async function rootNodeStyles(page: Page): Promise<NodeStyle[]> {
 /** Screen pixels a hovered node's outline may be drawn at. */
 export const MAX_HOVER_OUTLINE_PX = 4;
 
-/**
- * A point of the window over the root-level node that links to `targetId` (the first anchor of
- * the root diagram itself, not of a nested copy), where no nested anchor is on top: the first
- * point of a 40x40 grid whose topmost element lies inside that anchor.
- */
-export async function pointOverRootLinkNode(page: Page, targetId: string): Promise<{ x: number; y: number } | null> {
-  return page.evaluate((id) => {
-    const root = document.querySelector('#camera > svg');
-    const anchor = Array.from(document.querySelectorAll(`a[href="#${id}"]`)).find(
-      (candidate) => candidate.closest('g.child-diagram, svg') === root
-    );
-    if (!anchor) return null;
-    const steps = 40;
-    for (let row = 1; row < steps; row++) {
-      for (let column = 1; column < steps; column++) {
-        const x = (window.innerWidth * column) / steps;
-        const y = (window.innerHeight * row) / steps;
-        if (document.elementFromPoint(x, y)?.closest('a') === anchor) return { x, y };
-      }
-    }
-    return null;
-  }, targetId);
-}
-
 export interface HoverOutline {
   readonly element: string;
   readonly strokeWidth: string;
@@ -643,7 +695,7 @@ export interface LinkLabel {
   /**
    * Screen points where the hidden child linked from this node would draw over the node's own
    * fill: a 9x9 grid over the child's frame (its backdrop mapped through the wrapper's screen CTM)
-   * inset by 3 px, kept where the point lies in the window and in the fill of the node's shape
+   * inset by 3 px (more at root zooms above 1: the stroke grows with them), kept where the point lies in the window and in the fill of the node's shape
    * (`isPointInFill`) and outside every text/foreignObject client rect of the node grown by 3 px.
    */
   readonly probes: readonly { readonly x: number; readonly y: number }[];
@@ -710,7 +762,8 @@ export async function linkLabels(page: Page, activeId: string | null): Promise<L
           backdrop.x.baseVal.value + backdrop.width.baseVal.value,
           backdrop.y.baseVal.value + backdrop.height.baseVal.value
         ).matrixTransform(wrapperCtm);
-        const inset = 3;
+        // The shape's stroke grows with the camera zoom, and so does its inner half.
+        const inset = 3 * Math.max(1, Math.hypot(shapeCtm.a, shapeCtm.b));
         const textRects = Array.from(anchor.querySelectorAll('text, foreignObject')).map((text) =>
           text.getBoundingClientRect()
         );

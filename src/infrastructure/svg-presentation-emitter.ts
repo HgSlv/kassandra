@@ -3,8 +3,10 @@ import { PresentationEmitter } from '../application';
 import {
   cameraTranslation,
   CameraRule,
+  CHROME_BAND_HEIGHT,
   ChildWrapperStep,
   ChildWrapperTransform,
+  DESIGN_FIT_AREA,
   DESIGN_VIEWPORT,
   Frame,
   PlanStep,
@@ -14,7 +16,7 @@ import { ACCENT, ACCENT_TINT, FONT, GROUND } from './diagram-palette';
 import { CheerioParsedDiagrams, DiagramDocument } from './cheerio-svg-parser';
 
 const formatCameraTransform = (frame: Frame): string => {
-  const translation = cameraTranslation(frame, DESIGN_VIEWPORT);
+  const translation = cameraTranslation(frame, DESIGN_FIT_AREA);
   return `translate(${translation.x}px, ${translation.y}px) scale(${frame.scale})`;
 };
 
@@ -28,6 +30,13 @@ const cameraRuleCss = ({ targetId, frame }: CameraRule): string => `
         `;
 
 /**
+ * While a child is the target, the diagram it sits in (and every diagram around that) keeps only the
+ * wrapper that leads to the target: its own nodes, edges and boundaries, which the camera has
+ * zoomed past, fade out once the zoom is under way and are hidden when it ends. Anything left of
+ * them would show around the child wherever the window is not 3:2, and their links would stay
+ * reachable by Tab. The wrapper that leads to the target is explicitly visible (see below), so
+ * it shows through its hidden parent.
+ *
  * A nested child stays transparent and inert over its parent node, so the node's label shows,
  * until it is the target or holds it: then it fades in once the camera is under way, and fades out
  * quickly when the target leaves it. Its anchors are live only while no enclosing child is hidden
@@ -70,6 +79,16 @@ function baseCss(plan: PresentationPlan): string {
     .child-diagram:not(:target):not(:has(:target)) a,
     .child-diagram:not(:target):not(:has(:target)) a * {
       pointer-events: none;
+    }
+    .diagram-group > :not(.child-diagram),
+    .child-diagram > :not(.child-diagram) {
+      transition: opacity 0.3s ease, visibility 0s;
+    }
+    #master-svg:has(.child-diagram:target) .diagram-group > :not(.child-diagram),
+    #master-svg:has(.child-diagram:target) .child-diagram:has(:target) > :not(.child-diagram) {
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.5s ease 0.5s, visibility 0s linear 1s;
     }
     a { cursor: pointer; }
     a:hover > g > rect, a:hover > g > polygon, a:hover > g > circle,
@@ -135,8 +154,13 @@ function baseCss(plan: PresentationPlan): string {
       fill: #3a3a4c;
     }
     ${plan.cameraRules.map(titleRuleCss).join('\n')}
+    ${portraitNavCss()}
     @media (prefers-reduced-motion: reduce) {
       #camera,
+      .diagram-group > :not(.child-diagram),
+      .child-diagram > :not(.child-diagram),
+      #master-svg:has(.child-diagram:target) .diagram-group > :not(.child-diagram),
+      #master-svg:has(.child-diagram:target) .child-diagram:has(:target) > :not(.child-diagram),
       .child-diagram,
       .child-diagram:target,
       .child-diagram:has(:target),
@@ -154,19 +178,72 @@ function baseCss(plan: PresentationPlan): string {
 const NAV_FONT_SIZE = 15;
 
 /**
- * The navigation bar: a pill in the top-left corner of the design space, holding a back button and
- * the title. The design space stays at the top of the window except on tall windows.
+ * The navigation bar: a pill in the top-left corner of the design space, centred in the chrome band
+ * the cameras keep clear, holding a back button and the title. The design space stays at the top of
+ * the window except on tall windows.
  */
-const NAV_BAR = { x: 14, y: 14, height: 40, buttonInset: 4, titleX: 67, endPadding: 18 } as const;
+const NAV_HEIGHT = 40;
+const NAV_MARGIN = (CHROME_BAND_HEIGHT - NAV_HEIGHT) / 2;
+const NAV_BAR = {
+  x: NAV_MARGIN,
+  y: NAV_MARGIN,
+  height: NAV_HEIGHT,
+  buttonInset: 4,
+  titleX: 67,
+  endPadding: 18
+} as const;
+
+/** The smallest height, in screen pixels, the pill and its back button are drawn at. */
+const MIN_NAV_SCREEN_HEIGHT = 44;
+/** Narrowest window the pill is sized for; narrower ones draw it a little smaller. */
+const NARROWEST_WINDOW = 320;
+/** Width ratio of consecutive window-width tiers: within one, the pill stays between 44 and 53px. */
+const NAV_TIER_RATIO = 1.2;
+
+/** Design units between the lifted pill and the design space, at k = 1. */
+const PORTRAIT_NAV_GAP = 8;
+/** How far a pill scaled from the origin moves up to sit PORTRAIT_NAV_GAP above the design space. */
+const NAV_PORTRAIT_LIFT = NAV_BAR.y + NAV_BAR.height + PORTRAIT_NAV_GAP;
+
+/**
+ * Tall windows letterbox the design space: it is scaled to the window width and centred, so the
+ * pill, drawn in design units, would be about 13px high on a phone. In windows no wider than they
+ * are tall, the pill is therefore drawn k times larger and lifted into the letterbox above the
+ * design space, its bottom edge PORTRAIT_NAV_GAP design units (times k) above it. The letterbox
+ * has room for it: it is at least a sixth of the window width, and the pill is 44 to 53px high
+ * (square windows narrower than about 380px clip a few pixels of it). k steps down with the window
+ * width (see NAV_TIER_RATIO), from the factor that draws the pill 44px high at the narrow end of
+ * its tier to 1 from 1200px, where the design space is drawn at its own size. The cameras' chrome
+ * band is not involved: the pill is outside the design space.
+ */
+function portraitNavCss(): string {
+  const navTransform = (k: number): string =>
+    `.nav-title, #master-svg > a[href="#"] { transform: translateY(${-NAV_PORTRAIT_LIFT * k}px) scale(${k}); }`;
+  const rules = [`@media (max-aspect-ratio: 1/1) { ${navTransform(1)} }`];
+  let upper = DESIGN_VIEWPORT.width;
+  while (upper > NARROWEST_WINDOW) {
+    const lower = Math.max(NARROWEST_WINDOW, Math.floor(upper / NAV_TIER_RATIO));
+    const k = Math.ceil((MIN_NAV_SCREEN_HEIGHT * DESIGN_VIEWPORT.width) / (NAV_HEIGHT * lower) / 0.05) / 20;
+    const widths =
+      lower > NARROWEST_WINDOW
+        ? `(min-width: ${lower}px) and (max-width: ${upper - 1}px)`
+        : `(max-width: ${upper - 1}px)`;
+    rules.push(`@media (max-aspect-ratio: 1/1) and ${widths} { ${navTransform(k)} }`);
+    upper = lower;
+  }
+  return rules.join('\n    ');
+}
 
 /**
  * A round back button at the left end of the navigation bar, shown only while a child diagram is
- * the target; its rect is the hit area.
+ * the target. The invisible rect before it makes the whole left end of the pill, as high as the
+ * pill, the tap target.
  */
 const BUTTON_ORIGIN = { x: NAV_BAR.x + NAV_BAR.buttonInset, y: NAV_BAR.y + NAV_BAR.buttonInset };
 const RESET_BUTTON = `
     <a href="#">
       <title>Back to overview</title>
+      <rect x="${NAV_BAR.x}" y="${NAV_BAR.y}" width="${NAV_BAR.titleX - 10 - NAV_BAR.x}" height="${NAV_BAR.height}" rx="${NAV_BAR.height / 2}" fill="transparent" />
       <rect class="nav-reset-hit" x="${BUTTON_ORIGIN.x}" y="${BUTTON_ORIGIN.y}" width="32" height="32" rx="16" />
       <path class="nav-reset-icon" transform="translate(${BUTTON_ORIGIN.x}, ${BUTTON_ORIGIN.y})" d="M18.5 10.5 L13 16 L18.5 21.5" />
     </a>

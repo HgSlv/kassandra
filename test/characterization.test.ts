@@ -3,7 +3,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { BuildPresentation, DiagramEntry, DiagramRenderer, PresentationWriter } from '../src/application';
-import { Link, PresentationPlan, toDiagramTargetId } from '../src/domain';
+import {
+  CHROME_BAND_HEIGHT,
+  DESIGN_VIEWPORT,
+  Link,
+  MAX_ROOT_ZOOM,
+  PresentationPlan,
+  toDiagramTargetId
+} from '../src/domain';
 import {
   CheerioParsedDiagrams,
   CheerioSvgParser,
@@ -149,6 +156,54 @@ describe('presentation svg nesting and reset button', () => {
   }
 });
 
+describe('presentation svg chrome band and navigation pill', () => {
+  for (const [setName, diagramSet] of Object.entries(diagramSets)) {
+    it(`centres the pill of ${setName} in the band and fits the root view below it`, async () => {
+      const svg = await compile(setName, diagramSet);
+      const pill = svg.match(
+        /<g class="nav-title nav-title-0"><rect x="[\d.]+" y="([\d.]+)" width="[\d.]+" height="([\d.]+)"/
+      );
+      assert.ok(pill, 'the first pill is in the output');
+      const [pillY, pillHeight] = [Number(pill[1]), Number(pill[2])];
+      assert.equal(pillY + pillHeight + pillY, CHROME_BAND_HEIGHT, 'the pill is centred in the chrome band');
+
+      const rootId = toDiagramTargetId(diagramSet.root);
+      const viewBox = svg.match(new RegExp(`<svg id="${rootId}"[^>]*? viewBox="([^"]+)"`));
+      const camera = svg.match(/#camera \{[^}]*transform: translate\(([-\d.e]+)px, ([-\d.e]+)px\) scale\(([-\d.e]+)\)/);
+      assert.ok(viewBox && camera, 'the root viewBox and the root camera are in the output');
+      const [, , width, height] = viewBox[1].split(' ').map(Number);
+      const [left, top, scale] = camera.slice(1).map(Number);
+      // The root <svg> draws its viewBox origin at the world origin.
+      assert.ok(top >= CHROME_BAND_HEIGHT - 1e-6, `the root view starts at ${top}, below the band`);
+      assert.ok(top + scale * height <= DESIGN_VIEWPORT.height + 1e-6, 'the root view ends inside the design space');
+      assert.ok(left >= 0 && left + scale * width <= DESIGN_VIEWPORT.width + 1e-6, 'the root view fits the width');
+      const fill = Math.max(
+        (scale * width) / DESIGN_VIEWPORT.width,
+        (scale * height) / (DESIGN_VIEWPORT.height - CHROME_BAND_HEIGHT)
+      );
+      assert.ok(scale === MAX_ROOT_ZOOM || fill > 0.9, `the root fills ${fill} of the view along its limiting side`);
+    });
+  }
+
+  it('draws the pill at least 44px high from 320px wide in windows no wider than tall', async () => {
+    const svg = await compile('test-diagrams', diagramSets['test-diagrams']);
+    const tiers = [
+      ...svg.matchAll(
+        /@media \(max-aspect-ratio: 1\/1\) and (?:\(min-width: (\d+)px\) and )?\(max-width: (\d+)px\) \{ [^{]*\{ transform: translateY\(([-\d.]+)px\) scale\(([\d.]+)\); \}/g
+      )
+    ].map(([, min, max, lift, k]) => ({ min: Number(min ?? 320), max: Number(max), lift: Number(lift), k: Number(k) }));
+    assert.ok(tiers.length > 0, 'the stylesheet has width tiers');
+    for (const { min, max, lift, k } of tiers) {
+      const pillHeight = (40 * k * min) / DESIGN_VIEWPORT.width;
+      assert.ok(pillHeight >= 44, `${min}px wide: pill ${pillHeight}px high`);
+      assert.ok((15 * k * min) / DESIGN_VIEWPORT.width >= 14, `${min}px wide: text under 14px`);
+      assert.ok(lift < 0 && Math.abs(lift) > 54 * k, `${max}px wide: the pill is lifted above the design space`);
+    }
+    const phone = tiers.find(({ min, max }) => min <= 390 && 390 <= max);
+    assert.ok(phone, 'a tier covers 390px');
+  });
+});
+
 describe('presentation svg child reveal css', () => {
   interface CssRule {
     selectors: string[];
@@ -157,7 +212,10 @@ describe('presentation svg child reveal css', () => {
 
   /** The master stylesheet, the first `<style>` of the output (diagram styles follow inside the camera), as flat rules. */
   const masterRules = (svg: string): { css: string; rules: CssRule[] } => {
-    const css = svg.slice(svg.indexOf('<style>') + '<style>'.length, svg.indexOf('</style>'));
+    const css = svg
+      .slice(svg.indexOf('<style>') + '<style>'.length, svg.indexOf('</style>'))
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"');
     const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((match) => ({
       selectors: match[1].split(',').map((selector) => selector.trim()),
       declarations: match[2]
@@ -187,6 +245,18 @@ describe('presentation svg child reveal css', () => {
         /pointer-events: none;/,
         'links inside a hidden child stay inert under a revealed one'
       );
+
+      const hideSelector = '#master-svg:has(.child-diagram:target) .child-diagram:has(:target) > :not(.child-diagram)';
+      const hide = ruleFor(hideSelector);
+      assert.ok(hide, 'a rule hides the own content of a diagram that holds the target');
+      assert.ok(
+        hide.selectors.includes('#master-svg:has(.child-diagram:target) .diagram-group > :not(.child-diagram)')
+      );
+      assert.match(hide.declarations, /opacity: 0;/);
+      assert.match(hide.declarations, /visibility: hidden;/, 'so its links leave the Tab order');
+      assert.match(hide.declarations, /visibility 0s linear 1s/, 'once the camera has arrived');
+      const reduced = css.slice(css.indexOf('prefers-reduced-motion'));
+      assert.ok(reduced.includes(hideSelector), 'the hiding does not animate for reduced motion');
 
       assert.ok(!svg.includes('<script'), `${setName} contains a script`);
       for (const forbidden of [/[0-9]\s*vw/, /[0-9]\s*vh/, /calc\(/]) {
