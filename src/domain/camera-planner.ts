@@ -1,7 +1,6 @@
 import { Bounds } from './bounds';
 import { Diagram, DiagramNode, nodeBounds } from './diagram';
 import { Frame } from './frame';
-import { normalizeName } from './link-resolver';
 import { Point } from './shape';
 import { DESIGN_FIT_AREA, DESIGN_VIEWPORT, fitArea, Viewport } from './viewport';
 
@@ -95,13 +94,6 @@ export class CameraPlanner {
     this.area = fitArea(viewport);
   }
 
-  /** Bounds of the first group labelled with the diagram's own name, or null when there is none. */
-  namedFocus(diagram: Diagram): Bounds | null {
-    const name = normalizeName(diagram.name);
-    const named = diagram.groups.find((group) => group.labels.some((label) => normalizeName(label) === name));
-    return named ? named.bounds : null;
-  }
-
   /** The root `<svg>` draws its viewBox origin at the world origin. */
   rootWorld(root: Diagram): WorldTransform {
     return { x: -root.viewBox.x, y: -root.viewBox.y, scale: 1 };
@@ -137,13 +129,10 @@ export class CameraPlanner {
   }
 
   /**
-   * What the camera frames of a target: a leaf with a group labelled with its own name frames that
-   * group; every other target frames its whole drawing, the content bounds enclosed with every
+   * What the camera frames of a target: its whole drawing, the content bounds enclosed with every
    * node frame (nodes drawn as paths are not content shapes).
    */
-  framedBounds(target: Diagram, targetHasChildren: boolean): Bounds {
-    const namedFocus = targetHasChildren ? null : this.namedFocus(target);
-    if (namedFocus) return namedFocus;
+  framedBounds(target: Diagram): Bounds {
     return Bounds.enclosing([target.contentBounds, ...target.nodes.map(nodeBounds)]) ?? target.contentBounds;
   }
 
@@ -154,7 +143,7 @@ export class CameraPlanner {
    * least MIN_CAMERA_SCALE.
    */
   targetFrame(target: Diagram, targetWorld: WorldTransform, targetHasChildren: boolean): TargetFrame {
-    const framedBounds = this.framedBounds(target, targetHasChildren);
+    const framedBounds = this.framedBounds(target);
     const world = worldBounds(targetWorld, framedBounds);
     const fitScale = Math.min(
       (this.area.width * CHILD_CAMERA_FIT_PADDING) / world.width,

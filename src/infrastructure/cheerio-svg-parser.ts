@@ -9,7 +9,6 @@ import {
   composeMatrices,
   createDiagram,
   Diagram,
-  GroupSnapshot,
   IDENTITY_MATRIX,
   isIdentityMatrix,
   Matrix,
@@ -32,7 +31,6 @@ export interface CheerioParsedDiagrams extends ParsedDiagrams {
   readonly documents: ReadonlyMap<string, DiagramDocument>;
 }
 
-const MAIN_SHAPE_SELECTOR = '.label-container, .basic, rect, circle, polygon, ellipse';
 const FRAME_SHAPE_SELECTOR = '.label-container, .basic, rect, circle, polygon';
 const LABEL_SELECTOR = 'text tspan, text, foreignObject';
 
@@ -108,16 +106,6 @@ function snapshotNode($: CheerioAPI, root: Cheerio<Element>, element: Element): 
   };
 }
 
-function snapshotGroups($: CheerioAPI, root: Cheerio<Element>): GroupSnapshot[] {
-  const groups: GroupSnapshot[] = [];
-  root.find('g').each((_, el) => {
-    const group = $(el);
-    const shape = firstShape(group, MAIN_SHAPE_SELECTOR, root[0]);
-    if (shape) groups.push({ shape, labelTexts: labelTexts($, group) });
-  });
-  return groups;
-}
-
 function contentShapes($: CheerioAPI, root: Cheerio<Element>): ShapeData[] {
   return CONTENT_SHAPE_TAGS.flatMap((tag) =>
     root
@@ -162,8 +150,7 @@ export class CheerioSvgParser implements SvgParser<CheerioParsedDiagrams> {
           name,
           viewBox,
           contentShapes: contentShapes($, root),
-          nodes: nodeElements.map((element) => snapshotNode($, root, element)),
-          groups: snapshotGroups($, root)
+          nodes: nodeElements.map((element) => snapshotNode($, root, element))
         })
       );
       documents.set(name, { $, root, nodeElements });

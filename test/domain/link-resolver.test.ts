@@ -21,8 +21,7 @@ const diagram = (name: string, nodes: DiagramNode[] = [], size = 100): Diagram =
   targetId: `diagram-${name}`,
   viewBox: { x: 0, y: 0, width: size, height: size },
   contentBounds: { x: 0, y: 0, width: size, height: size },
-  nodes,
-  groups: []
+  nodes
 });
 
 const catalogOf = (...diagrams: Diagram[]) => new Map(diagrams.map((entry) => [entry.name, entry]));

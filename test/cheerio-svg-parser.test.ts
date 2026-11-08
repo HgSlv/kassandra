@@ -49,10 +49,6 @@ describe('CheerioSvgParser geometry', () => {
     assert.deepEqual(node.translate, { x: 120, y: 70 });
     assert.deepEqual(node.frame, { x: -10, y: -10, width: 20, height: 20 });
   });
-
-  it('reads group focus bounds in the diagram coordinates', () => {
-    assert.deepEqual(diagram.groups[0].bounds, { x: 110, y: 60, width: 20, height: 20 });
-  });
 });
 
 /** Mermaid scopes its style to the svg's own id and derives marker ids from it; every render uses `my-svg`. */

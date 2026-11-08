@@ -21,19 +21,12 @@ export const nodeBounds = ({ frame, translate }: DiagramNode): Bounds => ({
   height: frame.height
 });
 
-/** A group with a measurable shape; one labelled with the diagram's own name is where the camera focuses. */
-export interface DiagramGroup {
-  readonly bounds: Bounds;
-  readonly labels: readonly string[];
-}
-
 export interface Diagram {
   readonly name: string;
   readonly targetId: string;
   readonly viewBox: ViewBox;
   readonly contentBounds: Bounds;
   readonly nodes: readonly DiagramNode[];
-  readonly groups: readonly DiagramGroup[];
 }
 
 export interface NodeSnapshot {
@@ -45,12 +38,6 @@ export interface NodeSnapshot {
   readonly transform: Matrix;
 }
 
-export interface GroupSnapshot {
-  /** First of `.label-container, .basic, rect, circle, polygon, ellipse`. */
-  readonly shape: ShapeData;
-  readonly labelTexts: readonly string[];
-}
-
 /** Plain data extracted from a rendered diagram, before any domain interpretation. */
 export interface DiagramSnapshot {
   readonly name: string;
@@ -58,8 +45,6 @@ export interface DiagramSnapshot {
   /** Every drawn rect, circle, ellipse and polygon, read in the diagram's coordinates. */
   readonly contentShapes: readonly ShapeData[];
   readonly nodes: readonly NodeSnapshot[];
-  /** Every group that contains a shape (read in the diagram's coordinates), in document order. */
-  readonly groups: readonly GroupSnapshot[];
 }
 
 export const toDiagramTargetId = (name: string): string => {
@@ -88,19 +73,11 @@ export function createDiagram(snapshot: DiagramSnapshot): Diagram {
     translate: { x: node.transform.e, y: node.transform.f }
   }));
 
-  const groups: DiagramGroup[] = [];
-  for (const group of snapshot.groups) {
-    const bounds = Bounds.fromShape(group.shape);
-    if (!bounds || bounds.width <= 0 || bounds.height <= 0) continue;
-    groups.push({ bounds, labels: toLabelCandidates(group.labelTexts) });
-  }
-
   return {
     name: snapshot.name,
     targetId: toDiagramTargetId(snapshot.name),
     viewBox: snapshot.viewBox,
     contentBounds: Bounds.ofContent(snapshot.contentShapes, snapshot.viewBox),
-    nodes,
-    groups
+    nodes
   };
 }

@@ -21,13 +21,12 @@ import {
 const approx = (actual: number, expected: number) =>
   assert.ok(Math.abs(actual - expected) < 1e-9, `expected ${actual} to be close to ${expected}`);
 
-const square = (name: string, size: number, groups: Diagram['groups'] = []): Diagram => ({
+const square = (name: string, size: number): Diagram => ({
   name,
   targetId: `diagram-${name}`,
   viewBox: { x: 0, y: 0, width: size, height: size },
   contentBounds: { x: 0, y: 0, width: size, height: size },
-  nodes: [],
-  groups
+  nodes: []
 });
 
 const linkingNode: DiagramNode = {
@@ -51,8 +50,7 @@ const diagram = (name: string, viewBox: Diagram['viewBox'], contentBounds: Diagr
   targetId: `diagram-${name}`,
   viewBox,
   contentBounds,
-  nodes: [],
-  groups: []
+  nodes: []
 });
 
 const approxBounds = (actual: Diagram['viewBox'], expected: Diagram['viewBox']) => {
@@ -192,7 +190,7 @@ describe('CameraPlanner child placement and frame', () => {
 
   it("clamps the zoom of the target's own coordinates to 10 for leaves and 20 for diagrams with children", () => {
     const planner = new CameraPlanner();
-    const tinyFocus = square('tiny', 100, [{ bounds: { x: 0, y: 0, width: 1, height: 1 }, labels: ['Tiny'] }]);
+    const tinyFocus: Diagram = { ...square('tiny', 100), contentBounds: { x: 0, y: 0, width: 1, height: 1 } };
     const placement = planner.placeChild(linkingNode, tinyFocus, rootTransform);
     approx(planner.targetFrame(tinyFocus, placement.childWorld, false).frame.scale * placement.childWorld.scale, 10);
 
@@ -224,9 +222,8 @@ describe('CameraPlanner framed bounds', () => {
     ...diagram('flow', { x: 0, y: 0, width: 120, height: 200 }, { x: 0, y: 0, width: 100, height: 50 }),
     nodes: [
       { index: 0, labels: ['Start'], frame: { x: -50, y: -25, width: 100, height: 50 }, translate: { x: 50, y: 25 } },
-      { index: 1, labels: ['leaf'], frame: { x: -40, y: -25, width: 80, height: 50 }, translate: { x: 50, y: 150 } }
-    ],
-    groups: [{ bounds: { x: 0, y: 0, width: 100, height: 50 }, labels: ['Start'] }]
+      { index: 1, labels: ['flow'], frame: { x: -40, y: -25, width: 80, height: 50 }, translate: { x: 50, y: 150 } }
+    ]
   };
 
   it('encloses node frames drawn as paths, with or without children', () => {
@@ -241,9 +238,8 @@ describe('CameraPlanner framed bounds', () => {
     }
   });
 
-  it('frames every box of a sequence-like leaf, not its largest or first group', () => {
+  it('frames the whole drawing of a sequence-like leaf', () => {
     const planner = new CameraPlanner();
-    const box = (x: number, y: number) => ({ x, y, width: 150, height: 65 });
     const participant = (index: number, label: string, x: number, y: number): DiagramNode => ({
       index,
       labels: [label],
@@ -252,11 +248,7 @@ describe('CameraPlanner framed bounds', () => {
     });
     const sequence: Diagram = {
       ...diagram('auth', { x: -50, y: -10, width: 450, height: 261 }, { x: 0, y: 0, width: 350, height: 240 }),
-      nodes: [participant(0, 'Server', 200, 175), participant(1, 'User', 0, 175), participant(2, 'User', 0, 0)],
-      groups: [
-        { bounds: box(200, 175), labels: ['Server'] },
-        { bounds: { x: 0, y: 0, width: 350, height: 100 }, labels: ['Login Request'] }
-      ]
+      nodes: [participant(0, 'Server', 200, 175), participant(1, 'User', 0, 175), participant(2, 'User', 0, 0)]
     };
     const { frame, framedBounds } = planner.targetFrame(sequence, identity, false);
     assert.deepEqual(framedBounds, { x: 0, y: 0, width: 350, height: 240 });
@@ -264,37 +256,6 @@ describe('CameraPlanner framed bounds', () => {
     approx(frame.scale, 695.4 / 240);
     approx(frame.center.x, 175);
     approx(frame.center.y, 120);
-  });
-
-  it("frames a leaf's group named after the diagram, ignoring the rest of the drawing", () => {
-    const planner = new CameraPlanner();
-    const named: Diagram = {
-      ...square('Orders', 500, [
-        { bounds: { x: 0, y: 0, width: 400, height: 400 }, labels: ['Big'] },
-        { bounds: { x: 10, y: 10, width: 50, height: 50 }, labels: ['orders'] }
-      ]),
-      nodes: [node({ x: 0, y: 0, width: 450, height: 450 }, { x: 0, y: 0 })]
-    };
-    assert.deepEqual(planner.namedFocus(named), { x: 10, y: 10, width: 50, height: 50 });
-    const leaf = planner.targetFrame(named, identity, false);
-    assert.deepEqual(leaf.framedBounds, { x: 10, y: 10, width: 50, height: 50 });
-    // min(1140/50, 695.4/50) = 13.9, clamped to MAX_LEAF_ZOOM / 1 = 10; centred on (35, 35).
-    approx(leaf.frame.scale, 10);
-    approx(leaf.frame.center.x, 35);
-    approx(leaf.frame.center.y, 35);
-
-    // With children the whole drawing is framed: content (0, 0) 500x500 encloses the node.
-    assert.deepEqual(planner.targetFrame(named, identity, true).framedBounds, { x: 0, y: 0, width: 500, height: 500 });
-  });
-
-  it('has no named focus without a group labelled with the diagram name', () => {
-    const planner = new CameraPlanner();
-    const unnamed = square('Other', 500, [
-      { bounds: { x: 0, y: 0, width: 10, height: 10 }, labels: [] },
-      { bounds: { x: 5, y: 5, width: 300, height: 100 }, labels: ['Big'] }
-    ]);
-    assert.equal(planner.namedFocus(unnamed), null);
-    assert.deepEqual(planner.targetFrame(unnamed, identity, false).framedBounds, unnamed.contentBounds);
   });
 });
 

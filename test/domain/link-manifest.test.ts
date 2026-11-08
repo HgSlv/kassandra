@@ -14,8 +14,7 @@ const diagram = (name: string, nodes: DiagramNode[] = []): Diagram => ({
   targetId: `diagram-${name}`,
   viewBox: { x: 0, y: 0, width: 100, height: 100 },
   contentBounds: { x: 0, y: 0, width: 100, height: 100 },
-  nodes,
-  groups: []
+  nodes
 });
 
 const diagrams = [
