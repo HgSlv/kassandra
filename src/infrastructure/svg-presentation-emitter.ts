@@ -34,8 +34,6 @@ const cameraRuleCss = ({ targetId, frame }: CameraRule): string => `
 const C4_EDGE_LABEL = 'text[fill="#444444"]';
 
 /**
- * The presentation's stylesheet.
- *
  * While a child is the target, the diagram it sits in (and every diagram around that) keeps only the
  * wrapper that leads to the target: its own nodes, edges and boundaries, which the camera has
  * zoomed past, fade out once the zoom is under way and are hidden when it ends. Anything left of

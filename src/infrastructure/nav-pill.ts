@@ -59,16 +59,16 @@ function portraitNavCss(): string {
   const navTransform = (k: number): string =>
     `.nav-title, #master-svg > a[href="#"] { transform: translateY(${-NAV_PORTRAIT_LIFT * k}px) scale(${k}); }`;
   const rules = [`@media (max-aspect-ratio: 1/1) { ${navTransform(1)} }`];
-  let upper = DESIGN_VIEWPORT.width;
-  while (upper > NARROWEST_WINDOW) {
-    const lower = Math.max(NARROWEST_WINDOW, Math.floor(upper / NAV_TIER_RATIO));
-    const k = Math.ceil((MIN_NAV_SCREEN_HEIGHT * DESIGN_VIEWPORT.width) / (NAV_HEIGHT * lower) / 0.05) / 20;
+  let tierMaxWidth = DESIGN_VIEWPORT.width;
+  while (tierMaxWidth > NARROWEST_WINDOW) {
+    const tierMinWidth = Math.max(NARROWEST_WINDOW, Math.floor(tierMaxWidth / NAV_TIER_RATIO));
+    const k = Math.ceil((MIN_NAV_SCREEN_HEIGHT * DESIGN_VIEWPORT.width) / (NAV_HEIGHT * tierMinWidth) / 0.05) / 20;
     const widths =
-      lower > NARROWEST_WINDOW
-        ? `(min-width: ${lower}px) and (max-width: ${upper - 1}px)`
-        : `(max-width: ${upper - 1}px)`;
+      tierMinWidth > NARROWEST_WINDOW
+        ? `(min-width: ${tierMinWidth}px) and (max-width: ${tierMaxWidth - 1}px)`
+        : `(max-width: ${tierMaxWidth - 1}px)`;
     rules.push(`@media (max-aspect-ratio: 1/1) and ${widths} { ${navTransform(k)} }`);
-    upper = lower;
+    tierMaxWidth = tierMinWidth;
   }
   return rules.join('\n    ');
 }

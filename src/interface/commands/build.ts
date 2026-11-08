@@ -69,7 +69,6 @@ export default class Build extends Command {
       this.error(`Build failed: ${errorMessage(error)}`);
     } finally {
       await session?.close();
-      // Cleanup temp directory
       if (await fs.pathExists(tempDir)) {
         await fs.remove(tempDir);
       }
