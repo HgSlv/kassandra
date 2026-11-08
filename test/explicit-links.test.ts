@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { BuildPresentation, DiagramEntry, DiagramRenderer, PresentationWriter, RenderResult } from '../src/application';
+import { BuildPresentation, PresentationWriter } from '../src/application';
+import { HandWrittenRenders } from './hand-written-renders';
 import { CheerioSvgParser, FsDiagramSource, FsLinkManifestSource, SvgPresentationEmitter } from '../src/infrastructure';
 
 const SVG_NS = 'xmlns="http://www.w3.org/2000/svg"';
@@ -16,18 +17,6 @@ const renders: Record<string, string> = {
   main: `<svg ${SVG_NS} viewBox="0 0 400 300">${participant('User', 0, 0)}${participant('Server', 200, 0)}<line x1="75" y1="65" x2="75" y2="235"/>${participant('User', 0, 235)}${participant('Server', 200, 235)}</svg>`,
   login: `<svg ${SVG_NS} viewBox="0 0 200 100">${participant('Session', 0, 0)}</svg>`
 };
-
-/** Stands in for mermaid-cli like the characterization test: returns hand-written renders. */
-class HandWrittenRenders implements DiagramRenderer {
-  constructor(private readonly renderedDir: string) {}
-
-  render(entries: readonly DiagramEntry[]): Promise<RenderResult> {
-    return Promise.resolve({
-      svgPaths: entries.map((entry) => path.join(this.renderedDir, `${entry.name}.svg`)),
-      failures: []
-    });
-  }
-}
 
 class CapturingWriter implements PresentationWriter {
   svg = '';
@@ -91,10 +80,11 @@ describe('explicit links on a sequence-diagram-like set', () => {
     ]);
   });
 
-  it('links nothing without a manifest and warns that the child is unreachable', async () => {
+  it('links nothing from main without a manifest, so login is reached from a generated overview', async () => {
     const { svg, warnings } = await buildSet(undefined);
-    assert.equal(anchorsTo(svg, 'diagram-login'), 0);
-    assert.deepEqual(warnings, ['diagram "login" is not linked from any node and will not be reachable']);
+    assert.equal(anchorsTo(svg, 'diagram-login'), 1);
+    assert.equal(anchorsTo(svg, 'diagram-main'), 1);
+    assert.deepEqual(warnings, ['1 diagram is not linked from "main"; it is reachable from a generated overview']);
   });
 
   it('fails the build naming the manifest entry when the node does not exist', async () => {

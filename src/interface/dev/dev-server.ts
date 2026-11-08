@@ -5,7 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { performance } from 'perf_hooks';
 import type { LaunchOptions } from 'puppeteer';
-import { BuildPresentation, PresentationWriter } from '../../application';
+import { BuildPresentation, DiagramRenderer, PresentationWriter } from '../../application';
 import {
   CachingRenderer,
   CheerioSvgParser,
@@ -71,7 +71,17 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
     await fs.promises.rm(tempDir, { recursive: true, force: true });
     throw error;
   });
-  const renderer = new CachingRenderer(session, path.join(tempDir, 'diagrams'));
+  const cache = new CachingRenderer(session, path.join(tempDir, 'diagrams'));
+  // A build can render twice (the diagrams, then a generated overview); the log counts both.
+  const buildStats = { rendered: 0, cached: 0 };
+  const renderer: DiagramRenderer = {
+    render: async (entries) => {
+      const result = await cache.render(entries);
+      buildStats.rendered += cache.lastRenderStats.rendered;
+      buildStats.cached += cache.lastRenderStats.cached;
+      return result;
+    }
+  };
   const writer = new LatestSvgWriter(options.outputPath && path.resolve(options.outputPath));
   const buildPresentation = new BuildPresentation({
     source: new FsDiagramSource(inputDir),
@@ -90,6 +100,8 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
 
   const build = async (verb: string): Promise<void> => {
     const startedAt = performance.now();
+    buildStats.rendered = 0;
+    buildStats.cached = 0;
     try {
       const { warnings } = await buildPresentation.execute({
         rootName: options.rootName,
@@ -98,7 +110,7 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
       latestSvg = writer.svg;
       buildNumber += 1;
       lastError = undefined;
-      const { rendered, cached } = renderer.lastRenderStats;
+      const { rendered, cached } = buildStats;
       log(`${verb} in ${Math.round(performance.now() - startedAt)} ms (${rendered} rendered, ${cached} cached)`);
       warnings.forEach((warning) => log(`Warning: ${warning}`));
       broadcast(sseEvent('built', { build: buildNumber }));

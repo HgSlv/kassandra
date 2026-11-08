@@ -2,6 +2,7 @@ import { createHash } from 'crypto';
 import * as path from 'path';
 import * as fs from 'fs-extra';
 import { DiagramEntry, DiagramRenderer, RenderResult } from '../application';
+import { readDefinition } from './read-definition';
 
 export interface RenderStats {
   readonly rendered: number;
@@ -31,10 +32,7 @@ export class CachingRenderer implements DiagramRenderer {
   async render(entries: readonly DiagramEntry[]): Promise<RenderResult> {
     const hashByName = new Map(
       await Promise.all(
-        entries.map(async (entry): Promise<[string, string]> => [
-          entry.name,
-          sha256(await fs.readFile(entry.path, 'utf-8'))
-        ])
+        entries.map(async (entry): Promise<[string, string]> => [entry.name, sha256(await readDefinition(entry))])
       )
     );
     const staleEntries = entries.filter((entry) => !this.svgBySourceHash.has(hashByName.get(entry.name) ?? ''));

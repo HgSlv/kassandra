@@ -1,10 +1,13 @@
 import {
+  buildOverviewSource,
   dropManifestLinksTo,
   findRepeatedLinks,
   findUnlinkedDiagrams,
+  overviewDiagramName,
   planPresentation,
   RepeatedLink,
-  resolveLinkManifest
+  resolveLinkManifest,
+  selectOverviewMembers
 } from '../domain';
 import {
   BuildProgress,
@@ -68,11 +71,31 @@ export class BuildPresentation<TParsed extends ParsedDiagrams> {
     );
 
     report('Parsing SVGs...');
-    const parsed = await parser.parse(svgPaths);
+    let parsed = await parser.parse(svgPaths);
 
     report(`Compiling fractal SVG starting from root: ${request.rootName}...`);
     const explicitLinks = resolveLinkManifest(manifest, parsed.diagrams);
-    const plan = planPresentation(parsed.diagrams, request.rootName, explicitLinks);
+    let plan = planPresentation(parsed.diagrams, request.rootName, explicitLinks);
+
+    const overviewWarnings: string[] = [];
+    const orphanCount = findUnlinkedDiagrams(parsed.diagrams, plan).length;
+    if (orphanCount > 0) {
+      const members = selectOverviewMembers(parsed.diagrams, request.rootName, explicitLinks);
+      const overviewName = overviewDiagramName(parsed.diagrams.map((diagram) => diagram.name));
+      report(`Rendering overview of ${members.length} diagrams...`);
+      const overview = await renderer.render([{ name: overviewName, definition: buildOverviewSource(members) }]);
+      if (overview.failures.length > 0) {
+        overviewWarnings.push(
+          `the overview of unlinked diagrams could not be rendered and was skipped: ${firstLine(overview.failures[0].message)}`
+        );
+      } else {
+        parsed = await parser.parse([...svgPaths, ...overview.svgPaths]);
+        plan = planPresentation(parsed.diagrams, overviewName, explicitLinks);
+        overviewWarnings.push(
+          `${orphanCount} ${orphanCount === 1 ? 'diagram is' : 'diagrams are'} not linked from "${request.rootName}"; ${orphanCount === 1 ? 'it is' : 'they are'} reachable from a generated overview`
+        );
+      }
+    }
     const svg = emitter.emit(parsed, plan);
 
     await writer.write(request.outputPath, svg);
@@ -82,6 +105,7 @@ export class BuildPresentation<TParsed extends ParsedDiagrams> {
         ({ name, message }) => `diagram "${name}" could not be rendered and was skipped: ${firstLine(message)}`
       ),
       ...droppedManifestLinks,
+      ...overviewWarnings,
       ...findUnlinkedDiagrams(parsed.diagrams, plan).map(
         (name) => `diagram "${name}" is not linked from any node and will not be reachable`
       ),

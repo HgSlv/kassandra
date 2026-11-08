@@ -3,6 +3,7 @@ import * as fs from 'fs-extra';
 import type { Browser, LaunchOptions } from 'puppeteer';
 import { DiagramEntry, DiagramRenderer, RenderFailure, RenderResult } from '../application';
 import { MERMAID_CONFIG } from './diagram-palette';
+import { readDefinition } from './read-definition';
 
 export interface MermaidRendererOptions {
   /** Puppeteer launch options, merged over mermaid-cli's own default of `headless: 'shell'`. */
@@ -39,7 +40,7 @@ export class MermaidSession implements DiagramRenderer {
     const failures: RenderFailure[] = [];
     for (const entry of entries) {
       try {
-        const definition = await fs.readFile(entry.path, 'utf-8');
+        const definition = await readDefinition(entry);
         const { data } = await renderMermaid(this.browser, definition, 'svg', {
           backgroundColor: 'transparent',
           mermaidConfig: MERMAID_CONFIG

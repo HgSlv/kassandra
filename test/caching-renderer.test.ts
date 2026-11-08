@@ -18,7 +18,7 @@ class CountingRenderer implements DiagramRenderer {
     const svgPaths: string[] = [];
     const failures: RenderResult['failures'] = [];
     for (const entry of entries) {
-      const text = fs.readFileSync(entry.path, 'utf8');
+      const text = entry.definition ?? fs.readFileSync(entry.path, 'utf8');
       if (text.includes('INVALID')) {
         failures.push({ name: entry.name, message: `bad ${entry.name}` });
         continue;
@@ -169,5 +169,18 @@ describe('CachingRenderer', () => {
 
     assert.equal(readOutput('auth'), '<svg>graph TD; A-->B</svg>');
     assert.equal(readOutput('store'), '<svg>graph TD; E-->F</svg>');
+  });
+
+  it('renders and caches an entry that carries its own definition instead of a file', async () => {
+    const overview: DiagramEntry = { name: 'overview', definition: 'graph TD; O-->P' };
+
+    const first = await renderer.render([overview]);
+    const second = await renderer.render([overview]);
+    await renderer.render([{ name: 'overview', definition: 'graph TD; O-->Q' }]);
+
+    assert.deepEqual(inner.calls, [['overview'], ['overview']]);
+    assert.deepEqual(first.svgPaths, [path.join(outputDir, 'overview.svg')]);
+    assert.deepEqual(second.svgPaths, first.svgPaths);
+    assert.equal(readOutput('overview'), '<svg>graph TD; O-->Q</svg>');
   });
 });

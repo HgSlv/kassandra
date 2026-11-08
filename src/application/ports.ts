@@ -1,10 +1,20 @@
 import { Diagram, PresentationPlan } from '../domain';
 
 /** One diagram source file, identified by the diagram name derived from it. */
-export interface DiagramEntry {
+export interface FileDiagramEntry {
   readonly name: string;
   readonly path: string;
+  readonly definition?: undefined;
 }
+
+/** A diagram whose Mermaid source is generated rather than read from a file. */
+export interface InlineDiagramEntry {
+  readonly name: string;
+  readonly definition: string;
+  readonly path?: undefined;
+}
+
+export type DiagramEntry = FileDiagramEntry | InlineDiagramEntry;
 
 /** Lists the diagram sources of a presentation, in presentation order. */
 export interface DiagramSource {

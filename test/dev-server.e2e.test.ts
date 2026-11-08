@@ -184,8 +184,9 @@ describe('dev server end to end (real headless Chrome)', () => {
         await events.next('built');
         assert.equal(
           logLines.at(-1),
-          'Warning: diagram "orphan" is not linked from any node and will not be reachable'
+          'Warning: 1 diagram is not linked from "main"; it is reachable from a generated overview'
         );
+        assert.match(logLines.at(-2) ?? '', /^rebuilt in \d+ ms \(2 rendered, 2 cached\)$/);
       } finally {
         events?.close();
         await server.close();

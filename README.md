@@ -107,7 +107,19 @@ kassandra.json links[1]: node "Clinet" not found in diagram "main" (nodes: Clien
 kassandra.json links[2]: diagram "main" cannot link to itself
 ```
 
-Other errors name an unknown `diagram`, unknown or missing keys, wrong types, invalid JSON, and two entries that link the same node to different targets. A diagram other than the root that no node links to only produces a warning, since it can never be shown:
+Other errors name an unknown `diagram`, unknown or missing keys, wrong types, invalid JSON, and two entries that link the same node to different targets. A diagram that fails to render (for example, Mermaid cannot parse it) does not stop the build: it is skipped with a warning that names it and quotes the first line of Mermaid's message, and manifest links that touch it are dropped with a warning. Only a root diagram that fails to render fails the build.
+
+```text
+Warning: diagram "sequence" could not be rendered and was skipped: Lexical error on line 3. Unrecognized text.
+```
+
+**Generated overview.** A diagram that nothing reachable from the root links to would otherwise never be shown. When there are any, Kassandra generates an extra Mermaid flowchart, `kassandra-overview` (numbered if a diagram already has that name), with one box for the root and one for each unlinked diagram, each labelled with the diagram's name so the name match links it. That overview becomes the first screen, and the root is one click away. A diagram that is only linked from another unlinked diagram gets no box of its own, since it is reached through that diagram. The build prints one line when it does this; nothing changes when every diagram is reachable:
+
+```text
+Warning: 20 diagrams are not linked from "agent-design"; they are reachable from a generated overview
+```
+
+A diagram that still cannot be linked, such as one whose name Mermaid renders in a form that no longer matches, keeps the older warning:
 
 ```text
 Warning: diagram "orphan" is not linked from any node and will not be reachable
