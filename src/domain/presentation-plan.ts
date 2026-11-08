@@ -43,6 +43,8 @@ export interface CameraRule {
 
 export interface PresentationPlan {
   readonly rootName: string;
+  /** The name shown as the document title; the root's, unless a generated overview stands in front of it. */
+  readonly title: string;
   readonly links: readonly Link[];
   readonly steps: readonly PlanStep[];
   readonly cameraRules: readonly CameraRule[];
@@ -72,6 +74,7 @@ export function planPresentation(
   const links: Link[] = [];
   const steps: PlanStep[] = [];
   const cameraRules: CameraRule[] = [];
+  const claimedTargetIds = new Set<string>();
 
   const processDiagram = (diagramName: string, parentTransform: WorldTransform): void => {
     if (processed.has(diagramName)) return;
@@ -91,6 +94,11 @@ export function planPresentation(
       links.push({ parentName: diagramName, nodeIndex: node.index, childName, via });
       steps.push({ kind: 'anchor', diagramName, nodeIndex: node.index, targetId });
 
+      // The first placement entered owns the target's camera rule, even though the rule is pushed
+      // after the recursion: a link back up a cycle would otherwise finish, and claim it, first.
+      const ownsCameraRule = !claimedTargetIds.has(targetId);
+      claimedTargetIds.add(targetId);
+
       const childHasChildren = resolver.hasLinkableChildren(childName);
       const placement = camera.placeChild(node, childDiagram, parentTransform);
 
@@ -105,7 +113,7 @@ export function planPresentation(
         backdrop: placement.backdrop,
         cover: placement.cover
       });
-      if (!cameraRules.some((rule) => rule.targetId === targetId)) {
+      if (ownsCameraRule) {
         cameraRules.push({
           targetId,
           diagramName: childName,
@@ -119,6 +127,7 @@ export function planPresentation(
 
   return {
     rootName,
+    title: rootName,
     links,
     steps,
     cameraRules,

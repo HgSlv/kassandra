@@ -7,6 +7,7 @@ import type { AnyNode, Element } from 'domhandler';
 import { ParsedDiagrams, SvgParser } from '../application';
 import {
   composeMatrices,
+  assignTargetIds,
   createDiagram,
   Diagram,
   IDENTITY_MATRIX,
@@ -15,8 +16,7 @@ import {
   NodeSnapshot,
   parseTransform,
   parseViewBox,
-  ShapeData,
-  toDiagramTargetId
+  ShapeData
 } from '../domain';
 import { renameDiagramIdPrefix } from './svg-id-rename';
 
@@ -78,11 +78,12 @@ function labelTexts($: CheerioAPI, element: Cheerio<Element>): string[] {
   return texts;
 }
 
-/** Flowchart `.node` and `.cluster` (subgraph) elements, else groups that hold both text and a shape. */
+/** Flowchart `.node` elements, then `.cluster` (subgraph) ones so a node wins a shared label; else groups that hold both text and a shape. */
 function findDiagramNodes($: CheerioAPI, root: Cheerio<Element>): Element[] {
-  const flowchartNodes = root.find('.node, .cluster');
-  if (flowchartNodes.length > 0) {
-    return flowchartNodes.toArray();
+  const flowchartNodes = root.find('.node');
+  const subgraphs = root.find('.cluster');
+  if (flowchartNodes.length + subgraphs.length > 0) {
+    return [...flowchartNodes.toArray(), ...subgraphs.toArray()];
   }
 
   return root
@@ -121,6 +122,7 @@ export class CheerioSvgParser implements SvgParser<CheerioParsedDiagrams> {
   async parse(svgPaths: readonly string[]): Promise<CheerioParsedDiagrams> {
     const diagrams: Diagram[] = [];
     const documents = new Map<string, DiagramDocument>();
+    const targetIds = assignTargetIds(svgPaths.map((svgPath) => path.basename(svgPath, '.svg')));
 
     for (const svgPath of svgPaths) {
       const name = path.basename(svgPath, '.svg');
@@ -135,7 +137,7 @@ export class CheerioSvgParser implements SvgParser<CheerioParsedDiagrams> {
       });
 
       // The original <svg> element is kept so its viewBox semantics are preserved.
-      const targetId = toDiagramTargetId(name);
+      const targetId = targetIds.get(name) ?? '';
       const renderedId = root.attr('id');
       if (renderedId) renameDiagramIdPrefix($, root, renderedId, targetId);
       root.attr('id', targetId);
@@ -148,6 +150,7 @@ export class CheerioSvgParser implements SvgParser<CheerioParsedDiagrams> {
       diagrams.push(
         createDiagram({
           name,
+          targetId,
           viewBox,
           contentShapes: contentShapes($, root),
           nodes: nodeElements.map((element) => snapshotNode($, root, element))

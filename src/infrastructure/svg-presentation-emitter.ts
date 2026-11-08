@@ -467,7 +467,7 @@ export class SvgPresentationEmitter implements PresentationEmitter<CheerioParsed
     );
 
     const masterSvg = finalSvg('#master-svg');
-    masterSvg.append(finalSvg(`<title>${escapeXml(plan.rootName)}</title>`));
+    masterSvg.append(finalSvg(`<title>${escapeXml(plan.title)}</title>`));
 
     const style = finalSvg('<style></style>');
     style.text(baseCss(plan));

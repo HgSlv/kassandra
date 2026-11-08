@@ -18,7 +18,8 @@ export const CRUMB_SEPARATOR = ' / ';
 
 /**
  * The diagrams from the root's child down to `targetId`, ending with the target itself. A diagram
- * linked from several places follows its first link, as the camera does.
+ * linked from several places follows its first link, as the camera does. The root's own target
+ * (reached by a link back to the root) is the target alone.
  */
 export function buildTrail(
   plan: Pick<PresentationPlan, 'rootName' | 'links' | 'cameraRules'>,
@@ -39,6 +40,9 @@ export function buildTrail(
     trail.unshift({ name, targetId: targetIdOf.get(name) ?? targetId });
     name = parentOf.get(name);
   }
+  // A child that links back to the root has a camera rule of its own; its trail is itself.
+  const targetName = nameOf.get(targetId);
+  if (trail.length === 0 && targetName !== undefined) return [{ name: targetName, targetId }];
   return trail;
 }
 

@@ -142,6 +142,24 @@ describe('planPresentation linking', () => {
     );
   });
 
+  it('lets the first placement entered own the camera rule, not a link back up a cycle', () => {
+    const acyclic = planPresentation(
+      [diagram('main', [node(0, ['A'])]), diagram('A', [node(0, ['B'])], 400), diagram('B', [], 300)],
+      'main'
+    );
+    const cyclic = planPresentation(
+      [diagram('main', [node(0, ['A'])]), diagram('A', [node(0, ['B'])], 400), diagram('B', [node(0, ['A'])], 300)],
+      'main'
+    );
+
+    const ruleFor = (plan: typeof cyclic, name: string) => plan.cameraRules.find((rule) => rule.diagramName === name);
+    assert.deepEqual(ruleFor(cyclic, 'A'), ruleFor(acyclic, 'A'));
+    assert.deepEqual(
+      cyclic.cameraRules.map((rule) => rule.diagramName),
+      ['B', 'A']
+    );
+  });
+
   it('rejects an unknown root', () => {
     assert.throws(() => planPresentation([diagram('main')], 'missing'), /Root diagram "missing" not found\./);
   });

@@ -90,7 +90,7 @@ export class BuildPresentation<TParsed extends ParsedDiagrams> {
         );
       } else {
         parsed = await parser.parse([...svgPaths, ...overview.svgPaths]);
-        plan = planPresentation(parsed.diagrams, overviewName, explicitLinks);
+        plan = { ...planPresentation(parsed.diagrams, overviewName, explicitLinks), title: request.rootName };
         overviewWarnings.push(
           `${orphanCount} ${orphanCount === 1 ? 'diagram is' : 'diagrams are'} not linked from "${request.rootName}"; ${orphanCount === 1 ? 'it is' : 'they are'} reachable from a generated overview`
         );

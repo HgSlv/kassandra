@@ -149,13 +149,13 @@ describe('CheerioSvgParser flowchart subgraphs', () => {
     if (workDir) fs.rmSync(workDir, { recursive: true, force: true });
   });
 
-  it('reads the subgraph as a node labelled with its title, before the nodes inside it', () => {
+  it('reads the subgraph as a node labelled with its title, after the nodes so that a node wins a shared label', () => {
     const [main] = diagrams;
     assert.deepEqual(
       main.nodes.map((node) => node.labels),
-      [['Storage layer'], ['Api']]
+      [['Api'], ['Storage layer']]
     );
-    assert.deepEqual(main.nodes[0].frame, { x: 10, y: 10, width: 300, height: 200 });
+    assert.deepEqual(main.nodes[1].frame, { x: 10, y: 10, width: 300, height: 200 });
   });
 
   it('links a subgraph whose title names a diagram, and keeps the nodes inside it linkable', () => {
@@ -163,8 +163,8 @@ describe('CheerioSvgParser flowchart subgraphs', () => {
     assert.deepEqual(
       plan.links.map(({ parentName, nodeIndex, childName, via }) => ({ parentName, nodeIndex, childName, via })),
       [
-        { parentName: 'main', nodeIndex: 0, childName: 'Storage layer', via: 'label' },
-        { parentName: 'main', nodeIndex: 1, childName: 'Api', via: 'label' }
+        { parentName: 'main', nodeIndex: 0, childName: 'Api', via: 'label' },
+        { parentName: 'main', nodeIndex: 1, childName: 'Storage layer', via: 'label' }
       ]
     );
   });

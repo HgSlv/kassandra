@@ -41,6 +41,7 @@ export interface NodeSnapshot {
 /** Plain data extracted from a rendered diagram, before any domain interpretation. */
 export interface DiagramSnapshot {
   readonly name: string;
+  readonly targetId: string;
   readonly viewBox: ViewBox;
   /** Every drawn rect, circle, ellipse and polygon, read in the diagram's coordinates. */
   readonly contentShapes: readonly ShapeData[];
@@ -54,6 +55,24 @@ export const toDiagramTargetId = (name: string): string => {
     .replace(/^-+|-+$/g, '');
   return `diagram-${slug || 'root'}`;
 };
+
+/**
+ * One unique target id per name, in the order given. The first holder of a slug keeps it; later
+ * names whose slug is taken (`foo-bar` and `foo_bar`, or names with no ASCII letters) get `-2`, `-3`
+ * and so on until the id is unused, including by a name whose own slug ends that way.
+ */
+export function assignTargetIds(names: readonly string[]): Map<string, string> {
+  const used = new Set<string>();
+  const ids = new Map<string, string>();
+  for (const name of names) {
+    const slug = toDiagramTargetId(name);
+    let id = slug;
+    for (let suffix = 2; used.has(id); suffix += 1) id = `${slug}-${suffix}`;
+    used.add(id);
+    ids.set(name, id);
+  }
+  return ids;
+}
 
 /** Distinct, whitespace-collapsed label texts, ignoring empty ones and `<<stereotype>>` markers. */
 export function toLabelCandidates(texts: readonly string[]): string[] {
@@ -75,7 +94,7 @@ export function createDiagram(snapshot: DiagramSnapshot): Diagram {
 
   return {
     name: snapshot.name,
-    targetId: toDiagramTargetId(snapshot.name),
+    targetId: snapshot.targetId,
     viewBox: snapshot.viewBox,
     contentBounds: Bounds.ofContent(snapshot.contentShapes, snapshot.viewBox),
     nodes

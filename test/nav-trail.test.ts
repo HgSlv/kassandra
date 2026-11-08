@@ -36,6 +36,19 @@ describe('buildTrail', () => {
     ]);
   });
 
+  it('is the target alone when the target is the root, reached by a link back to it', () => {
+    const backLink = planOf(['main', 'child']);
+    const withBackLink = {
+      ...backLink,
+      links: [...backLink.links, { parentName: 'child', nodeIndex: 0, childName: 'main', via: 'label' as const }],
+      cameraRules: [
+        ...backLink.cameraRules,
+        { ...backLink.cameraRules[0], targetId: 'diagram-main', diagramName: 'main' }
+      ]
+    };
+    assert.deepEqual(buildTrail(withBackLink, 'diagram-main'), [{ name: 'main', targetId: 'diagram-main' }]);
+  });
+
   it('is empty for an unknown target', () => {
     assert.deepEqual(buildTrail(plan, 'diagram-nothing'), []);
   });

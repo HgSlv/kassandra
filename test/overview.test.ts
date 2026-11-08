@@ -8,6 +8,7 @@ import {
   buildOverviewSource,
   createDiagram,
   Diagram,
+  overviewColumns,
   overviewDiagramName,
   PresentationPlan,
   selectOverviewMembers,
@@ -26,6 +27,7 @@ import { HandWrittenRenders, labelledBox } from './hand-written-renders';
 const diagram = (name: string, ...nodeLabels: string[]): Diagram =>
   createDiagram({
     name,
+    targetId: toDiagramTargetId(name),
     viewBox: { x: 0, y: 0, width: 100, height: 100 },
     contentShapes: [],
     nodes: nodeLabels.map((label) => ({
@@ -43,14 +45,14 @@ describe('buildOverviewSource', () => {
     assert.deepEqual(lines.slice(1, 3), ['  d0["main"]', '  d1["auth"]']);
   });
 
-  it('lays nodes out in a grid of ceil(sqrt(1.5 n)) columns with invisible links a column down', () => {
+  it('lays nodes out in the chosen number of columns with invisible links a column down', () => {
     const names = Array.from({ length: 10 }, (_unused, index) => `n${index}`);
     const links = buildOverviewSource(names)
       .split('\n')
       .filter((line) => line.includes('~~~'));
 
-    // 10 nodes: ceil(sqrt(15)) = 4 columns, so node i links to node i + 4.
-    assert.deepEqual(links, ['  d0 ~~~ d4', '  d1 ~~~ d5', '  d2 ~~~ d6', '  d3 ~~~ d7', '  d4 ~~~ d8', '  d5 ~~~ d9']);
+    // 10 nodes: 5 columns fill the last row exactly, so node i links to node i + 5.
+    assert.deepEqual(links, ['  d0 ~~~ d5', '  d1 ~~~ d6', '  d2 ~~~ d7', '  d3 ~~~ d8', '  d4 ~~~ d9']);
   });
 
   it('draws two diagrams side by side and no links', () => {
@@ -60,6 +62,16 @@ describe('buildOverviewSource', () => {
   it('escapes the characters a quoted label would interpret', () => {
     const source = buildOverviewSource(['Tom & "Jerry" <v2> #1 `x`']);
     assert.ok(source.includes('  d0["Tom #amp; #quot;Jerry#quot; #lt;v2#gt; #35;1 #96;x#96;"]'));
+  });
+});
+
+describe('overviewColumns', () => {
+  it('is the 3:2 column count, widened by up to two to leave the fewest empty cells in the last row', () => {
+    assert.equal(overviewColumns(2), 2);
+    assert.equal(overviewColumns(10), 5);
+    assert.equal(overviewColumns(21), 7);
+    assert.equal(overviewColumns(12), 6);
+    assert.equal(overviewColumns(4), 4);
   });
 });
 
@@ -178,6 +190,7 @@ describe('BuildPresentation with unlinked diagrams', () => {
     const { plan, warnings, overviewCalls } = await build({ main: ['a'], a: ['detail'] });
 
     assert.equal(plan.rootName, 'main');
+    assert.equal(plan.title, 'main');
     assert.deepEqual(overviewCalls, []);
     assert.deepEqual(warnings, []);
   });
@@ -191,6 +204,7 @@ describe('BuildPresentation with unlinked diagrams', () => {
     });
 
     assert.equal(plan.rootName, 'kassandra-overview');
+    assert.equal(plan.title, 'main');
     assert.equal(overviewCalls.length, 1);
     assert.equal(overviewCalls[0].length, 1);
     assert.equal(overviewCalls[0][0].name, 'kassandra-overview');
