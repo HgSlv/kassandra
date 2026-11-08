@@ -9,6 +9,12 @@ export interface MermaidRendererOptions {
   readonly puppeteerConfig?: LaunchOptions;
 }
 
+/**
+ * Mermaid's C4 layout wraps rows at `screen.availWidth`, which headless Chrome sets to 800px unless
+ * `--window-size` says otherwise; a wide window lets C4 shapes sit side by side.
+ */
+const RENDER_WINDOW_SIZE = '--window-size=1600,1067';
+
 /** One open headless browser that renders diagrams with mermaid-cli into `outputDir/<name>.svg` until closed. */
 export class MermaidSession implements DiagramRenderer {
   private constructor(
@@ -18,7 +24,9 @@ export class MermaidSession implements DiagramRenderer {
 
   static async open(outputDir: string, options: MermaidRendererOptions = {}): Promise<MermaidSession> {
     const { default: puppeteer } = await import('puppeteer');
-    const browser = await puppeteer.launch({ headless: 'shell', ...options.puppeteerConfig });
+    // Ours comes first so that a --window-size in the user's args wins (Chrome keeps the last copy).
+    const args = [RENDER_WINDOW_SIZE, ...(options.puppeteerConfig?.args ?? [])];
+    const browser = await puppeteer.launch({ headless: 'shell', ...options.puppeteerConfig, args });
     return new MermaidSession(browser, outputDir);
   }
 
