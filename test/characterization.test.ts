@@ -32,7 +32,7 @@ const diagramSets = JSON.parse(fs.readFileSync(path.join(fixturesDir, 'sets.json
 >;
 const sourceDirs: Record<string, string> = {
   'test-diagrams': path.join(repoRoot, 'test-diagrams'),
-  'kassandra-c4': path.join(repoRoot, '.kassandra-c4')
+  'c4-banking': path.join(repoRoot, 'test-diagrams-c4')
 };
 
 /** Stands in for mermaid-cli: returns the committed renders of each listed diagram, in listing order. */

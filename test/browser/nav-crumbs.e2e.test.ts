@@ -141,12 +141,12 @@ describe('breadcrumb tap targets in a real browser', () => {
     a[0] < b[2] - 0.01 && b[0] < a[2] - 0.01 && a[1] < b[3] - 0.01 && b[1] < a[3] - 0.01;
 
   const cases = [
-    { name: 'kassandra-c4 #diagram-component', hash: 'diagram-component', collapsed: false },
+    { name: 'c4-banking #diagram-component', hash: 'diagram-component', collapsed: false },
     { name: 'a deep trail collapsed to "…"', hash: 'diagram-nightly-batch-synchronisation-job', collapsed: true }
   ];
   for (const { name, hash, collapsed } of cases) {
     it(`gives every crumb of ${name} a 44px tap target`, async () => {
-      const svgPath = collapsed ? deepSvgPath : path.join(repoRoot, 'test', 'fixtures', 'expected', 'kassandra-c4.svg');
+      const svgPath = collapsed ? deepSvgPath : path.join(repoRoot, 'test', 'fixtures', 'expected', 'c4-banking.svg');
       const report = await tapReport(svgPath, hash);
       assert.ok(report.hits.length > 0, 'the pill has link crumbs');
       if (collapsed) assert.ok(report.labels.includes('…'), `leading crumbs collapse: ${report.labels.join(' | ')}`);

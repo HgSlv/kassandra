@@ -11,13 +11,13 @@ const diagramSets = JSON.parse(fs.readFileSync(path.join(repoRoot, 'test', 'fixt
 >;
 const sourceDirs: Record<string, string> = {
   'test-diagrams': path.join(repoRoot, 'test-diagrams'),
-  'kassandra-c4': path.join(repoRoot, '.kassandra-c4')
+  'c4-banking': path.join(repoRoot, 'test-diagrams-c4')
 };
 
 describe('diagram order', () => {
   it('sorts names by UTF-16 code units, so capitalized names come first', () => {
-    assert.deepEqual(orderDiagramNames(['component', 'Example System', 'system-context']), [
-      'Example System',
+    assert.deepEqual(orderDiagramNames(['component', 'Internet Banking System', 'system-context']), [
+      'Internet Banking System',
       'component',
       'system-context'
     ]);
@@ -37,8 +37,8 @@ describe('diagram order', () => {
     });
   }
 
-  it('starts the C4 set with "Example System"', async () => {
-    const entries = await new FsDiagramSource(sourceDirs['kassandra-c4']).listDiagrams();
-    assert.equal(entries[0].name, 'Example System');
+  it('starts the C4 set with "Internet Banking System"', async () => {
+    const entries = await new FsDiagramSource(sourceDirs['c4-banking']).listDiagrams();
+    assert.equal(entries[0].name, 'Internet Banking System');
   });
 });

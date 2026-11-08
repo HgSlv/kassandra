@@ -8,7 +8,7 @@ const fixturesDir = path.join(repoRoot, 'test', 'fixtures');
 /** Diagram directories whose kassandra.json declares each set's explicit links. */
 const sourceDirs = {
   'test-diagrams': path.join(repoRoot, 'test-diagrams'),
-  'kassandra-c4': path.join(repoRoot, '.kassandra-c4')
+  'c4-banking': path.join(repoRoot, 'test-diagrams-c4')
 };
 
 class ListedDiagrams {
@@ -27,7 +27,10 @@ class CommittedRenders {
   }
 
   async render(entries) {
-    return entries.map((entry) => path.join(fixturesDir, 'rendered', this.setName, `${entry.name}.svg`));
+    return {
+      svgPaths: entries.map((entry) => path.join(fixturesDir, 'rendered', this.setName, `${entry.name}.svg`)),
+      failures: []
+    };
   }
 }
 

@@ -25,7 +25,7 @@ class ControlledBuild {
 describe('isWatchedFile', () => {
   it('watches .mmd sources and kassandra.json, in any subdirectory', () => {
     assert.equal(isWatchedFile('main.mmd'), true);
-    assert.equal(isWatchedFile('nested/Example System.mmd'), true);
+    assert.equal(isWatchedFile('nested/Internet Banking System.mmd'), true);
     assert.equal(isWatchedFile('kassandra.json'), true);
   });
 

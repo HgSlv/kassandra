@@ -1,4 +1,4 @@
 {
   "test-diagrams": { "root": "main", "order": ["auth", "main"] },
-  "kassandra-c4": { "root": "system-context", "order": ["Example System", "component", "system-context"] }
+  "c4-banking": { "root": "system-context", "order": ["Internet Banking System", "component", "system-context"] }
 }

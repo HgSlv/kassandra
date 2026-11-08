@@ -10,18 +10,18 @@ Click the `auth` node to zoom into the `auth` diagram:
 
 ![Kassandra example: main diagram with a zoomable auth node](examples/test-diagrams.svg)
 
-A C4 example: click `Example System`, then its system boundary.
+A C4 example: click `Internet Banking System`, then its `Internet Banking` boundary. The diagrams are Mermaid's own Internet Banking C4 examples, credited in [test-diagrams-c4/NOTICE.md](test-diagrams-c4/NOTICE.md).
 
-![Kassandra C4 example: system context with zoomable containers](examples/kassandra-c4.svg)
+![Kassandra C4 example: system context with zoomable containers](examples/c4-banking.svg)
 
-Open the files directly to compare: [test-diagrams.svg](examples/test-diagrams.svg), [kassandra-c4.svg](examples/kassandra-c4.svg).
+Open the files directly to compare: [test-diagrams.svg](examples/test-diagrams.svg), [c4-banking.svg](examples/c4-banking.svg).
 
 Regenerate them after a change:
 
 ```bash
 npm run build
 ./bin/run.js build ./test-diagrams -o examples/test-diagrams.svg -r main -p puppeteer-config.json
-./bin/run.js build ./.kassandra-c4 -o examples/kassandra-c4.svg -r system-context -p puppeteer-config.json
+./bin/run.js build ./test-diagrams-c4 -o examples/c4-banking.svg -r system-context -p puppeteer-config.json
 ```
 
 ## Features
@@ -86,11 +86,11 @@ Each `.mmd` file is one diagram, named after its file (`auth.mmd` is the diagram
 
 **Name match (convention).** A node whose label names another diagram links to it: an exact match first, else a match ignoring case and every character other than `a-z` and `0-9` (so `Auth Service`, `auth-service` and `AUTHSERVICE` all match `auth-service.mmd`). A node never links to its own diagram this way. In `./test-diagrams`, the `auth` node of `main` links to `auth.mmd` this way; its `kassandra.json` declares no links (`{ "links": [] }`).
 
-**Manifest (explicit).** A `kassandra.json` next to the `.mmd` files declares links for any diagram type, including C4 and sequence diagrams whose labels do not name a diagram. The C4 example in `./.kassandra-c4` uses one: its `system-context` node `Example System` links to the `Example System` diagram by name, and the manifest links that diagram's system boundary, also labelled `Example System`, to the `component` diagram:
+**Manifest (explicit).** A `kassandra.json` next to the `.mmd` files declares links for any diagram type, including C4 and sequence diagrams whose labels do not name a diagram. The C4 example in `./test-diagrams-c4` uses one: its `system-context` node `Internet Banking System` links to the `Internet Banking System` diagram by name, and the manifest links that diagram's container boundary, labelled `Internet Banking`, to the `component` diagram:
 
 ```json
 {
-  "links": [{ "diagram": "Example System", "node": "Example System", "target": "component" }]
+  "links": [{ "diagram": "Internet Banking System", "node": "Internet Banking", "target": "component" }]
 }
 ```
 

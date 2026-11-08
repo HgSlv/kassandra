@@ -22,18 +22,18 @@ const entry = (name: string): TrailEntry => ({ name, targetId: `diagram-${name}`
 const labels = (crumbs: readonly { label: string }[]): string => crumbs.map((crumb) => crumb.label).join(' / ');
 
 describe('buildTrail', () => {
-  const plan = planOf(['system-context', 'Example System', 'component']);
+  const plan = planOf(['system-context', 'Internet Banking System', 'component']);
 
   it('starts at the root child and ends with the target', () => {
     assert.deepEqual(buildTrail(plan, 'diagram-component'), [
-      { name: 'Example System', targetId: 'diagram-Example System' },
+      { name: 'Internet Banking System', targetId: 'diagram-Internet Banking System' },
       { name: 'component', targetId: 'diagram-component' }
     ]);
   });
 
   it('is the target alone for a child of the root', () => {
-    assert.deepEqual(buildTrail(plan, 'diagram-Example System'), [
-      { name: 'Example System', targetId: 'diagram-Example System' }
+    assert.deepEqual(buildTrail(plan, 'diagram-Internet Banking System'), [
+      { name: 'Internet Banking System', targetId: 'diagram-Internet Banking System' }
     ]);
   });
 

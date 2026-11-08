@@ -72,7 +72,7 @@ const fixtureSets = JSON.parse(fs.readFileSync(path.join(fixturesDir, 'sets.json
 >;
 const fixtureSourceDirs: Record<string, string> = {
   'test-diagrams': path.join(repoRoot, 'test-diagrams'),
-  'kassandra-c4': path.join(repoRoot, '.kassandra-c4')
+  'c4-banking': path.join(repoRoot, 'test-diagrams-c4')
 };
 const hiddenChildSizes: WindowSize[] = [DESIGN_VIEWPORT, { width: 800, height: 1200 }];
 const windowSizes: WindowSize[] = [
@@ -92,7 +92,7 @@ const threeLevelSources: Record<string, string> = {
 /** Label text of a root node linking to a child, which the zoomed-out view must show. */
 const rootLinkLabels: Record<string, string> = {
   'test-diagrams': 'auth',
-  'kassandra-c4': 'Example System',
+  'c4-banking': 'Internet Banking System',
   [THREE_LEVEL]: 'mid'
 };
 
@@ -366,7 +366,7 @@ describe('presentation camera in a real browser', () => {
     }
   }
 
-  const hoverCase = { name: 'kassandra-c4', target: 'diagram-Example System', child: 'diagram-component' };
+  const hoverCase = { name: 'c4-banking', target: 'diagram-internet-banking-system', child: 'diagram-component' };
   it(`outlines a hovered node at most ${MAX_HOVER_OUTLINE_PX} px wide at the ${hoverCase.target} zoom (1200x800)`, async (t) => {
     const { name, target } = hoverCase;
     await withPage(name, DESIGN_VIEWPORT, `${name}-1200x800-hover-${target}`, async (page) => {
