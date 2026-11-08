@@ -1,7 +1,7 @@
 import * as path from 'path';
 import * as fs from 'fs-extra';
 import type { Browser, LaunchOptions } from 'puppeteer';
-import { DiagramEntry, DiagramRenderer } from '../application';
+import { DiagramEntry, DiagramRenderer, RenderFailure, RenderResult } from '../application';
 import { MERMAID_CONFIG } from './diagram-palette';
 
 export interface MermaidRendererOptions {
@@ -30,23 +30,28 @@ export class MermaidSession implements DiagramRenderer {
     return new MermaidSession(browser, outputDir);
   }
 
-  async render(entries: readonly DiagramEntry[]): Promise<string[]> {
+  async render(entries: readonly DiagramEntry[]): Promise<RenderResult> {
     await fs.ensureDir(this.outputDir);
     // mermaid-cli is ESM-only; with module Node16 tsc emits a real import() here, not a require().
     const { renderMermaid } = await import('@mermaid-js/mermaid-cli');
 
-    const generatedSvgs: string[] = [];
+    const svgPaths: string[] = [];
+    const failures: RenderFailure[] = [];
     for (const entry of entries) {
-      const definition = await fs.readFile(entry.path, 'utf-8');
-      const { data } = await renderMermaid(this.browser, definition, 'svg', {
-        backgroundColor: 'transparent',
-        mermaidConfig: MERMAID_CONFIG
-      });
-      const outputPath = path.join(this.outputDir, `${entry.name}.svg`);
-      await fs.writeFile(outputPath, Buffer.from(data));
-      generatedSvgs.push(outputPath);
+      try {
+        const definition = await fs.readFile(entry.path, 'utf-8');
+        const { data } = await renderMermaid(this.browser, definition, 'svg', {
+          backgroundColor: 'transparent',
+          mermaidConfig: MERMAID_CONFIG
+        });
+        const outputPath = path.join(this.outputDir, `${entry.name}.svg`);
+        await fs.writeFile(outputPath, Buffer.from(data));
+        svgPaths.push(outputPath);
+      } catch (error) {
+        failures.push({ name: entry.name, message: error instanceof Error ? error.message : String(error) });
+      }
     }
-    return generatedSvgs;
+    return { svgPaths, failures };
   }
 
   async close(): Promise<void> {
@@ -61,7 +66,7 @@ export class MermaidRenderer implements DiagramRenderer {
     private readonly options: MermaidRendererOptions = {}
   ) {}
 
-  async render(entries: readonly DiagramEntry[]): Promise<string[]> {
+  async render(entries: readonly DiagramEntry[]): Promise<RenderResult> {
     const session = await MermaidSession.open(this.outputDir, this.options);
     try {
       return await session.render(entries);

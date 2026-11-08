@@ -20,7 +20,8 @@ describe('MermaidRenderer end to end (real headless Chrome)', () => {
       const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-e2e-'));
       try {
         const entries = await new FsDiagramSource(path.join(repoRoot, 'test-diagrams')).listDiagrams();
-        const svgPaths = await new MermaidRenderer(outputDir, { puppeteerConfig }).render(entries);
+        const { svgPaths, failures } = await new MermaidRenderer(outputDir, { puppeteerConfig }).render(entries);
+        assert.deepEqual(failures, []);
 
         assert.deepEqual(
           svgPaths,
@@ -34,6 +35,44 @@ describe('MermaidRenderer end to end (real headless Chrome)', () => {
         }
       } finally {
         fs.rmSync(outputDir, { recursive: true, force: true });
+      }
+    }
+  );
+
+  it(
+    'reports a source mermaid cannot parse as a failure and renders the others',
+    { skip: !runE2e && 'set KASSANDRA_E2E=1 to run' },
+    async () => {
+      const puppeteerConfig = JSON.parse(
+        fs.readFileSync(path.join(repoRoot, 'puppeteer-config.json'), 'utf8')
+      ) as LaunchOptions;
+      const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-e2e-'));
+      try {
+        const entries = [
+          ['a-valid', 'graph TD; A-->B'],
+          ['broken', 'this is not a mermaid diagram'],
+          ['z-valid', 'graph TD; C-->D']
+        ].map(([name, text]) => {
+          const entryPath = path.join(workDir, `${name}.mmd`);
+          fs.writeFileSync(entryPath, text);
+          return { name, path: entryPath };
+        });
+
+        const { svgPaths, failures } = await new MermaidRenderer(path.join(workDir, 'out'), {
+          puppeteerConfig
+        }).render(entries);
+
+        assert.deepEqual(
+          svgPaths,
+          ['a-valid', 'z-valid'].map((name) => path.join(workDir, 'out', `${name}.svg`))
+        );
+        assert.deepEqual(
+          failures.map((failure) => failure.name),
+          ['broken']
+        );
+        assert.ok(failures[0].message.length > 0);
+      } finally {
+        fs.rmSync(workDir, { recursive: true, force: true });
       }
     }
   );

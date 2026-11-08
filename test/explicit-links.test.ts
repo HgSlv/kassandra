@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { BuildPresentation, DiagramEntry, DiagramRenderer, PresentationWriter } from '../src/application';
+import { BuildPresentation, DiagramEntry, DiagramRenderer, PresentationWriter, RenderResult } from '../src/application';
 import { CheerioSvgParser, FsDiagramSource, FsLinkManifestSource, SvgPresentationEmitter } from '../src/infrastructure';
 
 const SVG_NS = 'xmlns="http://www.w3.org/2000/svg"';
@@ -21,8 +21,11 @@ const renders: Record<string, string> = {
 class HandWrittenRenders implements DiagramRenderer {
   constructor(private readonly renderedDir: string) {}
 
-  render(entries: readonly DiagramEntry[]): Promise<string[]> {
-    return Promise.resolve(entries.map((entry) => path.join(this.renderedDir, `${entry.name}.svg`)));
+  render(entries: readonly DiagramEntry[]): Promise<RenderResult> {
+    return Promise.resolve({
+      svgPaths: entries.map((entry) => path.join(this.renderedDir, `${entry.name}.svg`)),
+      failures: []
+    });
   }
 }
 

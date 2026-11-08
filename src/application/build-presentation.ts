@@ -1,4 +1,5 @@
 import {
+  dropManifestLinksTo,
   findRepeatedLinks,
   findUnlinkedDiagrams,
   planPresentation,
@@ -32,9 +33,11 @@ export interface BuildPresentationRequest {
 }
 
 export interface BuildPresentationResult {
-  /** Non-fatal problems: diagrams no node links to, and diagrams linked from several nodes. */
+  /** Non-fatal problems: diagrams that failed to render, diagrams no node links to, and diagrams linked from several nodes. */
   readonly warnings: readonly string[];
 }
+
+const firstLine = (message: string): string => message.split('\n')[0].trim();
 
 const repeatedLinkWarning = ({ childName, placements }: RepeatedLink): string =>
   `diagram "${childName}" is linked from ${placements.length} nodes (${placements
@@ -51,9 +54,18 @@ export class BuildPresentation<TParsed extends ParsedDiagrams> {
 
     report('Rendering Mermaid files...');
     const entries = await source.listDiagrams();
-    const manifest = await linkManifest.load();
-    const svgPaths = await renderer.render(entries);
+    const rawManifest = await linkManifest.load();
+    const { svgPaths, failures } = await renderer.render(entries);
     report(`Rendered ${svgPaths.length} diagrams.`);
+
+    const rootFailure = failures.find((failure) => failure.name === request.rootName);
+    if (rootFailure) {
+      throw new Error(`Root diagram "${rootFailure.name}" could not be rendered: ${firstLine(rootFailure.message)}`);
+    }
+    const { manifest, dropped: droppedManifestLinks } = dropManifestLinksTo(
+      rawManifest,
+      new Set(failures.map((failure) => failure.name))
+    );
 
     report('Parsing SVGs...');
     const parsed = await parser.parse(svgPaths);
@@ -66,6 +78,10 @@ export class BuildPresentation<TParsed extends ParsedDiagrams> {
     await writer.write(request.outputPath, svg);
 
     const warnings = [
+      ...failures.map(
+        ({ name, message }) => `diagram "${name}" could not be rendered and was skipped: ${firstLine(message)}`
+      ),
+      ...droppedManifestLinks,
       ...findUnlinkedDiagrams(parsed.diagrams, plan).map(
         (name) => `diagram "${name}" is not linked from any node and will not be reachable`
       ),

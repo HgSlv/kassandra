@@ -16,9 +16,21 @@ export interface LinkManifestSource {
   load(): Promise<unknown>;
 }
 
-/** Renders diagram sources to SVG files, returning their paths in the order given. */
+/** A diagram the renderer could not turn into SVG, and why. */
+export interface RenderFailure {
+  readonly name: string;
+  readonly message: string;
+}
+
+/** The SVG paths of the diagrams that rendered, in the order given, and the ones that did not. */
+export interface RenderResult {
+  readonly svgPaths: string[];
+  readonly failures: RenderFailure[];
+}
+
+/** Renders diagram sources to SVG files; a diagram that fails to render is reported, not thrown. */
 export interface DiagramRenderer {
-  render(entries: readonly DiagramEntry[]): Promise<string[]>;
+  render(entries: readonly DiagramEntry[]): Promise<RenderResult>;
 }
 
 /** Parsed diagrams; implementations may carry their own document handles for the emitter. */

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { DiagramEntry, DiagramRenderer } from '../src/application';
+import { DiagramEntry, DiagramRenderer, RenderResult } from '../src/application';
 import { CachingRenderer } from '../src/infrastructure';
 
 /** Renders `<svg>source text</svg>` into its own directory and records which diagrams each call received. */
@@ -12,16 +12,22 @@ class CountingRenderer implements DiagramRenderer {
 
   constructor(private readonly outputDir: string) {}
 
-  render(entries: readonly DiagramEntry[]): Promise<string[]> {
+  render(entries: readonly DiagramEntry[]): Promise<RenderResult> {
     this.calls.push(entries.map((entry) => entry.name));
     fs.mkdirSync(this.outputDir, { recursive: true });
-    return Promise.resolve(
-      entries.map((entry) => {
-        const outputPath = path.join(this.outputDir, `${entry.name}.svg`);
-        fs.writeFileSync(outputPath, `<svg>${fs.readFileSync(entry.path, 'utf8')}</svg>`);
-        return outputPath;
-      })
-    );
+    const svgPaths: string[] = [];
+    const failures: RenderResult['failures'] = [];
+    for (const entry of entries) {
+      const text = fs.readFileSync(entry.path, 'utf8');
+      if (text.includes('INVALID')) {
+        failures.push({ name: entry.name, message: `bad ${entry.name}` });
+        continue;
+      }
+      const outputPath = path.join(this.outputDir, `${entry.name}.svg`);
+      fs.writeFileSync(outputPath, `<svg>${text}</svg>`);
+      svgPaths.push(outputPath);
+    }
+    return Promise.resolve({ svgPaths, failures });
   }
 }
 
@@ -54,7 +60,7 @@ describe('CachingRenderer', () => {
   });
 
   it('renders every diagram on the first call and returns output paths in entry order', async () => {
-    const paths = await renderer.render(entries);
+    const { svgPaths: paths } = await renderer.render(entries);
 
     assert.deepEqual(inner.calls, [['auth', 'main', 'store']]);
     assert.deepEqual(
@@ -69,7 +75,7 @@ describe('CachingRenderer', () => {
     await renderer.render(entries);
     fs.rmSync(outputDir, { recursive: true });
 
-    const paths = await renderer.render(entries);
+    const { svgPaths: paths } = await renderer.render(entries);
 
     assert.equal(inner.calls.length, 1);
     assert.deepEqual(
@@ -84,7 +90,7 @@ describe('CachingRenderer', () => {
     await renderer.render(entries);
     writeSource('main', 'graph TD; C-->X');
 
-    const paths = await renderer.render(entries);
+    const { svgPaths: paths } = await renderer.render(entries);
 
     assert.deepEqual(inner.calls, [['auth', 'main', 'store'], ['main']]);
     assert.deepEqual(
@@ -126,5 +132,42 @@ describe('CachingRenderer', () => {
 
     assert.deepEqual(inner.calls, [['auth', 'main', 'store']]);
     assert.deepEqual(retrying.lastRenderStats, { rendered: 3, cached: 0 });
+  });
+
+  it('reports a failing diagram, returns the others and retries only it next time', async () => {
+    writeSource('main', 'INVALID');
+
+    const first = await renderer.render(entries);
+
+    assert.deepEqual(first.failures, [{ name: 'main', message: 'bad main' }]);
+    assert.deepEqual(
+      first.svgPaths,
+      ['auth', 'store'].map((name) => path.join(outputDir, `${name}.svg`))
+    );
+    assert.equal(readOutput('store'), '<svg>graph TD; E-->F</svg>');
+    assert.deepEqual(renderer.lastRenderStats, { rendered: 2, cached: 0 });
+
+    writeSource('main', 'graph TD; C-->D');
+    const second = await renderer.render(entries);
+
+    assert.deepEqual(inner.calls, [['auth', 'main', 'store'], ['main']]);
+    assert.deepEqual(second.failures, []);
+    assert.equal(second.svgPaths.length, 3);
+    assert.deepEqual(renderer.lastRenderStats, { rendered: 1, cached: 2 });
+  });
+
+  it('pairs rendered paths with entries by name, not by position', async () => {
+    const reversing: DiagramRenderer = {
+      render: async (requested) => {
+        const result = await inner.render(requested);
+        return { ...result, svgPaths: [...result.svgPaths].reverse() };
+      }
+    };
+    const pairing = new CachingRenderer(reversing, outputDir);
+
+    await pairing.render(entries);
+
+    assert.equal(readOutput('auth'), '<svg>graph TD; A-->B</svg>');
+    assert.equal(readOutput('store'), '<svg>graph TD; E-->F</svg>');
   });
 });

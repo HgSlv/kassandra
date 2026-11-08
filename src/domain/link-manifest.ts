@@ -57,6 +57,34 @@ function readLink(entry: unknown, where: string, problems: string[]): ManifestLi
   return { diagram: String(entry.diagram), node: String(entry.node), target: String(entry.target) };
 }
 
+/**
+ * Removes the links whose diagram or target is one of `unavailableNames`, leaving everything else for
+ * validation untouched. Returns the manifest without them and one note per removed link.
+ */
+export function dropManifestLinksTo(
+  raw: unknown,
+  unavailableNames: ReadonlySet<string>
+): { manifest: unknown; dropped: string[] } {
+  if (!isRecord(raw) || !Array.isArray(raw.links) || unavailableNames.size === 0) {
+    return { manifest: raw, dropped: [] };
+  }
+
+  const dropped: string[] = [];
+  const kept: unknown[] = [];
+  raw.links.forEach((entry: unknown, entryIndex: number) => {
+    const names = isRecord(entry) ? [entry.diagram, entry.target] : [];
+    const unavailable = names.find((name): name is string => typeof name === 'string' && unavailableNames.has(name));
+    if (unavailable === undefined) {
+      kept.push(entry);
+    } else {
+      dropped.push(
+        `${LINK_MANIFEST_FILE} links[${entryIndex}] was skipped: diagram "${unavailable}" could not be rendered`
+      );
+    }
+  });
+  return { manifest: { ...raw, links: kept }, dropped };
+}
+
 /** Nodes with a label equal to `nodeText`, else nodes whose label matches it by normalized name. */
 export function findManifestNodes(diagram: Diagram, nodeText: string): DiagramNode[] {
   const exact = diagram.nodes.filter((node) => node.labels.includes(nodeText));

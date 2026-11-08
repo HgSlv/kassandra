@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { BuildPresentation, DiagramEntry, DiagramRenderer, PresentationWriter } from '../src/application';
+import { BuildPresentation, DiagramEntry, DiagramRenderer, PresentationWriter, RenderResult } from '../src/application';
 import {
   CHROME_BAND_HEIGHT,
   DESIGN_VIEWPORT,
@@ -39,10 +39,11 @@ const sourceDirs: Record<string, string> = {
 class CommittedRenders implements DiagramRenderer {
   constructor(private readonly setName: string) {}
 
-  render(entries: readonly DiagramEntry[]): Promise<string[]> {
-    return Promise.resolve(
-      entries.map((entry) => path.join(fixturesDir, 'rendered', this.setName, `${entry.name}.svg`))
-    );
+  render(entries: readonly DiagramEntry[]): Promise<RenderResult> {
+    return Promise.resolve({
+      svgPaths: entries.map((entry) => path.join(fixturesDir, 'rendered', this.setName, `${entry.name}.svg`)),
+      failures: []
+    });
   }
 }
 

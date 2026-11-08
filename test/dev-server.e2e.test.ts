@@ -141,13 +141,22 @@ describe('dev server end to end (real headless Chrome)', () => {
         assert.match(rebuiltSvg, /Session/);
 
         fs.writeFileSync(path.join(inputDir, 'auth.mmd'), 'graph TD\n    X[Token --> \n');
+        const skipped = JSON.parse((await events.next('built')).data) as { build: number };
+        assert.match(logLines.at(-1) ?? '', /^Warning: diagram "auth" could not be rendered and was skipped: \S/);
+        const skippedSvg = await (await fetch(`${baseUrl}/presentation.svg?v=${skipped.build}`)).text();
+        assert.doesNotMatch(skippedSvg, /Session/);
+
+        const mainText = fs.readFileSync(path.join(inputDir, 'main.mmd'), 'utf8');
+        fs.writeFileSync(path.join(inputDir, 'main.mmd'), 'graph TD\n    X[Token --> \n');
         const failed = JSON.parse((await events.next('error')).data) as { message: string };
-        assert.ok(failed.message.length > 0);
+        assert.match(failed.message, /^Root diagram "main" could not be rendered: \S/);
         assert.match(errorLines.at(-1) ?? '', /^build failed: /);
         const afterError = await fetch(`${baseUrl}/presentation.svg`);
         assert.equal(afterError.status, 200);
-        assert.equal(await afterError.text(), rebuiltSvg);
+        assert.equal(await afterError.text(), skippedSvg);
 
+        fs.writeFileSync(path.join(inputDir, 'main.mmd'), mainText);
+        await events.next('built');
         fs.writeFileSync(path.join(inputDir, 'auth.mmd'), 'graph TD\n    X[Token] --> Y[Session]\n');
         await events.next('built');
         const manifestPath = path.join(inputDir, 'kassandra.json');
