@@ -12,7 +12,18 @@ import {
   PlanStep,
   PresentationPlan
 } from '../domain';
-import { ACCENT, ACCENT_TINT, FONT, GROUND } from './diagram-palette';
+import {
+  ACCENT,
+  ACCENT_TINT,
+  FONT,
+  GROUND,
+  NAV_BORDER,
+  NAV_ICON,
+  NAV_SEPARATOR,
+  NAV_TEXT,
+  NAV_TEXT_MUTED
+} from './diagram-palette';
+import { buildTrail, CRUMB_SEPARATOR, Crumb, ELLIPSIS, fitTrail } from './nav-trail';
 import { CheerioParsedDiagrams, DiagramDocument } from './cheerio-svg-parser';
 
 const formatCameraTransform = (frame: Frame): string => {
@@ -107,11 +118,8 @@ function baseCss(plan: PresentationPlan): string {
     ${plan.cameraRules.map(cameraRuleCss).join('\n')}
     #master-svg > a[href="#"], .nav-title {
       opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.3s ease;
-    }
-    #master-svg > a[href="#"] {
       visibility: hidden;
+      pointer-events: none;
       transition: opacity 0.3s ease, visibility 0s linear 0.3s;
     }
     #master-svg:has(.child-diagram:target) > a[href="#"] {
@@ -126,14 +134,15 @@ function baseCss(plan: PresentationPlan): string {
     }
     .nav-reset-icon {
       fill: none;
-      stroke: #6b6b80;
+      stroke: ${NAV_ICON};
       stroke-width: 1.75px;
       stroke-linecap: round;
       stroke-linejoin: round;
       transition: stroke 0.15s ease;
     }
     #master-svg > a[href="#"]:hover .nav-reset-hit { fill: ${ACCENT_TINT}; }
-    #master-svg > a[href="#"]:hover .nav-reset-icon { stroke: ${ACCENT}; }
+    #master-svg > a[href="#"]:hover .nav-reset-icon,
+    #master-svg > a[href="#"]:focus-visible .nav-reset-icon { stroke: ${ACCENT}; }
     #master-svg > a[href="#"]:focus-visible { outline: none; }
     #master-svg > a[href="#"]:focus-visible .nav-reset-hit {
       fill: ${ACCENT_TINT};
@@ -141,18 +150,33 @@ function baseCss(plan: PresentationPlan): string {
       stroke-width: 2px;
       vector-effect: non-scaling-stroke;
     }
-    .nav-title rect {
+    .nav-title > rect {
       fill: rgba(255, 255, 255, 0.94);
-      stroke: #e2e2ea;
+      stroke: ${NAV_BORDER};
       stroke-width: 1px;
     }
-    .nav-title line { stroke: #e2e2ea; stroke-width: 1px; }
+    .nav-title line { stroke: ${NAV_BORDER}; stroke-width: 1px; }
     .nav-title text {
       font-family: ${FONT};
       font-size: ${NAV_FONT_SIZE}px;
-      font-weight: 600;
-      fill: #3a3a4c;
+      font-weight: 500;
+      fill: ${NAV_TEXT_MUTED};
     }
+    .nav-title .crumb-current { font-weight: 700; fill: ${NAV_TEXT}; }
+    .nav-title .crumb-separator { fill: ${NAV_SEPARATOR}; }
+    .nav-title a:hover tspan {
+      fill: ${ACCENT};
+      text-decoration: underline;
+    }
+    .nav-title a:focus-visible { outline: none; }
+    .nav-title a:focus-visible tspan {
+      fill: ${ACCENT};
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 3px;
+    }
+    @media ${NARROW_WINDOW} { .nav-wide, .nav-wide a { ${HIDDEN_VARIANT} } }
+    @media not all and ${NARROW_WINDOW} { .nav-narrow, .nav-narrow a { ${HIDDEN_VARIANT} } }
     ${plan.cameraRules.map(titleRuleCss).join('\n')}
     ${portraitNavCss()}
     @media (prefers-reduced-motion: reduce) {
@@ -164,12 +188,14 @@ function baseCss(plan: PresentationPlan): string {
       .child-diagram,
       .child-diagram:target,
       .child-diagram:has(:target),
-      .nav-title,
       #master-svg > a[href="#"],
       #master-svg:has(.child-diagram:target) > a[href="#"],
       .nav-reset-hit,
       .nav-reset-icon {
         transition: none;
+      }
+      .nav-title {
+        transition: none !important;
       }
     }
   `;
@@ -252,12 +278,13 @@ const RESET_BUTTON = `
 const escapeXml = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /**
- * A generous estimate of the title's width in the system UI font: SVG cannot size the pill to its
- * text, and the end padding absorbs the difference between fonts.
+ * A generous estimate of a title's width in the system UI font at the bold weight: SVG cannot size
+ * the pill to its text, and the end padding absorbs the difference between fonts.
  */
-const estimatedTitleWidth = (title: string): number =>
+const estimatedTextWidth = (text: string): number =>
   NAV_FONT_SIZE *
-  Array.from(title).reduce((em, char) => {
+  Array.from(text).reduce((em, char) => {
+    if (char === ELLIPSIS) return em + 1;
     if (/[ilj.,:;'|!\s]/.test(char)) return em + 0.3;
     if (/[frt\-()]/.test(char)) return em + 0.4;
     if (/[mwMW]/.test(char)) return em + 0.88;
@@ -266,27 +293,133 @@ const estimatedTitleWidth = (title: string): number =>
   }, 0);
 
 /**
- * The navigation bar of every zoom target: a pill behind the back button holding the target's
- * title, shown while that target is selected.
+ * The widest the pill may be, in design units. Portrait windows draw it k times larger, with k up to
+ * 4.15 at 320px, so its right edge at (x + width) * k stays inside the window while width <= 1200 /
+ * k - x = 275 at the narrowest; windows under NARROW_WINDOW_MAX get the narrow pill. The wide one
+ * stays inside from 600px up (k <= 2.3, so width <= 507).
  */
-const titleElements = (rules: readonly CameraRule[]): string =>
-  rules
+const WIDE_PILL_MAX = 480;
+const NARROW_PILL_MAX = 260;
+const NARROW_WINDOW_MAX = 599;
+const NARROW_WINDOW = `(max-aspect-ratio: 1/1) and (max-width: ${NARROW_WINDOW_MAX}px)`;
+/** Hides a pill variant from paint, focus and pointer even where a target rule shows its pill. */
+const HIDDEN_VARIANT = 'visibility: hidden !important; pointer-events: none !important;';
+
+const pillTextMax = (pillMax: number): number => pillMax - (NAV_BAR.titleX - NAV_BAR.x) - NAV_BAR.endPadding;
+
+/** Narrowest tap target, in design units, a link crumb is given; 40 units draw at 44px or more. */
+const MIN_CRUMB_HIT_WIDTH = NAV_BAR.height;
+const DIVIDER_X = NAV_BAR.titleX - 10;
+const SEPARATOR_WIDTH = estimatedTextWidth(CRUMB_SEPARATOR);
+const TEXT_BASELINE_Y = NAV_BAR.y + NAV_BAR.height / 2 + 5;
+
+interface PlacedCrumb {
+  readonly crumb: Crumb;
+  readonly start: number;
+  readonly end: number;
+  readonly separatorX: number;
+}
+
+/**
+ * Each crumb is its own text, started where the estimated widths of the crumbs and separators
+ * before it end, so the tap target behind a link can be placed exactly.
+ */
+function placeCrumbs(crumbs: readonly Crumb[]): PlacedCrumb[] {
+  let start = NAV_BAR.titleX;
+  return crumbs.map((crumb) => {
+    const end = start + estimatedTextWidth(crumb.label);
+    const placed = { crumb, start, end, separatorX: end + SEPARATOR_WIDTH / 2 };
+    start = end + SEPARATOR_WIDTH;
+    return placed;
+  });
+}
+
+interface HitBounds {
+  readonly left: number;
+  readonly right: number;
+}
+
+/**
+ * The tap targets of the link crumbs, which are all but the last: full pill height, from the
+ * divider (or the previous target) to the next crumb, never overlapping. A target's end is the
+ * middle of the separator after it, pushed out as far as the next crumb's text when that is needed
+ * to reach MIN_CRUMB_HIT_WIDTH.
+ */
+function hitBounds(placed: readonly PlacedCrumb[]): HitBounds[] {
+  let left = DIVIDER_X;
+  return placed.slice(0, -1).map(({ separatorX }, index) => {
+    const right = Math.min(placed[index + 1].start, Math.max(separatorX, left + MIN_CRUMB_HIT_WIDTH));
+    const bounds = { left, right };
+    left = right;
+    return bounds;
+  });
+}
+
+const textElement = (start: number, content: string): string =>
+  `<text x="${start}" y="${TEXT_BASELINE_Y}">${content}</text>`;
+
+/** A link crumb, with a tap target behind its text when `bounds` is given; the current one is plain text. */
+const crumbElement = ({ crumb, start }: PlacedCrumb, bounds: HitBounds | undefined): string => {
+  const label = escapeXml(crumb.label);
+  const { targetId, backTo } = crumb;
+  if (targetId === undefined || backTo === undefined || bounds === undefined) {
+    return textElement(start, `<tspan class="crumb-current">${label}</tspan>`);
+  }
+  const { left, right } = bounds;
+  const hit = `<rect class="crumb-hit" x="${left}" y="${NAV_BAR.y}" width="${right - left}" height="${NAV_BAR.height}" fill="transparent" />`;
+  return `<a href="#${targetId}"><title>Back to ${escapeXml(backTo)}</title>${hit}${textElement(start, `<tspan>${label}</tspan>`)}</a>`;
+};
+
+/** One pill: the crumbs after the divider, the full trail as its tooltip. */
+function pillElement(classes: string, crumbs: readonly Crumb[], fullTrail: string): string {
+  const { x, y, height, endPadding } = NAV_BAR;
+  const placed = placeCrumbs(crumbs);
+  const bounds = hitBounds(placed);
+  const width = placed[placed.length - 1].end - x + endPadding;
+  const separators = placed
+    .slice(0, -1)
+    .map(
+      ({ separatorX }) =>
+        `<text class="crumb-separator" x="${separatorX}" y="${TEXT_BASELINE_Y}" text-anchor="middle">/</text>`
+    )
+    .join('');
+  const trail = placed.map((crumb, index) => crumbElement(crumb, bounds[index])).join('');
+  return (
+    `<g class="${classes}">` +
+    `<title>${escapeXml(fullTrail)}</title>` +
+    `<rect x="${x}" y="${y}" width="${Math.round(width)}" height="${height}" rx="${height / 2}" />` +
+    `<line x1="${DIVIDER_X}" y1="${y + 11}" x2="${DIVIDER_X}" y2="${y + height - 11}" />` +
+    separators +
+    trail +
+    `</g>`
+  );
+}
+
+/**
+ * The navigation bar of every zoom target: a pill behind the back button holding the breadcrumb
+ * trail down to the target, shown while that target is selected. Every ancestor crumb links up.
+ * A trail that differs between the wide and the narrow pill is drawn twice, one per window class.
+ */
+const titleElements = (plan: PresentationPlan): string =>
+  plan.cameraRules
     .map((rule, index) => {
-      const { x, y, height, titleX, endPadding } = NAV_BAR;
-      const width = titleX - x + estimatedTitleWidth(rule.diagramName) + endPadding;
-      const dividerX = titleX - 10;
-      return (
-        `<g class="nav-title nav-title-${index}">` +
-        `<rect x="${x}" y="${y}" width="${Math.round(width)}" height="${height}" rx="${height / 2}" />` +
-        `<line x1="${dividerX}" y1="${y + 11}" x2="${dividerX}" y2="${y + height - 11}" />` +
-        `<text x="${titleX}" y="${y + height / 2 + 5}">${escapeXml(rule.diagramName)}</text>` +
-        `</g>`
-      );
+      const trail = buildTrail(plan, rule.targetId);
+      const fullTrail = trail.map((entry) => entry.name).join(CRUMB_SEPARATOR);
+      const wide = fitTrail(trail, pillTextMax(WIDE_PILL_MAX), estimatedTextWidth);
+      const narrow = fitTrail(trail, pillTextMax(NARROW_PILL_MAX), estimatedTextWidth);
+      const base = `nav-title nav-title-${index}`;
+      if (JSON.stringify(wide) === JSON.stringify(narrow)) return pillElement(base, wide, fullTrail);
+      return pillElement(`${base} nav-wide`, wide, fullTrail) + pillElement(`${base} nav-narrow`, narrow, fullTrail);
     })
     .join('');
 
 const titleRuleCss = ({ targetId }: CameraRule, index: number): string =>
-  `#master-svg:has(#${targetId}:target) .nav-title-${index} { opacity: 1; }`;
+  `#master-svg:has(#${targetId}:target) .nav-title-${index} {
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 0.3s ease, visibility 0s;
+    }
+    #master-svg:has(#${targetId}:target) .nav-title-${index} a { pointer-events: all; }`;
 
 /** Applies a presentation plan to the parsed diagram documents and serializes the master SVG. */
 export class SvgPresentationEmitter implements PresentationEmitter<CheerioParsedDiagrams> {
@@ -319,7 +452,7 @@ export class SvgPresentationEmitter implements PresentationEmitter<CheerioParsed
     camera.append(documentOf(plan.rootName).root);
     masterSvg.append(camera);
 
-    masterSvg.append(finalSvg(titleElements(plan.cameraRules)));
+    masterSvg.append(finalSvg(titleElements(plan)));
     masterSvg.append(finalSvg(RESET_BUTTON));
 
     return finalSvg.html();

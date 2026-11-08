@@ -5,6 +5,16 @@ export const ACCENT = '#0B5CAD';
 export const ACCENT_TINT = '#E3EEF9';
 export const GROUND = '#f4f4f4';
 
+/**
+ * Neutral greys of the navigation pill, whose fill is white at 94% over the ground (#F0F0F0 at
+ * worst). Text is at least 4.5:1 on it; the icon and the hairlines are non-text elements.
+ */
+export const NAV_BORDER = '#D6D6D6';
+export const NAV_ICON = '#6B6B6B';
+export const NAV_TEXT = '#1F1F1F';
+export const NAV_TEXT_MUTED = '#4D4D4D';
+export const NAV_SEPARATOR = '#6B6B6B';
+
 interface C4Colours {
   readonly fill: string;
   readonly stroke: string;

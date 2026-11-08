@@ -184,7 +184,7 @@ export async function evaluateTargetSurroundings(page: Page): Promise<Failure[]>
         outside.push(`${element.tagName}.${element.getAttribute('class') ?? ''}`);
     }
     const pill = Array.from(document.querySelectorAll('.nav-title'))
-      .filter((title) => Number(getComputedStyle(title).opacity) > 0.5)
+      .filter((title) => Number(getComputedStyle(title).opacity) > 0.5 && getComputedStyle(title).display !== 'none')
       .map((title) => title.querySelector('rect')?.getBoundingClientRect())[0];
     const touched = pill
       ? rects.filter(

@@ -161,7 +161,7 @@ describe('presentation svg chrome band and navigation pill', () => {
     it(`centres the pill of ${setName} in the band and fits the root view below it`, async () => {
       const svg = await compile(setName, diagramSet);
       const pill = svg.match(
-        /<g class="nav-title nav-title-0"><rect x="[\d.]+" y="([\d.]+)" width="[\d.]+" height="([\d.]+)"/
+        /<g class="nav-title nav-title-0[^"]*">(?:<title>[^<]*<\/title>)?<rect x="[\d.]+" y="([\d.]+)" width="[\d.]+" height="([\d.]+)"/
       );
       assert.ok(pill, 'the first pill is in the output');
       const [pillY, pillHeight] = [Number(pill[1]), Number(pill[2])];

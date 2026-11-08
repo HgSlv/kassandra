@@ -69,8 +69,8 @@ describe('diagram styling in a real browser', () => {
       );
       // One linking node since S6c removed the manifest's Client -> auth link: auth is linked by its node only.
       assert.equal(actorFills.length, 1, 'one nested auth per linking node');
-      // auth's style sets .actor to #ECECFF over the actors' fill="#eaeaea" presentation attribute.
-      for (const fill of actorFills) assert.equal(fill, 'rgb(236, 236, 255)');
+      // auth's style sets .actor to the palette's ACCENT_TINT (#E3EEF9) over the actors' fill="#eaeaea" presentation attribute.
+      for (const fill of actorFills) assert.equal(fill, 'rgb(227, 238, 249)');
     } finally {
       await page.close();
     }
