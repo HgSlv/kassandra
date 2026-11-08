@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Diagram } from '../src/domain';
+import { Diagram, planPresentation } from '../src/domain';
 import { CheerioSvgParser } from '../src/infrastructure';
 
 /**
@@ -102,5 +102,70 @@ describe('CheerioSvgParser diagram id', () => {
     assert.ok(html.includes('<use href="#my-svg2"/>'));
     assert.ok(!html.includes('my-svg_'));
     assert.ok(!/["#]my-svg["{ )]/.test(html));
+  });
+});
+
+/** Mermaid draws a flowchart subgraph as `g.cluster` (rect plus a foreignObject title) beside the `g.node` boxes. */
+const flowchartWithSubgraph = (
+  subgraphTitle: string
+): string => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300">
+  <g class="root">
+    <g class="clusters">
+      <g class="cluster" id="subGraph0"><rect x="10" y="10" width="300" height="200"/>
+        <g class="cluster-label"><foreignObject width="80" height="24"><div><span class="nodeLabel">${subgraphTitle}</span></div></foreignObject></g>
+      </g>
+    </g>
+    <g class="nodes">
+      <g class="node default" transform="translate(100, 100)"><rect class="basic label-container" x="-30" y="-20" width="60" height="40"/><g class="label"><foreignObject width="40" height="24"><div><span class="nodeLabel">Api</span></div></foreignObject></g></g>
+    </g>
+  </g>
+</svg>`;
+
+describe('CheerioSvgParser flowchart subgraphs', () => {
+  let workDir: string;
+  let diagrams: readonly Diagram[];
+
+  before(async () => {
+    workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-parser-cluster-'));
+    const svgPaths = [
+      ['main', flowchartWithSubgraph('Storage layer')],
+      [
+        'Storage layer',
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g class="node"><rect width="10" height="10"/><text>Disk</text></g></svg>'
+      ],
+      [
+        'Api',
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g class="node"><rect width="10" height="10"/><text>Handler</text></g></svg>'
+      ]
+    ].map(([name, svg]) => {
+      const svgPath = path.join(workDir, `${name}.svg`);
+      fs.writeFileSync(svgPath, svg);
+      return svgPath;
+    });
+    diagrams = (await new CheerioSvgParser().parse(svgPaths)).diagrams;
+  });
+
+  after(() => {
+    if (workDir) fs.rmSync(workDir, { recursive: true, force: true });
+  });
+
+  it('reads the subgraph as a node labelled with its title, before the nodes inside it', () => {
+    const [main] = diagrams;
+    assert.deepEqual(
+      main.nodes.map((node) => node.labels),
+      [['Storage layer'], ['Api']]
+    );
+    assert.deepEqual(main.nodes[0].frame, { x: 10, y: 10, width: 300, height: 200 });
+  });
+
+  it('links a subgraph whose title names a diagram, and keeps the nodes inside it linkable', () => {
+    const plan = planPresentation(diagrams, 'main');
+    assert.deepEqual(
+      plan.links.map(({ parentName, nodeIndex, childName, via }) => ({ parentName, nodeIndex, childName, via })),
+      [
+        { parentName: 'main', nodeIndex: 0, childName: 'Storage layer', via: 'label' },
+        { parentName: 'main', nodeIndex: 1, childName: 'Api', via: 'label' }
+      ]
+    );
   });
 });

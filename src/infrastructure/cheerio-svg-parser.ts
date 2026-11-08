@@ -78,9 +78,9 @@ function labelTexts($: CheerioAPI, element: Cheerio<Element>): string[] {
   return texts;
 }
 
-/** Flowchart `.node` elements, else groups that hold both text and a shape. */
+/** Flowchart `.node` and `.cluster` (subgraph) elements, else groups that hold both text and a shape. */
 function findDiagramNodes($: CheerioAPI, root: Cheerio<Element>): Element[] {
-  const flowchartNodes = root.find('.node');
+  const flowchartNodes = root.find('.node, .cluster');
   if (flowchartNodes.length > 0) {
     return flowchartNodes.toArray();
   }
