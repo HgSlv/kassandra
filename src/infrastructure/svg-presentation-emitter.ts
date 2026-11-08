@@ -455,7 +455,10 @@ export class SvgPresentationEmitter implements PresentationEmitter<CheerioParsed
       return document;
     };
 
-    const diagramNameOf = new Map(plan.cameraRules.map((rule) => [rule.targetId, rule.diagramName]));
+    const diagramNameOf = new Map<string, string>([
+      ['', plan.title], // the link back to the root view
+      ...plan.cameraRules.map((rule): [string, string] => [rule.targetId, rule.diagramName])
+    ]);
     for (const step of plan.steps) {
       this.applyStep(step, documentOf, diagramNameOf);
     }

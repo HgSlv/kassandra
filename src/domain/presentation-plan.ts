@@ -6,7 +6,7 @@ import { Link } from './link';
 import { ExplicitLinks } from './link-manifest';
 import { LinkResolver } from './link-resolver';
 
-/** Wrap node `nodeIndex` of `diagramName` in a link to `targetId`. */
+/** Wrap node `nodeIndex` of `diagramName` in a link to `targetId`; an empty id links back to the root view. */
 export interface AnchorStep {
   readonly kind: 'anchor';
   readonly diagramName: string;
@@ -87,6 +87,11 @@ export function planPresentation(
       const nodeLink = resolver.resolveNode(node, diagramName);
       if (!nodeLink) continue;
       const { childName, via } = nodeLink;
+
+      if (childName === rootName) {
+        steps.push({ kind: 'anchor', diagramName, nodeIndex: node.index, targetId: '' });
+        continue;
+      }
 
       const childDiagram = catalog.get(childName);
       if (!childDiagram) throw new Error(`Linked diagram "${childName}" is not in the catalog`);

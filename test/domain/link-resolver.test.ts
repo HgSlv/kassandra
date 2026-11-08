@@ -160,6 +160,26 @@ describe('planPresentation linking', () => {
     );
   });
 
+  it('links a node back to the root view without placing the root or framing it', () => {
+    const plan = planPresentation(
+      [diagram('main', [node(0, ['child'])]), diagram('child', [node(0, ['main'])], 400)],
+      'main'
+    );
+
+    assert.deepEqual(
+      plan.steps.filter((step) => step.kind === 'anchor').map((step) => step.targetId),
+      ['diagram-child', '']
+    );
+    assert.deepEqual(
+      plan.cameraRules.map((rule) => rule.diagramName),
+      ['child']
+    );
+    assert.deepEqual(
+      plan.links.map((link) => link.childName),
+      ['child']
+    );
+  });
+
   it('rejects an unknown root', () => {
     assert.throws(() => planPresentation([diagram('main')], 'missing'), /Root diagram "missing" not found\./);
   });
