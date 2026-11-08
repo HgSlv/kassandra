@@ -1,0 +1,30 @@
+graph LR
+;
+    PublicApi{"Public<br>API"}
+    CO[["Container<br>Orchestrator"]]
+
+    subgraph "Mayastor Control-Plane"
+        Rest["Rest"]
+        InternalApi["Internal<br>API"]
+        InternalServices["Agents"]
+    end
+
+    subgraph "Mayastor Data-Plane"
+        IO_Node_1["Node 1"]
+    end
+
+    subgraph "Mayastor CSI"
+        Controller["Controller<br>Plugin"]
+        Node_1["Node<br>Plugin"]
+    end
+
+%% Connections
+    CO -.-> Node_1
+    CO -.-> Controller
+    Controller -->|REST/http| PublicApi
+    PublicApi -.-> Rest
+    Rest -->|gRPC| InternalApi
+    InternalApi -.->|gRPC| InternalServices
+    Node_1 <--> PublicApi
+    Node_1 -.->|NVMe-oF| IO_Node_1
+    IO_Node_1 <-->|gRPC| InternalServices

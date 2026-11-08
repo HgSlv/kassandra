@@ -1,0 +1,42 @@
+graph TD;
+  LB["Clients"]
+  CSIController["CSI Controller"]
+  REST["REST OpenAPI"]
+
+  subgraph Agents["Core Agents"]
+    HA["HA Cluster"]
+    Watcher
+    Core
+  end
+
+  subgraph StorageNode
+    subgraph DataPlane["I/O Engine"]
+      RBAC
+      Nexus
+      Pools
+      Replicas
+    end
+
+    subgraph DataPlaneAgent["Data Plane Agent"]
+      CSINode["CSI Node"]
+      HANode["HA Node Agent"]
+    end
+  end
+
+  subgraph AppNode
+    subgraph DataPlaneAgent_2["Data Plane Agent"]
+      CSINode_2["CSI Node"]
+      HANode_2["HA Node Agent"]
+    end
+  end
+
+  CSIController --> REST
+  LB --> REST
+  REST --> Agents
+  Agents --> DataPlane
+  RBAC -.-> Nexus
+  RBAC -.-> Replicas
+  Nexus --> Replicas
+  Replicas -.-> Pools
+  Agents --> DataPlaneAgent
+  Agents --> DataPlaneAgent_2

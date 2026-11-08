@@ -16,6 +16,8 @@ A C4 example: click `Internet Banking System`, then its `Internet Banking` bound
 
 Open the files directly to compare: [test-diagrams.svg](examples/test-diagrams.svg), [c4-banking.svg](examples/c4-banking.svg).
 
+More diagrams from real open-source projects are in [examples/real-world](examples/real-world/README.md). Those folders keep their own licenses and are not covered by Kassandra's MIT license.
+
 Regenerate them after a change:
 
 ```bash

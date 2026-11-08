@@ -1,0 +1,23 @@
+C4Component
+  UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="1")
+  
+  title Transcoder Component Diagram
+
+  Person(user, "User")
+
+  Container_Boundary(transcoder, "transcoder") {
+    ComponentDb(transcoder_db1, "gocoder", "Postgres", "")
+    Component(transcoder_c1, "kyoo_transcoder", "Go", "")
+    Component(transcoder_c2, "TranscodeMetadata", "S3/Volume", "Persistent. Distributed Metadata")
+    Component(transcoder_c3, "TranscodeCache", "Volume", "Volatile. Local cache")
+  }
+
+  System_Boundary(external, "") {
+    System_Ext(media, "MediaLibrary", "")
+  }
+
+  Rel(user, transcoder_c1, "auth via middleware")
+  Rel(transcoder_c1, media, "mounted to filesystem <br/> reads")
+  Rel(transcoder_c1, transcoder_db1, "")
+  Rel(transcoder_c1, transcoder_c2, "")
+  Rel(transcoder_c1, transcoder_c3, "")

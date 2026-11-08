@@ -1,0 +1,30 @@
+C4Container
+  UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
+
+  title Container diagram for Kyoo System
+
+  Person(user, "User")
+  Container(apigateway, "API Gateway")
+  Container(auth, "auth")
+  Container(transcoder, "transcoder")
+  Container(scanner, "scanner")
+  Container(frontend, "front")
+  System_Ext(media, "MediaLibrary", "")
+  System_Ext(content, "ContentDatabase", "")
+  Container(api, "api")
+  System_Ext(tracker, "ActivityTracker", "")
+
+
+  Rel(user, apigateway, "")
+  Rel(apigateway, frontend, "")
+  Rel(apigateway, scanner, "")
+  Rel(apigateway, transcoder, "")
+  Rel(apigateway, api, "")
+  Rel(apigateway, auth, "")
+  Rel(frontend, api, "")
+  Rel(api, tracker, "")
+  Rel(api, content, "")
+  Rel(scanner, api, "")
+  Rel(scanner, media, "")
+  Rel(scanner, content, "")
+  Rel(transcoder, media, "")

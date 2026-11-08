@@ -1,0 +1,15 @@
+C4Context
+  UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="2")  
+  
+  title Context Diagram for Kyoo
+  
+  Person(user, "User")
+  System(kyoo, "Kyoo", "")
+  System_Ext(media, "MediaLibrary", "")
+  System_Ext(content, "ContentDatabase", "")
+  System_Ext(tracker, "ActivityTracker", "")
+
+  Rel(user, kyoo, "")
+  Rel(kyoo, content, "")
+  Rel(kyoo, media, "")
+  Rel(kyoo, tracker, "")

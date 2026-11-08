@@ -1,0 +1,30 @@
+graph TD;
+  subgraph 1
+    AppNode_1["App Node"] ==> Node_1["Node 1"]
+    Node_1 --> Replicas_1[("Replicas")]
+    style Node_1 fill:#00C853
+  end
+
+  subgraph 2
+    AppNode_2["App Node"] -.-> Node_2["Node 1"]
+    Node_2 --> Replicas_2[("Replicas")]
+    Node_N["Node 2"] --> Replicas_2[("Replicas")]
+    style Node_2 fill:#D50000
+  end
+
+  subgraph 3
+    AppNode_3["App Node"] -.-> Node_3["Node 1"]
+    AppNode_3["App Node"] --> Node_N2
+    Node_3 --> Replicas_3[("Replicas")]
+    Node_N2["Node 2"] --> Replicas_3[("Replicas")]
+    style Node_3 fill:#D50000
+    style Node_N2 fill:#00C853
+  end
+
+  subgraph 4
+    Node_4["Node 1"]
+    AppNode_4["App Node"] ==> Node_N3
+    Node_N3["Node 2"] --> Replicas_4[("Replicas")]
+    style Node_4 fill:#D50000
+    style Node_N3 fill:#00C853
+  end

@@ -1,0 +1,31 @@
+C4Component
+  UpdateLayoutConfig($c4ShapeInRow="2", $c4BoundaryInRow="2")
+  
+  title Api Component Diagram
+
+  Person(user, "User")
+  Container_Boundary(api, "api") {
+    ComponentDb(api_db1, "kyoo", "Postgres", "")
+    Component(api_c1, "kyoo_api", "TypeScript", "")
+    Component(api_c2, "ApiMetadata", "S3/Volume", "Persistent. Distributed Metadata")
+  }
+  Container_Boundary(scanner, "scanner") {
+    Component(scanner_c1, "kyoo_scanner", "Python", "")
+  }
+
+  System_Boundary(external, "") {
+    System_Ext(tracker, "ActivityTracker", "")
+    System_Ext(content, "ContentDatabase", "")
+  }
+
+  Container_Boundary(front, "front") {
+    Component(front_c1, "kyoo_front", "TypeScript", "")
+  }
+
+  Rel(user, api_c1, "auth via middleware")
+  Rel(api_c1, api_db1, "")
+  Rel(api_c1, api_c2, "")
+  Rel(api_c1, content, "http(s) <br/> retries media images")
+  Rel(api_c1, tracker, "")
+  Rel(scanner_c1, api_c1, "auth via middleware")
+  Rel(front_c1, api_c1, "http(s) SSR <br/> auth via middleware")

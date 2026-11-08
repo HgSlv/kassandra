@@ -1,0 +1,26 @@
+graph LR;
+  subgraph Agents[" "]
+    HACluster["HA Cluster Agent"]
+    Core["Core Agent"]
+    REST
+  end
+
+  subgraph StorageNode["Storage Node"]
+    subgraph DataPlane["I/O Engine"]
+      Nexus
+      Replicas
+      Pools
+    end
+  end
+
+  subgraph AppNode["Application Node"]
+    HANode["HA Node Agent"]
+    CSINode["CSI Node Plugin"]
+  end
+
+  REST["Rest Server"] -->|gRPC| Core
+  Core <-->|gRPC| DataPlane
+  HACluster <-->|gRPC| HANode
+  HACluster -->|gRPC| Core
+  HANode -.->|UNIX Socket| CSINode
+  CSIController -->|HTTP/REST| REST

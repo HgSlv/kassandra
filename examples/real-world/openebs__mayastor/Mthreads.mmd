@@ -1,0 +1,17 @@
+graph TD
+    subgraph Core
+        MsgPool(["Per Core<br>Msg Pool"])
+        PThread>"PThread"]
+    end
+
+    subgraph "spdk_thread MThread"
+        Messages("Messages")
+        Poll_Group["Poll Group"]
+        Poll_Fn[["Poll Fn"]]
+        Sockets{"Sockets"}
+    end
+
+%% Connections
+    MsgPool <-.-> Messages
+    Messages --- Messages
+    Messages <==> Poll_Group

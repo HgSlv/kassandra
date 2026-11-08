@@ -1,0 +1,10 @@
+sequenceDiagram
+  participant HANode as HA Node Agent
+  participant HACluster as HA Cluster Agent
+  participant ETCD as etcd
+
+  HANode ->>+ HACluster: report_failed_path()
+  Note right of HACluster: Initiate<br> switchover<br> operation
+  HACluster ->>+ ETCD: persist switchover operation
+  ETCD -->>- HACluster: OK
+  HACluster -->>- HANode: OK

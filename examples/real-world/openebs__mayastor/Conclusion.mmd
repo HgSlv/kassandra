@@ -1,0 +1,26 @@
+graph TD;
+   subgraph Volume Group - VG
+      VG_1 --> LV_1["replica 1"]
+      VG_1 --> LV_2["replica 2"]
+      VG_2 --> LV_3["replica 3"]
+   end
+
+   subgraph Mayastor Volume
+      LV_1 --> VOL_1["1-replica volume"]
+      LV_2 --> VOL_2["2-replica volume"]
+      LV_3 --> VOL_2["2-replica volume"]
+   end
+
+   subgraph Physical Volumes
+      PV_1["PV 1"] --> VG_1["Vol Group 1"]
+      PV_2["PV 2"] --> VG_1
+      PV_3["PV 3"] --> VG_2["Vol Group 2"]
+   end
+
+   subgraph Node1
+      /dev/sda --> PV_1
+      /dev/sdb --> PV_2
+   end
+   subgraph Node2
+      /dev/sdc --> PV_3
+   end

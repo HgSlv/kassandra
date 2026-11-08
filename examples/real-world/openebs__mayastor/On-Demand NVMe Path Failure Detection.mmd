@@ -1,0 +1,8 @@
+stateDiagram-v2
+    state if_state <<choice>>
+    [*] --> LIVE
+    LIVE --> SUSPECTED
+    SUSPECTED --> if_state
+    if_state --> LIVE: !(Connecting | Resetting)
+    if_state --> FAILED: Connecting | Resetting
+    FAILED --> [*]

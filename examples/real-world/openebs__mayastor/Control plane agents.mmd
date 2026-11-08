@@ -1,0 +1,26 @@
+sequenceDiagram
+  Actor User
+  participant REST
+
+  participant Core
+  participant PStor as PStor (etcd)
+  participant Scheduler
+  participant Pool
+  Participant Replica
+
+  User ->> REST: Put Create
+  REST ->> Core: Create Request
+  Core ->> PStor: Insert Spec
+  PStor ->> Core: 
+  Core ->> REST: 
+  REST ->> User: 200 Ok
+
+  alt Core Agent currently handles this
+  Scheduler -->> PStor: Watch Specs
+  Scheduler ->> Pool: Pools(s) select
+  Pool -->> Scheduler: 
+  Scheduler ->> Replica: Create
+  Replica -->> Scheduler: 
+  Scheduler -->> Core: 
+  Core ->> PStor: Update status
+  end

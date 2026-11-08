@@ -1,0 +1,15 @@
+C4Component
+  UpdateLayoutConfig($c4ShapeInRow="5", $c4BoundaryInRow="2")
+  
+  title Front Component Diagram
+
+  Person(user, "User")
+  Container_Boundary(front, "front") {
+    Component(front_c1, "kyoo_front", "TypeScript", "")
+  }
+
+  Container_Boundary(api, "api") {
+    Component(api_c1, "kyoo_api", "TypeScript", "")
+  }
+  Rel(user, front_c1, "")
+  Rel(front_c1, api_c1, "http(s) SSR <br/> auth via middleware")
