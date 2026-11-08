@@ -2,6 +2,7 @@ import * as fs from 'fs-extra';
 import * as path from 'path';
 import { LinkManifestSource } from '../application';
 import { LINK_MANIFEST_FILE } from '../domain';
+import { errorMessage } from './error-message';
 
 /** Reads `kassandra.json` from the diagram directory; a missing file means no manifest. */
 export class FsLinkManifestSource implements LinkManifestSource {
@@ -15,7 +16,7 @@ export class FsLinkManifestSource implements LinkManifestSource {
     try {
       return JSON.parse(content);
     } catch (error) {
-      throw new Error(`${manifestPath}: invalid JSON: ${error instanceof Error ? error.message : String(error)}`, {
+      throw new Error(`${manifestPath}: invalid JSON: ${errorMessage(error)}`, {
         cause: error
       });
     }

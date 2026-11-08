@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { LaunchOptions } from 'puppeteer';
 import { BuildPresentation, PresentationWriter } from '../src/application';
 import { PresentationPlan, toDiagramTargetId } from '../src/domain';
 import {
@@ -11,11 +10,11 @@ import {
   CheerioSvgParser,
   FsDiagramSource,
   FsLinkManifestSource,
-  MermaidRenderer,
+  MermaidSession,
   SvgPresentationEmitter
 } from '../src/infrastructure';
+import { repoPuppeteerConfig } from './repo';
 
-const repoRoot = path.resolve(process.cwd());
 const runE2e = process.env.KASSANDRA_E2E === '1';
 
 class PlanRecordingEmitter extends SvgPresentationEmitter {
@@ -34,10 +33,10 @@ describe('generated overview end to end (real headless Chrome)', () => {
     'links diagrams with long names and with ampersands, quotes and brackets in their names',
     { skip: !runE2e && 'set KASSANDRA_E2E=1 to run' },
     async () => {
-      const puppeteerConfig = JSON.parse(
-        fs.readFileSync(path.join(repoRoot, 'puppeteer-config.json'), 'utf8')
-      ) as LaunchOptions;
       const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-overview-e2e-'));
+      const session = await MermaidSession.open(path.join(workDir, 'rendered'), {
+        puppeteerConfig: await repoPuppeteerConfig()
+      });
       try {
         const inputDir = path.join(workDir, 'diagrams');
         fs.mkdirSync(inputDir);
@@ -54,7 +53,7 @@ describe('generated overview end to end (real headless Chrome)', () => {
         const { warnings } = await new BuildPresentation({
           source: new FsDiagramSource(inputDir),
           linkManifest: new FsLinkManifestSource(inputDir),
-          renderer: new MermaidRenderer(path.join(workDir, 'rendered'), { puppeteerConfig }),
+          renderer: session,
           parser: new CheerioSvgParser(),
           emitter,
           writer: noWriter
@@ -70,6 +69,7 @@ describe('generated overview end to end (real headless Chrome)', () => {
         const overviewLinks = emitter.plan?.links.filter((link) => link.parentName === emitter.plan?.rootName);
         assert.deepEqual(overviewLinks?.map((link) => link.childName).sort(), [...names].sort());
       } finally {
+        await session.close();
         fs.rmSync(workDir, { recursive: true, force: true });
       }
     }

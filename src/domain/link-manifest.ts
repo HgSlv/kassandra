@@ -1,4 +1,4 @@
-import { Diagram, DiagramNode } from './diagram';
+import { Diagram, diagramCatalog, diagramNames, DiagramNode } from './diagram';
 import { normalizeName } from './link-resolver';
 
 export const LINK_MANIFEST_FILE = 'kassandra.json';
@@ -120,8 +120,8 @@ export function resolveLinkManifest(raw: unknown, diagrams: readonly Diagram[]):
   }
   const entries: readonly unknown[] = Array.isArray(raw.links) ? raw.links : [];
 
-  const catalog = new Map(diagrams.map((diagram) => [diagram.name, diagram]));
-  const diagramNames = diagrams.map((diagram) => diagram.name).join(', ');
+  const catalog = diagramCatalog(diagrams);
+  const knownDiagrams = diagramNames(diagrams).join(', ');
   const linkedBy = new Map<string, Map<number, number>>();
 
   entries.forEach((entry, entryIndex) => {
@@ -132,11 +132,11 @@ export function resolveLinkManifest(raw: unknown, diagrams: readonly Diagram[]):
     const diagram = catalog.get(link.diagram);
     let valid = true;
     if (!diagram) {
-      problems.push(`${where}: diagram "${link.diagram}" is not a diagram (diagrams: ${diagramNames})`);
+      problems.push(`${where}: diagram "${link.diagram}" is not a diagram (diagrams: ${knownDiagrams})`);
       valid = false;
     }
     if (!catalog.has(link.target)) {
-      problems.push(`${where}: target "${link.target}" is not a diagram (diagrams: ${diagramNames})`);
+      problems.push(`${where}: target "${link.target}" is not a diagram (diagrams: ${knownDiagrams})`);
       valid = false;
     }
     if (link.diagram === link.target) {

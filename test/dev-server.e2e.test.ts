@@ -5,10 +5,9 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import type { LaunchOptions } from 'puppeteer';
 import { startDevServer } from '../src/interface/dev/dev-server';
+import { repoRoot, repoPuppeteerConfig } from './repo';
 
-const repoRoot = path.resolve(process.cwd());
 const runE2e = process.env.KASSANDRA_E2E === '1';
 const EVENT_TIMEOUT_MS = 30_000;
 
@@ -93,9 +92,7 @@ describe('dev server end to end (real headless Chrome)', () => {
     'serves, live-rebuilds changed diagrams and reports errors',
     { skip: !runE2e && 'set KASSANDRA_E2E=1 to run' },
     async () => {
-      const puppeteerConfig = JSON.parse(
-        fs.readFileSync(path.join(repoRoot, 'puppeteer-config.json'), 'utf8')
-      ) as LaunchOptions;
+      const puppeteerConfig = await repoPuppeteerConfig();
       const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-dev-e2e-'));
       const inputDir = path.join(workDir, 'diagrams');
       fs.cpSync(path.join(repoRoot, 'test-diagrams'), inputDir, { recursive: true });

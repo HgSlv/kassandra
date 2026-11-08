@@ -1,4 +1,4 @@
-import { Diagram } from './diagram';
+import { Diagram, diagramCatalog, diagramNames } from './diagram';
 import { ExplicitLinks } from './link-manifest';
 import { LinkResolver, normalizeName } from './link-resolver';
 
@@ -6,9 +6,9 @@ const OVERVIEW_BASE_NAME = 'kassandra-overview';
 
 /** `kassandra-overview`, or that name with a number when a diagram already has it (exactly or by normalized name). */
 export function overviewDiagramName(takenNames: readonly string[]): string {
-  const taken = new Set(takenNames.flatMap((name) => [name, normalizeName(name)]));
+  const taken = new Set(takenNames.map(normalizeName));
   let candidate = OVERVIEW_BASE_NAME;
-  for (let suffix = 2; taken.has(candidate) || taken.has(normalizeName(candidate)); suffix += 1) {
+  for (let suffix = 2; taken.has(normalizeName(candidate)); suffix += 1) {
     candidate = `${OVERVIEW_BASE_NAME}-${suffix}`;
   }
   return candidate;
@@ -25,14 +25,7 @@ export function selectOverviewMembers(
   rootName: string,
   explicitLinks: ExplicitLinks = new Map()
 ): string[] {
-  const catalog = new Map(diagrams.map((diagram) => [diagram.name, diagram]));
-  const resolver = new LinkResolver(catalog, explicitLinks);
-  const childrenOf = new Map(
-    diagrams.map((diagram) => [
-      diagram.name,
-      diagram.nodes.flatMap((node) => resolver.resolveNode(node, diagram.name)?.childName ?? [])
-    ])
-  );
+  const resolver = new LinkResolver(diagramCatalog(diagrams), explicitLinks);
 
   const reachCache = new Map<string, ReadonlySet<string>>();
   const reachFrom = (start: string): ReadonlySet<string> => {
@@ -41,7 +34,7 @@ export function selectOverviewMembers(
     const reached = new Set([start]);
     const pending = [start];
     for (let name = pending.pop(); name !== undefined; name = pending.pop()) {
-      for (const child of childrenOf.get(name) ?? []) {
+      for (const child of resolver.childNames(name)) {
         if (!reached.has(child)) {
           reached.add(child);
           pending.push(child);
@@ -55,7 +48,7 @@ export function selectOverviewMembers(
   const covered = new Set(reachFrom(rootName));
   const members = [rootName];
   for (;;) {
-    const uncovered = diagrams.map((diagram) => diagram.name).filter((name) => !covered.has(name));
+    const uncovered = diagramNames(diagrams).filter((name) => !covered.has(name));
     if (uncovered.length === 0) return members;
     const entryPoint =
       uncovered.find((name) => !uncovered.some((other) => other !== name && reachFrom(other).has(name))) ??

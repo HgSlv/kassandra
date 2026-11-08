@@ -1,7 +1,6 @@
 import * as path from 'path';
-
-const WATCHED_EXTENSION = '.mmd';
-const WATCHED_CONFIG_FILE = 'kassandra.json';
+import { LINK_MANIFEST_FILE } from '../../domain';
+import { DIAGRAM_EXTENSION } from '../../infrastructure';
 
 /** Whether a change to this watched file should trigger a rebuild; an unknown name (null) does. */
 export function isWatchedFile(filename: string | null): boolean {
@@ -9,7 +8,7 @@ export function isWatchedFile(filename: string | null): boolean {
     return true;
   }
   const basename = path.basename(filename);
-  return basename.endsWith(WATCHED_EXTENSION) || basename === WATCHED_CONFIG_FILE;
+  return basename.endsWith(DIAGRAM_EXTENSION) || basename === LINK_MANIFEST_FILE;
 }
 
 /**

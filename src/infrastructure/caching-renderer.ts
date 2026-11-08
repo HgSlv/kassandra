@@ -25,22 +25,24 @@ export class CachingRenderer implements DiagramRenderer {
     private readonly outputDir: string
   ) {}
 
-  get lastRenderStats(): RenderStats {
-    return this.stats;
+  /** What the calls since the last `takeStats` rendered and served from the cache; starts over from zero. */
+  takeStats(): RenderStats {
+    const taken = this.stats;
+    this.stats = { rendered: 0, cached: 0 };
+    return taken;
   }
 
   async render(entries: readonly DiagramEntry[]): Promise<RenderResult> {
-    const hashByName = new Map(
-      await Promise.all(
-        entries.map(async (entry): Promise<[string, string]> => [entry.name, sha256(await readDefinition(entry))])
-      )
+    const hashed = await Promise.all(
+      entries.map(async (entry) => ({ entry, hash: sha256(await readDefinition(entry)) }))
     );
-    const staleEntries = entries.filter((entry) => !this.svgBySourceHash.has(hashByName.get(entry.name) ?? ''));
+    const stale = hashed.filter(({ hash }) => !this.svgBySourceHash.has(hash));
 
     let failures: RenderResult['failures'] = [];
-    if (staleEntries.length > 0) {
-      const renderResult = await this.inner.render(staleEntries);
+    if (stale.length > 0) {
+      const renderResult = await this.inner.render(stale.map(({ entry }) => entry));
       failures = renderResult.failures;
+      const hashByName = new Map(hashed.map(({ entry, hash }) => [entry.name, hash]));
       for (const renderedPath of renderResult.svgPaths) {
         const hash = hashByName.get(path.basename(renderedPath, '.svg'));
         if (hash !== undefined) this.svgBySourceHash.set(hash, await fs.readFile(renderedPath, 'utf-8'));
@@ -50,9 +52,9 @@ export class CachingRenderer implements DiagramRenderer {
     await fs.ensureDir(this.outputDir);
     const failedNames = new Set(failures.map((failure) => failure.name));
     const svgPaths: string[] = [];
-    for (const entry of entries) {
+    for (const { entry, hash } of hashed) {
       if (failedNames.has(entry.name)) continue;
-      const svg = this.svgBySourceHash.get(hashByName.get(entry.name) ?? '');
+      const svg = this.svgBySourceHash.get(hash);
       if (svg === undefined) {
         throw new Error(`Renderer returned no SVG for diagram "${entry.name}"`);
       }
@@ -61,7 +63,10 @@ export class CachingRenderer implements DiagramRenderer {
       svgPaths.push(outputPath);
     }
 
-    this.stats = { rendered: staleEntries.length - failures.length, cached: entries.length - staleEntries.length };
+    this.stats = {
+      rendered: this.stats.rendered + stale.length - failures.length,
+      cached: this.stats.cached + entries.length - stale.length
+    };
     return { svgPaths, failures };
   }
 }

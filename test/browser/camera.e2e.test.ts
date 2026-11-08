@@ -71,7 +71,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { Browser, LaunchOptions, Page } from 'puppeteer';
+import type { Browser, Page } from 'puppeteer';
 import { BuildPresentation, PresentationWriter } from '../../src/application';
 import { DESIGN_VIEWPORT } from '../../src/domain';
 import {
@@ -122,8 +122,8 @@ import {
   targetNodes,
   WindowSize
 } from './svg-page';
+import { repoRoot, repoPuppeteerConfig } from '../repo';
 
-const repoRoot = path.resolve(__dirname, '..', '..');
 const runE2e = process.env.KASSANDRA_E2E === '1';
 const shotsDir = process.env.KASSANDRA_E2E_SHOTS;
 const fixturesDir = path.join(repoRoot, 'test', 'fixtures');
@@ -199,9 +199,7 @@ describe('presentation camera in a real browser', () => {
     for (const [name, source] of Object.entries(threeLevelSources)) {
       fs.writeFileSync(path.join(sourceDir, `${name}.mmd`), source);
     }
-    const puppeteerConfig = JSON.parse(
-      fs.readFileSync(path.join(repoRoot, 'puppeteer-config.json'), 'utf8')
-    ) as LaunchOptions;
+    const puppeteerConfig = await repoPuppeteerConfig();
     const session = await MermaidSession.open(renderDir, { puppeteerConfig });
     const writer = new CapturingWriter();
     try {

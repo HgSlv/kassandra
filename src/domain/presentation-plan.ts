@@ -1,17 +1,21 @@
 import { Bounds } from './bounds';
 import { CameraPlanner, ChildWrapperTransform, WorldTransform } from './camera-planner';
-import { Diagram } from './diagram';
+import { Diagram, diagramCatalog, diagramNames } from './diagram';
 import { Frame } from './frame';
 import { Link } from './link';
 import { ExplicitLinks } from './link-manifest';
 import { LinkResolver } from './link-resolver';
 
-/** Wrap node `nodeIndex` of `diagramName` in a link to `targetId`; an empty id links back to the root view. */
+/**
+ * Wrap node `nodeIndex` of `diagramName` in a link to `targetId`, which opens the diagram `targetName`;
+ * an empty id links back to the root view.
+ */
 export interface AnchorStep {
   readonly kind: 'anchor';
   readonly diagramName: string;
   readonly nodeIndex: number;
   readonly targetId: string;
+  readonly targetName: string;
 }
 
 /** Append a copy of the child diagram, as it stands at this step, to the parent diagram. */
@@ -60,8 +64,7 @@ export function planPresentation(
   rootName: string,
   explicitLinks: ExplicitLinks = new Map()
 ): PresentationPlan {
-  const catalog = new Map<string, Diagram>();
-  for (const diagram of diagrams) catalog.set(diagram.name, diagram);
+  const catalog = diagramCatalog(diagrams);
 
   const rootDiagram = catalog.get(rootName);
   if (!rootDiagram) {
@@ -89,7 +92,7 @@ export function planPresentation(
       const { childName, via } = nodeLink;
 
       if (childName === rootName) {
-        steps.push({ kind: 'anchor', diagramName, nodeIndex: node.index, targetId: '' });
+        steps.push({ kind: 'anchor', diagramName, nodeIndex: node.index, targetId: '', targetName: rootName });
         continue;
       }
 
@@ -97,7 +100,7 @@ export function planPresentation(
       if (!childDiagram) throw new Error(`Linked diagram "${childName}" is not in the catalog`);
       const targetId = childDiagram.targetId;
       links.push({ parentName: diagramName, nodeIndex: node.index, childName, via });
-      steps.push({ kind: 'anchor', diagramName, nodeIndex: node.index, targetId });
+      steps.push({ kind: 'anchor', diagramName, nodeIndex: node.index, targetId, targetName: childName });
 
       // The first placement entered owns the target's camera rule, even though the rule is pushed
       // after the recursion: a link back up a cycle would otherwise finish, and claim it, first.
@@ -143,7 +146,7 @@ export function planPresentation(
 /** Diagrams other than the root that no node of the plan links to, in catalog order. */
 export function findUnlinkedDiagrams(diagrams: readonly Diagram[], plan: PresentationPlan): string[] {
   const linkedNames = new Set(plan.links.map((link) => link.childName));
-  return diagrams.map((diagram) => diagram.name).filter((name) => name !== plan.rootName && !linkedNames.has(name));
+  return diagramNames(diagrams).filter((name) => name !== plan.rootName && !linkedNames.has(name));
 }
 
 /** A node that places a child diagram: its parent diagram and its first label. */
@@ -164,7 +167,7 @@ export interface RepeatedLink {
  * a sequence diagram draws each participant twice, and both copies are the same placement.
  */
 export function findRepeatedLinks(diagrams: readonly Diagram[], plan: PresentationPlan): RepeatedLink[] {
-  const catalog = new Map(diagrams.map((diagram) => [diagram.name, diagram]));
+  const catalog = diagramCatalog(diagrams);
   const placementsByChild = new Map<string, Map<string, LinkPlacement>>();
   for (const { parentName, nodeIndex, childName } of plan.links) {
     const nodeLabel = catalog.get(parentName)?.nodes[nodeIndex]?.labels[0] ?? `node ${nodeIndex}`;

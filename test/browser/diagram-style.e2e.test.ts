@@ -11,8 +11,8 @@ import path from 'node:path';
 import type { Browser } from 'puppeteer';
 import { DESIGN_VIEWPORT } from '../../src/domain';
 import { launchBrowser, openSvg, rootNodeStyles } from './svg-page';
+import { repoRoot } from '../repo';
 
-const repoRoot = path.resolve(__dirname, '..', '..');
 const runE2e = process.env.KASSANDRA_E2E === '1';
 const BLACK = 'rgb(0, 0, 0)';
 

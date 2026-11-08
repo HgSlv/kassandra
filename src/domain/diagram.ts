@@ -48,6 +48,12 @@ export interface DiagramSnapshot {
   readonly nodes: readonly NodeSnapshot[];
 }
 
+/** The diagrams by name, in the order given. */
+export const diagramCatalog = (diagrams: readonly Diagram[]): Map<string, Diagram> =>
+  new Map(diagrams.map((diagram) => [diagram.name, diagram]));
+
+export const diagramNames = (diagrams: readonly Diagram[]): string[] => diagrams.map((diagram) => diagram.name);
+
 export const toDiagramTargetId = (name: string): string => {
   const slug = name
     .toLowerCase()
@@ -75,7 +81,7 @@ export function assignTargetIds(names: readonly string[]): Map<string, string> {
 }
 
 /** Distinct, whitespace-collapsed label texts, ignoring empty ones and `<<stereotype>>` markers. */
-export function toLabelCandidates(texts: readonly string[]): string[] {
+function toLabelCandidates(texts: readonly string[]): string[] {
   const candidates = texts
     .map((value) => value.trim())
     .map((value) => value.replace(/\s+/g, ' ').trim())

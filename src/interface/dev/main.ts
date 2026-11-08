@@ -1,8 +1,7 @@
-import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import type { LaunchOptions } from 'puppeteer';
 import { parseArgs } from 'util';
+import { errorMessage, readPuppeteerConfig } from '../../infrastructure';
 import { startDevServer } from './dev-server';
 
 const usage =
@@ -25,10 +24,7 @@ async function main(): Promise<void> {
     throw new Error(usage);
   }
 
-  const puppeteerConfigPath = values['puppeteer-config'];
-  const puppeteerConfig = puppeteerConfigPath
-    ? (JSON.parse(await fs.promises.readFile(path.resolve(puppeteerConfigPath), 'utf-8')) as LaunchOptions)
-    : undefined;
+  const puppeteerConfig = await readPuppeteerConfig(values['puppeteer-config']);
 
   const server = await startDevServer({
     inputDir,
@@ -60,6 +56,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : error);
+  console.error(errorMessage(error));
   process.exit(1);
 });

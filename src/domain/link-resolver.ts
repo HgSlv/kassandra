@@ -15,10 +15,19 @@ export interface NodeLink {
  * manifest link first, else a node label naming another diagram.
  */
 export class LinkResolver {
+  /** Diagram names by normalized name, each list in catalog order. */
+  private readonly namesByNormalizedName = new Map<string, string[]>();
+  private readonly childNamesCache = new Map<string, readonly string[]>();
+
   constructor(
     private readonly diagrams: ReadonlyMap<string, Diagram>,
     private readonly explicitLinks: ExplicitLinks = new Map()
-  ) {}
+  ) {
+    for (const name of diagrams.keys()) {
+      const normalized = normalizeName(name);
+      this.namesByNormalizedName.set(normalized, [...(this.namesByNormalizedName.get(normalized) ?? []), name]);
+    }
+  }
 
   /** Exact name match first, then the first diagram (in catalog order) whose normalized name matches. */
   resolveChildDiagramName(nodeText: string, currentDiagramName: string): string | null {
@@ -26,15 +35,8 @@ export class LinkResolver {
       return nodeText;
     }
 
-    const normalizedNodeText = normalizeName(nodeText);
-    for (const candidateName of this.diagrams.keys()) {
-      if (candidateName === currentDiagramName) continue;
-      if (normalizeName(candidateName) === normalizedNodeText) {
-        return candidateName;
-      }
-    }
-
-    return null;
+    const candidates = this.namesByNormalizedName.get(normalizeName(nodeText)) ?? [];
+    return candidates.find((candidateName) => candidateName !== currentDiagramName) ?? null;
   }
 
   resolveNodeLabels(labels: readonly string[], currentDiagramName: string): string | null {
@@ -54,10 +56,18 @@ export class LinkResolver {
     return childName ? { childName, via: 'label' } : null;
   }
 
+  /** The distinct diagrams the diagram's nodes link to, explicitly or by name, in node order. */
+  childNames(diagramName: string): readonly string[] {
+    const cached = this.childNamesCache.get(diagramName);
+    if (cached) return cached;
+    const nodes = this.diagrams.get(diagramName)?.nodes ?? [];
+    const names = [...new Set(nodes.flatMap((node) => this.resolveNode(node, diagramName)?.childName ?? []))];
+    this.childNamesCache.set(diagramName, names);
+    return names;
+  }
+
   /** Whether any node of the diagram links to a child diagram, explicitly or by name. */
   hasLinkableChildren(diagramName: string): boolean {
-    const diagram = this.diagrams.get(diagramName);
-    if (!diagram) return false;
-    return diagram.nodes.some((node) => this.resolveNode(node, diagramName) !== null);
+    return this.childNames(diagramName).length > 0;
   }
 }

@@ -1,4 +1,4 @@
-import { FONT } from '../../infrastructure/diagram-palette';
+import { FONT, GROUND } from '../../infrastructure/diagram-palette';
 
 /** The dev page: the live presentation plus the reload client. The presentation SVG itself stays script-free. */
 export const devPageHtml = `<!DOCTYPE html>
@@ -8,7 +8,7 @@ export const devPageHtml = `<!DOCTYPE html>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Kassandra dev</title>
   <style>
-    body { margin: 0; overflow: hidden; background: #f4f4f4; font-family: ${FONT}; }
+    body { margin: 0; overflow: hidden; background: ${GROUND}; font-family: ${FONT}; }
     object { display: block; position: fixed; inset: 0; width: 100%; height: 100%; border: none; }
     #banner { position: fixed; top: 0; left: 0; right: 0; display: flex; gap: 12px; align-items: flex-start;
       padding: 10px 16px; background: #c62828; color: #fff; }

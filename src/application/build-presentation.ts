@@ -1,10 +1,13 @@
 import {
   buildOverviewSource,
+  diagramNames,
   dropManifestLinksTo,
+  ExplicitLinks,
   findRepeatedLinks,
   findUnlinkedDiagrams,
   overviewDiagramName,
   planPresentation,
+  PresentationPlan,
   RepeatedLink,
   resolveLinkManifest,
   selectOverviewMembers
@@ -71,31 +74,16 @@ export class BuildPresentation<TParsed extends ParsedDiagrams> {
     );
 
     report('Parsing SVGs...');
-    let parsed = await parser.parse(svgPaths);
+    const firstParsed = await parser.parse(svgPaths);
 
     report(`Compiling fractal SVG starting from root: ${request.rootName}...`);
-    const explicitLinks = resolveLinkManifest(manifest, parsed.diagrams);
-    let plan = planPresentation(parsed.diagrams, request.rootName, explicitLinks);
-
-    const overviewWarnings: string[] = [];
-    const orphanCount = findUnlinkedDiagrams(parsed.diagrams, plan).length;
-    if (orphanCount > 0) {
-      const members = selectOverviewMembers(parsed.diagrams, request.rootName, explicitLinks);
-      const overviewName = overviewDiagramName(parsed.diagrams.map((diagram) => diagram.name));
-      report(`Rendering overview of ${members.length} diagrams...`);
-      const overview = await renderer.render([{ name: overviewName, definition: buildOverviewSource(members) }]);
-      if (overview.failures.length > 0) {
-        overviewWarnings.push(
-          `the overview of unlinked diagrams could not be rendered and was skipped: ${firstLine(overview.failures[0].message)}`
-        );
-      } else {
-        parsed = await parser.parse([...svgPaths, ...overview.svgPaths]);
-        plan = { ...planPresentation(parsed.diagrams, overviewName, explicitLinks), title: request.rootName };
-        overviewWarnings.push(
-          `${orphanCount} ${orphanCount === 1 ? 'diagram is' : 'diagrams are'} not linked from "${request.rootName}"; ${orphanCount === 1 ? 'it is' : 'they are'} reachable from a generated overview`
-        );
-      }
-    }
+    const explicitLinks = resolveLinkManifest(manifest, firstParsed.diagrams);
+    const firstPlan = planPresentation(firstParsed.diagrams, request.rootName, explicitLinks);
+    const {
+      parsed,
+      plan,
+      warnings: overviewWarnings
+    } = await this.withOverview({ parsed: firstParsed, plan: firstPlan }, svgPaths, explicitLinks, request.rootName);
     const svg = emitter.emit(parsed, plan);
 
     await writer.write(request.outputPath, svg);
@@ -112,5 +100,42 @@ export class BuildPresentation<TParsed extends ParsedDiagrams> {
       ...findRepeatedLinks(parsed.diagrams, plan).map(repeatedLinkWarning)
     ];
     return { warnings };
+  }
+
+  /**
+   * When diagrams exist that the root cannot reach, renders a generated overview of them and plans
+   * again with the overview in front; the tab title stays the root's. Otherwise, or when the overview
+   * cannot be rendered, the presentation is returned as it is.
+   */
+  private async withOverview(
+    presentation: { parsed: TParsed; plan: PresentationPlan },
+    svgPaths: readonly string[],
+    explicitLinks: ExplicitLinks,
+    rootName: string
+  ): Promise<{ parsed: TParsed; plan: PresentationPlan; warnings: string[] }> {
+    const { renderer, parser, progress } = this.dependencies;
+    const { parsed, plan } = presentation;
+    const orphanCount = findUnlinkedDiagrams(parsed.diagrams, plan).length;
+    if (orphanCount === 0) return { ...presentation, warnings: [] };
+
+    const members = selectOverviewMembers(parsed.diagrams, rootName, explicitLinks);
+    const overviewName = overviewDiagramName(diagramNames(parsed.diagrams));
+    progress?.report(`Rendering overview of ${members.length} diagrams...`);
+    const overview = await renderer.render([{ name: overviewName, definition: buildOverviewSource(members) }]);
+    if (overview.failures.length > 0) {
+      const reason = firstLine(overview.failures[0].message);
+      return {
+        ...presentation,
+        warnings: [`the overview of unlinked diagrams could not be rendered and was skipped: ${reason}`]
+      };
+    }
+
+    const overviewParsed = await parser.parse([...svgPaths, ...overview.svgPaths]);
+    const [subject, verb] = orphanCount === 1 ? ['diagram is', 'it is'] : ['diagrams are', 'they are'];
+    return {
+      parsed: overviewParsed,
+      plan: { ...planPresentation(overviewParsed.diagrams, overviewName, explicitLinks), title: rootName },
+      warnings: [`${orphanCount} ${subject} not linked from "${rootName}"; ${verb} reachable from a generated overview`]
+    };
   }
 }

@@ -9,6 +9,7 @@ export const GROUND = '#f4f4f4';
  * Neutral greys of the navigation pill, whose fill is white at 94% over the ground (#F0F0F0 at
  * worst). Text is at least 4.5:1 on it; the icon and the hairlines are non-text elements.
  */
+export const NAV_FILL = 'rgba(255, 255, 255, 0.94)';
 export const NAV_BORDER = '#D6D6D6';
 export const NAV_ICON = '#6B6B6B';
 export const NAV_TEXT = '#1F1F1F';

@@ -1,14 +1,15 @@
 import { Command, Flags, Args } from '@oclif/core';
 import * as path from 'path';
 import * as fs from 'fs-extra';
-import type { LaunchOptions } from 'puppeteer';
 import { BuildPresentation } from '../../application';
 import {
   CheerioSvgParser,
+  errorMessage,
   FsDiagramSource,
   FsLinkManifestSource,
   FsPresentationWriter,
-  MermaidRenderer,
+  MermaidSession,
+  readPuppeteerConfig,
   SvgPresentationEmitter
 } from '../../infrastructure';
 
@@ -45,29 +46,29 @@ export default class Build extends Command {
     const outputFile = path.resolve(flags.output);
     const tempDir = path.join(process.cwd(), '.kassandra-temp');
 
-    const puppeteerConfig = flags['puppeteer-config']
-      ? ((await fs.readJson(path.resolve(flags['puppeteer-config']))) as LaunchOptions)
-      : undefined;
+    const puppeteerConfig = await readPuppeteerConfig(flags['puppeteer-config']);
 
     this.log(`Building interactive SVG from ${inputDir}...`);
 
-    const buildPresentation = new BuildPresentation({
-      source: new FsDiagramSource(inputDir),
-      linkManifest: new FsLinkManifestSource(inputDir),
-      renderer: new MermaidRenderer(tempDir, { puppeteerConfig }),
-      parser: new CheerioSvgParser(),
-      emitter: new SvgPresentationEmitter(),
-      writer: new FsPresentationWriter(),
-      progress: { report: (message) => this.log(message) }
-    });
-
+    let session: MermaidSession | undefined;
     try {
+      session = await MermaidSession.open(tempDir, { puppeteerConfig });
+      const buildPresentation = new BuildPresentation({
+        source: new FsDiagramSource(inputDir),
+        linkManifest: new FsLinkManifestSource(inputDir),
+        renderer: session,
+        parser: new CheerioSvgParser(),
+        emitter: new SvgPresentationEmitter(),
+        writer: new FsPresentationWriter(),
+        progress: { report: (message) => this.log(message) }
+      });
       const { warnings } = await buildPresentation.execute({ rootName: flags.root, outputPath: outputFile });
       warnings.forEach((warning) => this.logToStderr(`Warning: ${warning}`));
       this.log(`Successfully created ${outputFile}`);
     } catch (error) {
-      this.error(`Build failed: ${error instanceof Error ? error.message : String(error)}`);
+      this.error(`Build failed: ${errorMessage(error)}`);
     } finally {
+      await session?.close();
       // Cleanup temp directory
       if (await fs.pathExists(tempDir)) {
         await fs.remove(tempDir);

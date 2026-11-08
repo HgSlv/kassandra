@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { FsDiagramSource, orderDiagramNames } from '../src/infrastructure';
+import { repoRoot } from './repo';
 
-const repoRoot = path.resolve(process.cwd());
 const diagramSets = JSON.parse(fs.readFileSync(path.join(repoRoot, 'test', 'fixtures', 'sets.json'), 'utf8')) as Record<
   string,
   { order: string[] }

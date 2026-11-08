@@ -1,8 +1,6 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import zlib from 'node:zlib';
 import { pathToFileURL } from 'node:url';
-import type { Browser, LaunchOptions, Page } from 'puppeteer';
+import type { Browser, Page } from 'puppeteer';
 import {
   Bounds,
   CHILD_CAMERA_FIT_PADDING,
@@ -14,8 +12,7 @@ import {
   resolveLinkManifest
 } from '../../src/domain';
 import { CheerioSvgParser, FsLinkManifestSource, SvgPresentationEmitter } from '../../src/infrastructure';
-
-const repoRoot = path.resolve(__dirname, '..', '..');
+import { repoPuppeteerConfig } from '../repo';
 
 export interface WindowSize {
   readonly width: number;
@@ -31,9 +28,8 @@ export interface Box {
 
 /** Headless Chrome with the repository's puppeteer-config.json, as the CLI launches it. */
 export async function launchBrowser(): Promise<Browser> {
-  const config = JSON.parse(fs.readFileSync(path.join(repoRoot, 'puppeteer-config.json'), 'utf8')) as LaunchOptions;
   const { default: puppeteer } = await import('puppeteer');
-  return puppeteer.launch({ headless: 'shell', ...config });
+  return puppeteer.launch({ headless: 'shell', ...(await repoPuppeteerConfig()) });
 }
 
 /**

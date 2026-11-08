@@ -3,6 +3,7 @@ import * as fs from 'fs-extra';
 import type { Browser, LaunchOptions } from 'puppeteer';
 import { DiagramEntry, DiagramRenderer, RenderFailure, RenderResult } from '../application';
 import { MERMAID_CONFIG } from './diagram-palette';
+import { errorMessage } from './error-message';
 import { readDefinition } from './read-definition';
 
 export interface MermaidRendererOptions {
@@ -49,7 +50,7 @@ export class MermaidSession implements DiagramRenderer {
         await fs.writeFile(outputPath, Buffer.from(data));
         svgPaths.push(outputPath);
       } catch (error) {
-        failures.push({ name: entry.name, message: error instanceof Error ? error.message : String(error) });
+        failures.push({ name: entry.name, message: errorMessage(error) });
       }
     }
     return { svgPaths, failures };
@@ -57,22 +58,5 @@ export class MermaidSession implements DiagramRenderer {
 
   async close(): Promise<void> {
     await this.browser.close();
-  }
-}
-
-/** Renders every diagram in one browser launched for the call and closed afterwards. */
-export class MermaidRenderer implements DiagramRenderer {
-  constructor(
-    private readonly outputDir: string,
-    private readonly options: MermaidRendererOptions = {}
-  ) {}
-
-  async render(entries: readonly DiagramEntry[]): Promise<RenderResult> {
-    const session = await MermaidSession.open(this.outputDir, this.options);
-    try {
-      return await session.render(entries);
-    } finally {
-      await session.close();
-    }
   }
 }

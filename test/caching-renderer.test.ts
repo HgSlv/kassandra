@@ -68,11 +68,12 @@ describe('CachingRenderer', () => {
       entries.map((entry) => path.join(outputDir, `${entry.name}.svg`))
     );
     assert.equal(readOutput('main'), '<svg>graph TD; C-->D</svg>');
-    assert.deepEqual(renderer.lastRenderStats, { rendered: 3, cached: 0 });
+    assert.deepEqual(renderer.takeStats(), { rendered: 3, cached: 0 });
   });
 
   it('does not call the inner renderer when no source changed, yet still writes every svg', async () => {
     await renderer.render(entries);
+    renderer.takeStats();
     fs.rmSync(outputDir, { recursive: true });
 
     const { svgPaths: paths } = await renderer.render(entries);
@@ -83,11 +84,12 @@ describe('CachingRenderer', () => {
       entries.map((entry) => path.join(outputDir, `${entry.name}.svg`))
     );
     assert.equal(readOutput('auth'), '<svg>graph TD; A-->B</svg>');
-    assert.deepEqual(renderer.lastRenderStats, { rendered: 0, cached: 3 });
+    assert.deepEqual(renderer.takeStats(), { rendered: 0, cached: 3 });
   });
 
   it('re-renders only the diagram whose text changed', async () => {
     await renderer.render(entries);
+    renderer.takeStats();
     writeSource('main', 'graph TD; C-->X');
 
     const { svgPaths: paths } = await renderer.render(entries);
@@ -99,7 +101,7 @@ describe('CachingRenderer', () => {
     );
     assert.equal(readOutput('main'), '<svg>graph TD; C-->X</svg>');
     assert.equal(readOutput('store'), '<svg>graph TD; E-->F</svg>');
-    assert.deepEqual(renderer.lastRenderStats, { rendered: 1, cached: 2 });
+    assert.deepEqual(renderer.takeStats(), { rendered: 1, cached: 2 });
   });
 
   it('serves a reverted text from the cache', async () => {
@@ -131,7 +133,7 @@ describe('CachingRenderer', () => {
     await retrying.render(entries);
 
     assert.deepEqual(inner.calls, [['auth', 'main', 'store']]);
-    assert.deepEqual(retrying.lastRenderStats, { rendered: 3, cached: 0 });
+    assert.deepEqual(retrying.takeStats(), { rendered: 3, cached: 0 });
   });
 
   it('reports a failing diagram, returns the others and retries only it next time', async () => {
@@ -145,7 +147,7 @@ describe('CachingRenderer', () => {
       ['auth', 'store'].map((name) => path.join(outputDir, `${name}.svg`))
     );
     assert.equal(readOutput('store'), '<svg>graph TD; E-->F</svg>');
-    assert.deepEqual(renderer.lastRenderStats, { rendered: 2, cached: 0 });
+    assert.deepEqual(renderer.takeStats(), { rendered: 2, cached: 0 });
 
     writeSource('main', 'graph TD; C-->D');
     const second = await renderer.render(entries);
@@ -153,7 +155,7 @@ describe('CachingRenderer', () => {
     assert.deepEqual(inner.calls, [['auth', 'main', 'store'], ['main']]);
     assert.deepEqual(second.failures, []);
     assert.equal(second.svgPaths.length, 3);
-    assert.deepEqual(renderer.lastRenderStats, { rendered: 1, cached: 2 });
+    assert.deepEqual(renderer.takeStats(), { rendered: 1, cached: 2 });
   });
 
   it('pairs rendered paths with entries by name, not by position', async () => {
@@ -182,5 +184,13 @@ describe('CachingRenderer', () => {
     assert.deepEqual(first.svgPaths, [path.join(outputDir, 'overview.svg')]);
     assert.deepEqual(second.svgPaths, first.svgPaths);
     assert.equal(readOutput('overview'), '<svg>graph TD; O-->Q</svg>');
+  });
+
+  it('adds up the stats of every call since they were last taken, then starts over', async () => {
+    await renderer.render(entries);
+    await renderer.render(entries);
+
+    assert.deepEqual(renderer.takeStats(), { rendered: 3, cached: 3 });
+    assert.deepEqual(renderer.takeStats(), { rendered: 0, cached: 0 });
   });
 });

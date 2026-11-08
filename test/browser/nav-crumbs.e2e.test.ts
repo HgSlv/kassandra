@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { Browser, LaunchOptions } from 'puppeteer';
+import type { Browser } from 'puppeteer';
 import { BuildPresentation, PresentationWriter } from '../../src/application';
 import {
   CheerioSvgParser,
@@ -18,8 +18,8 @@ import {
   SvgPresentationEmitter
 } from '../../src/infrastructure';
 import { CAMERA_SETTLE_MS, launchBrowser, openSvg } from './svg-page';
+import { repoRoot, repoPuppeteerConfig } from '../repo';
 
-const repoRoot = path.resolve(__dirname, '..', '..');
 const runE2e = process.env.KASSANDRA_E2E === '1';
 const PHONE = { width: 390, height: 844 };
 const MIN_TAP_PX = 44;
@@ -68,9 +68,7 @@ describe('breadcrumb tap targets in a real browser', () => {
     for (const [name, source] of Object.entries(deepSources)) {
       fs.writeFileSync(path.join(sourceDir, `${name}.mmd`), source);
     }
-    const puppeteerConfig = JSON.parse(
-      fs.readFileSync(path.join(repoRoot, 'puppeteer-config.json'), 'utf8')
-    ) as LaunchOptions;
+    const puppeteerConfig = await repoPuppeteerConfig();
     const session = await MermaidSession.open(path.join(workDir, 'deep-rendered'), { puppeteerConfig });
     const writer = new CapturingWriter();
     try {

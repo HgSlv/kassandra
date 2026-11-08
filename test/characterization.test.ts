@@ -18,13 +18,13 @@ import {
   FsLinkManifestSource,
   SvgPresentationEmitter
 } from '../src/infrastructure';
+import { repoRoot } from './repo';
 
 interface DiagramSet {
   root: string;
   order: string[];
 }
 
-const repoRoot = path.resolve(process.cwd());
 const fixturesDir = path.join(repoRoot, 'test', 'fixtures');
 const diagramSets = JSON.parse(fs.readFileSync(path.join(fixturesDir, 'sets.json'), 'utf8')) as Record<
   string,

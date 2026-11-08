@@ -5,10 +5,11 @@ import * as os from 'os';
 import * as path from 'path';
 import { performance } from 'perf_hooks';
 import type { LaunchOptions } from 'puppeteer';
-import { BuildPresentation, DiagramRenderer, PresentationWriter } from '../../application';
+import { BuildPresentation, PresentationWriter } from '../../application';
 import {
   CachingRenderer,
   CheerioSvgParser,
+  errorMessage,
   FsDiagramSource,
   FsLinkManifestSource,
   FsPresentationWriter,
@@ -50,8 +51,6 @@ class LatestSvgWriter implements PresentationWriter {
   }
 }
 
-const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error));
-
 const sseEvent = (name: string, data: object): string => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
 
 /**
@@ -71,17 +70,7 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
     await fs.promises.rm(tempDir, { recursive: true, force: true });
     throw error;
   });
-  const cache = new CachingRenderer(session, path.join(tempDir, 'diagrams'));
-  // A build can render twice (the diagrams, then a generated overview); the log counts both.
-  const buildStats = { rendered: 0, cached: 0 };
-  const renderer: DiagramRenderer = {
-    render: async (entries) => {
-      const result = await cache.render(entries);
-      buildStats.rendered += cache.lastRenderStats.rendered;
-      buildStats.cached += cache.lastRenderStats.cached;
-      return result;
-    }
-  };
+  const renderer = new CachingRenderer(session, path.join(tempDir, 'diagrams'));
   const writer = new LatestSvgWriter(options.outputPath && path.resolve(options.outputPath));
   const buildPresentation = new BuildPresentation({
     source: new FsDiagramSource(inputDir),
@@ -100,8 +89,7 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
 
   const build = async (verb: string): Promise<void> => {
     const startedAt = performance.now();
-    buildStats.rendered = 0;
-    buildStats.cached = 0;
+    renderer.takeStats(); // drop what a build that failed part-way left behind
     try {
       const { warnings } = await buildPresentation.execute({
         rootName: options.rootName,
@@ -110,7 +98,7 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
       latestSvg = writer.svg;
       buildNumber += 1;
       lastError = undefined;
-      const { rendered, cached } = buildStats;
+      const { rendered, cached } = renderer.takeStats();
       log(`${verb} in ${Math.round(performance.now() - startedAt)} ms (${rendered} rendered, ${cached} cached)`);
       warnings.forEach((warning) => log(`Warning: ${warning}`));
       broadcast(sseEvent('built', { build: buildNumber }));

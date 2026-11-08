@@ -91,7 +91,7 @@ describe('CameraPlanner child placement and frame', () => {
     const placement = planner.placeChild(linkingNode, child, rootTransform);
 
     // scale = min(200/100, 100/100) * 0.9; the 90x90 child is centred in the 200x100 frame at (10, 20).
-    approx(placement.childScale, 0.9);
+    approx(placement.wrapper.scale, 0.9);
     approx(placement.wrapper.translate.x, 65);
     approx(placement.wrapper.translate.y, 25);
     assert.deepEqual(placement.wrapper.contentOffset, { x: -0, y: -0 });
@@ -139,7 +139,7 @@ describe('CameraPlanner child placement and frame', () => {
       mid,
       rootWorld
     );
-    approx(midPlacement.childScale, 0.45);
+    approx(midPlacement.wrapper.scale, 0.45);
     approx(midPlacement.wrapper.translate.x, 410);
     approx(midPlacement.wrapper.translate.y, 255);
     assert.deepEqual(midPlacement.wrapper.contentOffset, { x: -0, y: 70 });
