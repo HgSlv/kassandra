@@ -122,8 +122,7 @@ export const FIT_TOLERANCE = 0.02;
 /**
  * A target's framed bounds must span this fraction of the design area on screen (see
  * `designAreaFill`), within FIT_TOLERANCE: the camera fits them into the design space padded by
- * CHILD_CAMERA_FIT_PADDING (0.95 since S6c, raised from 0.85 so a whole target diagram is drawn
- * about as large as the old overlay drew a part of it), and no target here hits a zoom clamp.
+ * CHILD_CAMERA_FIT_PADDING, and no target here hits a zoom clamp.
  */
 export const TARGET_FILL = CHILD_CAMERA_FIT_PADDING;
 /** Screen pixels a nested child's frame may exceed its node frame by. */
@@ -364,7 +363,7 @@ export function overhang(outer: Box, inner: Box): number {
 }
 
 /**
- * Nesting in the initial view: every nested child is hidden (opacity 0; since S7 a child stays
+ * Nesting in the initial view: every nested child is hidden (opacity 0; a child stays
  * hidden until it is targeted, so its parent node shows its own label) and lies inside the node
  * frame it is fitted into.
  */
@@ -375,7 +374,7 @@ export function evaluateNesting(children: readonly NestedChild[]): Failure[] {
     if (child.opacity !== '0') {
       failures.push({
         check: 'opacity',
-        detail: `${name} has opacity ${child.opacity} (hidden until targeted since S7)`
+        detail: `${name} has opacity ${child.opacity} (hidden until targeted)`
       });
     }
     if (!child.nodeFrame) {
@@ -436,7 +435,7 @@ export function designAreaFill(box: Box, size: WindowSize): number {
   );
 }
 
-/** The same along the window itself, reported next to `designAreaFill`. */
+/** Fraction of the window the box spans along its limiting dimension, reported next to `designAreaFill`. */
 export function windowFill(box: Box, size: WindowSize): number {
   return Math.max(box.width / size.width, box.height / size.height);
 }
@@ -845,12 +844,12 @@ export function decodePng(buffer: Buffer): Png {
     }
     offset += 12 + length;
   }
-  const raw = zlib.inflateSync(Buffer.concat(idat));
+  const filteredScanlines = zlib.inflateSync(Buffer.concat(idat));
   const stride = width * channels;
   const pixels = Buffer.alloc(stride * height);
   for (let row = 0; row < height; row++) {
-    const filter = raw[row * (stride + 1)];
-    const line = raw.subarray(row * (stride + 1) + 1, (row + 1) * (stride + 1));
+    const filter = filteredScanlines[row * (stride + 1)];
+    const line = filteredScanlines.subarray(row * (stride + 1) + 1, (row + 1) * (stride + 1));
     for (let i = 0; i < stride; i++) {
       const left = i >= channels ? pixels[row * stride + i - channels] : 0;
       const up = row > 0 ? pixels[(row - 1) * stride + i] : 0;
@@ -908,16 +907,16 @@ export function evaluateNodeFill(labels: readonly LinkLabel[], screenshot: Png):
       continue;
     }
     const expected = (label.fill.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map(Number);
-    const off = label.probes
+    const offColourProbes = label.probes
       .map((probe) => ({ probe, actual: screenshot.pixel(probe.x, probe.y) }))
       .filter(({ actual }) =>
         actual.some((channel, index) => Math.abs(channel - expected[index]) > FILL_COLOUR_TOLERANCE)
       );
-    if (off.length > 0) {
-      const { probe, actual } = off[0];
+    if (offColourProbes.length > 0) {
+      const { probe, actual } = offColourProbes[0];
       failures.push({
         check: 'pixel',
-        detail: `${name}: ${off.length}/${label.probes.length} probe pixels differ from its fill ${label.fill}, e.g. rgb(${actual.join(', ')}) at ${probe.x.toFixed(1)},${probe.y.toFixed(1)}`
+        detail: `${name}: ${offColourProbes.length}/${label.probes.length} probe pixels differ from its fill ${label.fill}, e.g. rgb(${actual.join(', ')}) at ${probe.x.toFixed(1)},${probe.y.toFixed(1)}`
       });
     }
   }
@@ -1021,8 +1020,7 @@ export function evaluatePointerProbes(probes: readonly PointerProbe[]): Failure[
 }
 
 export interface RevealSample {
-  /** Milliseconds since the click event. */
-  readonly t: number;
+  readonly msSinceClick: number;
   readonly camera: number;
   /** Computed opacity of the first element with the target id. */
   readonly target: number;
@@ -1030,7 +1028,6 @@ export interface RevealSample {
   readonly ancestors: readonly number[];
 }
 
-/** Sampling period and length of `clickAndSample`. */
 export const SAMPLE_STEP_MS = 50;
 export const SAMPLE_SPAN_MS = 1600;
 
@@ -1061,7 +1058,7 @@ export async function clickAndSample(
               if (current.matches('g.child-diagram')) ancestors.push(opacityOf(current));
             }
             store.revealSamples.push({
-              t: performance.now() - clickedAt,
+              msSinceClick: performance.now() - clickedAt,
               camera: opacityOf(document.getElementById('camera')),
               target: opacityOf(target),
               ancestors
@@ -1088,7 +1085,7 @@ export async function clickAndSample(
 /** The sample taken closest to `ms` after the click. */
 export function sampleAt(samples: readonly RevealSample[], ms: number): RevealSample | undefined {
   return samples.reduce<RevealSample | undefined>(
-    (best, sample) => (!best || Math.abs(sample.t - ms) < Math.abs(best.t - ms) ? sample : best),
+    (best, sample) => (!best || Math.abs(sample.msSinceClick - ms) < Math.abs(best.msSinceClick - ms) ? sample : best),
     undefined
   );
 }
@@ -1108,7 +1105,7 @@ export function evaluateReveal(samples: readonly RevealSample[]): Failure[] {
   if (translucentCamera.length > 0) {
     failures.push({
       check: 'opacity',
-      detail: `#camera opacity ${translucentCamera[0].camera} at ${translucentCamera[0].t.toFixed(0)} ms`
+      detail: `#camera opacity ${translucentCamera[0].camera} at ${translucentCamera[0].msSinceClick.toFixed(0)} ms`
     });
   }
   const early = sampleAt(samples, 100);
@@ -1116,25 +1113,25 @@ export function evaluateReveal(samples: readonly RevealSample[]): Failure[] {
   if (!(early.target < EARLY_REVEAL_LIMIT)) {
     failures.push({
       check: 'reveal',
-      detail: `target opacity ${early.target} at ${early.t.toFixed(0)} ms (limit ${EARLY_REVEAL_LIMIT})`
+      detail: `target opacity ${early.target} at ${early.msSinceClick.toFixed(0)} ms (limit ${EARLY_REVEAL_LIMIT})`
     });
   }
   for (let index = 1; index < samples.length; index++) {
     if (samples[index].target < samples[index - 1].target) {
       failures.push({
         check: 'reveal',
-        detail: `target opacity falls from ${samples[index - 1].target} to ${samples[index].target} at ${samples[index].t.toFixed(0)} ms`
+        detail: `target opacity falls from ${samples[index - 1].target} to ${samples[index].target} at ${samples[index].msSinceClick.toFixed(0)} ms`
       });
       break;
     }
   }
-  const settled = samples.find((sample) => sample.t >= CAMERA_SETTLE_MS);
+  const settled = samples.find((sample) => sample.msSinceClick >= CAMERA_SETTLE_MS);
   if (!settled) {
     failures.push({ check: 'reveal', detail: `no sample from ${CAMERA_SETTLE_MS} ms on` });
   } else if (settled.target !== 1 || settled.ancestors.some((opacity) => opacity !== 1)) {
     failures.push({
       check: 'reveal',
-      detail: `at ${settled.t.toFixed(0)} ms target opacity ${settled.target}, enclosing wrappers ${settled.ancestors.join(', ') || 'none'}`
+      detail: `at ${settled.msSinceClick.toFixed(0)} ms target opacity ${settled.target}, enclosing wrappers ${settled.ancestors.join(', ') || 'none'}`
     });
   }
   return failures;

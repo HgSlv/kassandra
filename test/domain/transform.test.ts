@@ -67,9 +67,9 @@ describe('composeMatrices', () => {
   });
 
   it('leaves a matrix unchanged when composed with the identity', () => {
-    const m = matrix(1, 2, 3, 4, 5, 6);
-    assert.deepEqual(composeMatrices(IDENTITY_MATRIX, m), m);
-    assert.deepEqual(composeMatrices(m, IDENTITY_MATRIX), m);
+    const anyMatrix = matrix(1, 2, 3, 4, 5, 6);
+    assert.deepEqual(composeMatrices(IDENTITY_MATRIX, anyMatrix), anyMatrix);
+    assert.deepEqual(composeMatrices(anyMatrix, IDENTITY_MATRIX), anyMatrix);
   });
 });
 

@@ -101,8 +101,8 @@ describe('breadcrumb tap targets in a real browser', () => {
       await new Promise((resolve) => setTimeout(resolve, CAMERA_SETTLE_MS));
       return await page.evaluate(() => {
         const isShown = (element: Element): boolean => {
-          for (let e: Element | null = element; e; e = e.parentElement) {
-            const style = getComputedStyle(e);
+          for (let ancestor: Element | null = element; ancestor; ancestor = ancestor.parentElement) {
+            const style = getComputedStyle(ancestor);
             if (style.display === 'none' || style.visibility !== 'visible') return false;
           }
           return true;

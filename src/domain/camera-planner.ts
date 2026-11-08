@@ -65,6 +65,7 @@ export interface TargetFrame {
 }
 
 export const CHILD_FIT_RATIO = 0.9;
+/** Raised from 0.85 so a whole target diagram is drawn about as large as the old overlay drew a part of it. */
 export const CHILD_CAMERA_FIT_PADDING = 0.95;
 export const ROOT_CAMERA_FIT_PADDING = 0.95;
 /** Largest scale at which the root diagram is drawn, so a diagram of one or two nodes does not become giant. */
