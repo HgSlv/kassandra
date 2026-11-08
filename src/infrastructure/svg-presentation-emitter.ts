@@ -53,6 +53,9 @@ const cameraRuleCss = ({ targetId, frame }: CameraRule): string => `
  * quickly when the target leaves it. Its anchors are live only while no enclosing child is hidden
  * (the last rule outranks the reveal rule).
  */
+/** Mermaid's C4 edge labels have no class, only this default fill; a C4 text colour change would need this updated. */
+const C4_EDGE_LABEL = 'text[fill="#444444"]';
+
 function baseCss(plan: PresentationPlan): string {
   return `
     body { margin: 0; overflow: hidden; background: ${GROUND}; }
@@ -61,6 +64,12 @@ function baseCss(plan: PresentationPlan): string {
       transition: transform 1s cubic-bezier(0.25, 1, 0.5, 1);
       transform-origin: 0 0;
       transform: ${formatCameraTransform(plan.rootCamera)};
+    }
+    #camera ${C4_EDGE_LABEL} {
+      paint-order: stroke;
+      stroke: ${GROUND};
+      stroke-width: 3px;
+      stroke-linejoin: round;
     }
     .child-diagram {
       opacity: 0;

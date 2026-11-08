@@ -6,6 +6,12 @@
       transform-origin: 0 0;
       transform: translate(459.5716134521517px, 86.30000000000001px) scale(1.9929962831937664);
     }
+    #camera text[fill=&quot;#444444&quot;] {
+      paint-order: stroke;
+      stroke: #f4f4f4;
+      stroke-width: 3px;
+      stroke-linejoin: round;
+    }
     .child-diagram {
       opacity: 0;
       visibility: hidden;
