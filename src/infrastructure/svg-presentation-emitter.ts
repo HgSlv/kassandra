@@ -278,19 +278,34 @@ const RESET_BUTTON = `
 const escapeXml = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /**
- * A generous estimate of a title's width in the system UI font at the bold weight: SVG cannot size
- * the pill to its text, and the end padding absorbs the difference between fonts.
+ * An estimate of a text's width in the system UI font: SVG cannot size the pill to its text, and
+ * the end padding absorbs the difference between fonts.
  */
 const estimatedTextWidth = (text: string): number =>
   NAV_FONT_SIZE *
   Array.from(text).reduce((em, char) => {
-    if (char === ELLIPSIS) return em + 1;
+    if (char === ELLIPSIS) return em + 0.8;
     if (/[ilj.,:;'|!\s]/.test(char)) return em + 0.3;
     if (/[frt\-()]/.test(char)) return em + 0.4;
     if (/[mwMW]/.test(char)) return em + 0.88;
     if (/[A-Z]/.test(char)) return em + 0.7;
     return em + 0.6;
   }, 0);
+
+/**
+ * Rendered width over the estimate: link crumbs (weight 500) run about 5% under it. The current crumb
+ * (weight 700) keeps the plain estimate, so no label truncates earlier than the estimate alone allows.
+ */
+const LINK_WIDTH_FACTOR = 0.95;
+const CURRENT_WIDTH_FACTOR = 1;
+
+/** The width a crumb's text is drawn at (see `textLength`): the estimate for its weight. */
+const crumbWidth = (label: string, isCurrent: boolean): number =>
+  estimatedTextWidth(label) * (isCurrent ? CURRENT_WIDTH_FACTOR : LINK_WIDTH_FACTOR);
+
+/** Measures for `fitTrail`: crumbs as drawn, the separator as estimated. */
+const measureCrumb = (text: string, isCurrent?: boolean): number =>
+  isCurrent === undefined ? estimatedTextWidth(text) : crumbWidth(text, isCurrent);
 
 /**
  * The widest the pill may be, in design units. Portrait windows draw it k times larger, with k up to
@@ -321,13 +336,14 @@ interface PlacedCrumb {
 }
 
 /**
- * Each crumb is its own text, started where the estimated widths of the crumbs and separators
- * before it end, so the tap target behind a link can be placed exactly.
+ * Each crumb is its own text, started where the widths of the crumbs and separators before it end
+ * and drawn exactly as wide as computed (`textLength`), so the separators sit midway between the
+ * crumbs and the tap target behind a link can be placed exactly.
  */
 function placeCrumbs(crumbs: readonly Crumb[]): PlacedCrumb[] {
   let start = NAV_BAR.titleX;
-  return crumbs.map((crumb) => {
-    const end = start + estimatedTextWidth(crumb.label);
+  return crumbs.map((crumb, index) => {
+    const end = start + crumbWidth(crumb.label, index === crumbs.length - 1);
     const placed = { crumb, start, end, separatorX: end + SEPARATOR_WIDTH / 2 };
     start = end + SEPARATOR_WIDTH;
     return placed;
@@ -355,19 +371,19 @@ function hitBounds(placed: readonly PlacedCrumb[]): HitBounds[] {
   });
 }
 
-const textElement = (start: number, content: string): string =>
-  `<text x="${start}" y="${TEXT_BASELINE_Y}">${content}</text>`;
+const textElement = (start: number, end: number, content: string): string =>
+  `<text x="${start}" y="${TEXT_BASELINE_Y}" textLength="${end - start}" lengthAdjust="spacing">${content}</text>`;
 
 /** A link crumb, with a tap target behind its text when `bounds` is given; the current one is plain text. */
-const crumbElement = ({ crumb, start }: PlacedCrumb, bounds: HitBounds | undefined): string => {
+const crumbElement = ({ crumb, start, end }: PlacedCrumb, bounds: HitBounds | undefined): string => {
   const label = escapeXml(crumb.label);
   const { targetId, backTo } = crumb;
   if (targetId === undefined || backTo === undefined || bounds === undefined) {
-    return textElement(start, `<tspan class="crumb-current">${label}</tspan>`);
+    return textElement(start, end, `<tspan class="crumb-current">${label}</tspan>`);
   }
   const { left, right } = bounds;
   const hit = `<rect class="crumb-hit" x="${left}" y="${NAV_BAR.y}" width="${right - left}" height="${NAV_BAR.height}" fill="transparent" />`;
-  return `<a href="#${targetId}"><title>Back to ${escapeXml(backTo)}</title>${hit}${textElement(start, `<tspan>${label}</tspan>`)}</a>`;
+  return `<a href="#${targetId}"><title>Back to ${escapeXml(backTo)}</title>${hit}${textElement(start, end, `<tspan>${label}</tspan>`)}</a>`;
 };
 
 /** One pill: the crumbs after the divider, the full trail as its tooltip. */
@@ -405,8 +421,8 @@ const titleElements = (plan: PresentationPlan): string =>
     .map((rule, index) => {
       const trail = buildTrail(plan, rule.targetId);
       const fullTrail = trail.map((entry) => entry.name).join(CRUMB_SEPARATOR);
-      const wide = fitTrail(trail, pillTextMax(WIDE_PILL_MAX), estimatedTextWidth);
-      const narrow = fitTrail(trail, pillTextMax(NARROW_PILL_MAX), estimatedTextWidth);
+      const wide = fitTrail(trail, pillTextMax(WIDE_PILL_MAX), measureCrumb);
+      const narrow = fitTrail(trail, pillTextMax(NARROW_PILL_MAX), measureCrumb);
       const base = `nav-title nav-title-${index}`;
       if (JSON.stringify(wide) === JSON.stringify(narrow)) return pillElement(base, wide, fullTrail);
       return pillElement(`${base} nav-wide`, wide, fullTrail) + pillElement(`${base} nav-narrow`, narrow, fullTrail);

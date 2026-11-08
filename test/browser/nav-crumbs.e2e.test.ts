@@ -163,4 +163,53 @@ describe('breadcrumb tap targets in a real browser', () => {
       });
     });
   }
+
+  for (const size of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 }
+  ]) {
+    it(`centres each separator between its crumbs and draws crumbs at their computed width at ${size.width}x${size.height}`, async () => {
+      const page = await openSvg(browser, deepSvgPath, size);
+      try {
+        await page.evaluate(() => {
+          location.hash = 'diagram-nightly-batch-synchronisation-job';
+        });
+        await page.waitForFunction(
+          () =>
+            Array.from(document.querySelectorAll('.nav-title')).some((group) => {
+              const style = getComputedStyle(group);
+              return style.visibility === 'visible' && style.opacity === '1';
+            }),
+          { timeout: 10 * CAMERA_SETTLE_MS }
+        );
+        const { gaps, widthErrors } = await page.evaluate(() => {
+          const pill = Array.from(document.querySelectorAll('.nav-title')).find((group) => {
+            const style = getComputedStyle(group);
+            return style.visibility === 'visible' && style.opacity === '1';
+          });
+          if (!pill) throw new Error('no pill is shown');
+          const texts = Array.from(pill.querySelectorAll('text')).sort((a, b) => a.getBBox().x - b.getBBox().x);
+          const crumbs = texts.filter((text) => !text.classList.contains('crumb-separator'));
+          const widthErrors = crumbs.map((crumb) =>
+            Math.abs(crumb.getBBox().width - Number(crumb.getAttribute('textLength')))
+          );
+          const gaps = texts.flatMap((text, index) => {
+            if (!text.classList.contains('crumb-separator')) return [];
+            const [before, slash, after] = [texts[index - 1].getBBox(), text.getBBox(), texts[index + 1].getBBox()];
+            return [{ before: slash.x - (before.x + before.width), after: after.x - (slash.x + slash.width) }];
+          });
+          return { gaps, widthErrors };
+        });
+        assert.equal(gaps.length, 2, 'the trail has two separators');
+        gaps.forEach(({ before, after }, index) => {
+          assert.ok(Math.abs(before - after) <= 1.5, `separator ${index}: ${before} before, ${after} after`);
+        });
+        widthErrors.forEach((error, index) => {
+          assert.ok(error <= 1, `crumb ${index} is ${error} units off its textLength`);
+        });
+      } finally {
+        await page.close();
+      }
+    });
+  }
 });

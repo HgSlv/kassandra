@@ -43,14 +43,19 @@ export function buildTrail(
 }
 
 /**
- * Fits a trail into `maxWidth` (as measured by `measure`) without clipping a glyph. First, when it
+ * Fits a trail into `maxWidth` (as measured by `measure`, which is told whether a label is the current, last crumb; the separator is measured without) without clipping a glyph. First, when it
  * has more than two crumbs, the leading ones collapse into one "…" crumb that links to the deepest
  * of them; the last two stay whole. Then, if it is still too wide, the longest crumb loses its
  * last character (and gets "…") until it fits or every crumb is down to one character.
  */
-export function fitTrail(trail: readonly TrailEntry[], maxWidth: number, measure: (text: string) => number): Crumb[] {
+export function fitTrail(
+  trail: readonly TrailEntry[],
+  maxWidth: number,
+  measure: (text: string, isCurrent?: boolean) => number
+): Crumb[] {
   const widthOf = (labels: readonly string[]): number =>
-    labels.reduce((sum, label) => sum + measure(label), 0) + measure(CRUMB_SEPARATOR) * (labels.length - 1);
+    labels.reduce((sum, label, index) => sum + measure(label, index === labels.length - 1), 0) +
+    measure(CRUMB_SEPARATOR) * (labels.length - 1);
   const asCrumb = (entry: TrailEntry, isCurrent: boolean): Crumb =>
     isCurrent ? { label: entry.name } : { label: entry.name, targetId: entry.targetId, backTo: entry.name };
 
@@ -77,7 +82,9 @@ export function fitTrail(trail: readonly TrailEntry[], maxWidth: number, measure
     const candidates = crumbs.map((_, index) => index).filter(isTruncatable);
     if (candidates.length === 0) break;
     const longest = candidates.reduce((best, index) =>
-      measure(labelAt(index)) > measure(labelAt(best)) ? index : best
+      measure(labelAt(index), index === crumbs.length - 1) > measure(labelAt(best), best === crumbs.length - 1)
+        ? index
+        : best
     );
     kept[longest] -= 1;
   }
