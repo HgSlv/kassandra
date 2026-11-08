@@ -67,12 +67,12 @@
     }
     
           #master-svg:has(#diagram-component:target) #camera {
-            transform: translate(-18409.029041780283px, -13960.702708399886px) scale(23.503393989721186);
+            transform: translate(-13219.262382754554px, -9990.983238804996px) scale(17.086594360781433);
           }
         
 
           #master-svg:has(#diagram-internet-banking-system:target) #camera {
-            transform: translate(-8476.162966715448px, -6312.582969717439px) scale(11.212060490074673);
+            transform: translate(-6053.975177304965px, -4473.255319148936px) scale(8.21985815602837);
           }
         
     #master-svg &gt; a[href=&quot;#&quot;], .nav-title {

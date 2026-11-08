@@ -165,37 +165,38 @@ describe('CameraPlanner child placement and frame', () => {
     approx(leafPlacement.childWorld.y, 361.9);
     approx(leafPlacement.childWorld.scale, 0.2025);
 
-    // mid has children and no nodes: frames its content bounds, (419, 334) 162x72 in world;
-    // scale min(1140/162, 695.4/72) = 1140/162.
+    // mid has children and no nodes: frames its viewBox, (410, 325) 180x90 in world;
+    // scale min(1140/180, 695.4/90) = 1140/180.
     const midFrame = planner.targetFrame(mid, midPlacement.childWorld, true);
-    assert.deepEqual(midFrame.framedBounds, mid.contentBounds);
+    assert.deepEqual(midFrame.framedBounds, mid.viewBox);
     approx(midFrame.frame.center.x, 500);
     approx(midFrame.frame.center.y, 370);
-    approx(midFrame.frame.scale, 1140 / 162);
+    approx(midFrame.frame.scale, 1140 / 180);
 
-    // leaf has no named group and no nodes: frames its content bounds, (483.8, 361.9) 36.45x16.2 in
-    // world; scale min(1140/36.45, 695.4/16.2) = 1140/36.45.
+    // leaf has no named group and no nodes: frames its viewBox, (479.75, 359.875) 40.5x20.25 in
+    // world; scale min(1140/40.5, 695.4/20.25) = 1140/40.5.
     const leafFrame = planner.targetFrame(leaf, leafPlacement.childWorld, false);
-    assert.deepEqual(leafFrame.framedBounds, leaf.contentBounds);
+    assert.deepEqual(leafFrame.framedBounds, leaf.viewBox);
     approxBounds(worldBounds(leafPlacement.childWorld, leafFrame.framedBounds), {
-      x: 483.8,
-      y: 361.9,
-      width: 36.45,
-      height: 16.2
+      x: 479.75,
+      y: 359.875,
+      width: 40.5,
+      height: 20.25
     });
-    approx(leafFrame.frame.center.x, 502.025);
+    approx(leafFrame.frame.center.x, 500);
     approx(leafFrame.frame.center.y, 370);
-    approx(leafFrame.frame.scale, 1140 / 36.45);
+    approx(leafFrame.frame.scale, 1140 / 40.5);
   });
 
   it("clamps the zoom of the target's own coordinates to 10 for leaves and 20 for diagrams with children", () => {
     const planner = new CameraPlanner();
-    const tinyFocus: Diagram = { ...square('tiny', 100), contentBounds: { x: 0, y: 0, width: 1, height: 1 } };
-    const placement = planner.placeChild(linkingNode, tinyFocus, rootTransform);
+    const onePixel = { x: 0, y: 0, width: 1, height: 1 };
+    const tinyFocus: Diagram = { ...square('tiny', 100), viewBox: onePixel, contentBounds: onePixel };
+    const placement = planner.placeChild(linkingNode, square('tiny', 100), rootTransform);
     approx(planner.targetFrame(tinyFocus, placement.childWorld, false).frame.scale * placement.childWorld.scale, 10);
 
-    const tinyContent: Diagram = { ...square('tiny-parent', 100), contentBounds: { x: 0, y: 0, width: 1, height: 1 } };
-    const parentPlacement = planner.placeChild(linkingNode, tinyContent, rootTransform);
+    const tinyContent: Diagram = { ...square('tiny-parent', 100), viewBox: onePixel, contentBounds: onePixel };
+    const parentPlacement = planner.placeChild(linkingNode, square('tiny-parent', 100), rootTransform);
     approx(
       planner.targetFrame(tinyContent, parentPlacement.childWorld, true).frame.scale * parentPlacement.childWorld.scale,
       20
@@ -216,10 +217,10 @@ describe('CameraPlanner framed bounds', () => {
   /**
    * A flowchart whose content shapes are one rect, (0, 0) 100x50, and whose second node is a
    * rounded node drawn as a path (no content shape): its estimated frame (-40, -25) 80x50 at
-   * (50, 150) is (10, 125) 80x50, so the drawing spans (0, 0) to (100, 175).
+   * (50, 150) is (10, 125) 80x50, so the drawing spans (0, 0) to (100, 175), past its viewBox.
    */
   const withPathNode: Diagram = {
-    ...diagram('flow', { x: 0, y: 0, width: 120, height: 200 }, { x: 0, y: 0, width: 100, height: 50 }),
+    ...diagram('flow', { x: 0, y: 0, width: 90, height: 100 }, { x: 0, y: 0, width: 100, height: 50 }),
     nodes: [
       { index: 0, labels: ['Start'], frame: { x: -50, y: -25, width: 100, height: 50 }, translate: { x: 50, y: 25 } },
       { index: 1, labels: ['flow'], frame: { x: -40, y: -25, width: 80, height: 50 }, translate: { x: 50, y: 150 } }
@@ -251,11 +252,17 @@ describe('CameraPlanner framed bounds', () => {
       nodes: [participant(0, 'Server', 200, 175), participant(1, 'User', 0, 175), participant(2, 'User', 0, 0)]
     };
     const { frame, framedBounds } = planner.targetFrame(sequence, identity, false);
-    assert.deepEqual(framedBounds, { x: 0, y: 0, width: 350, height: 240 });
-    // min(1140/350, 695.4/240) = 695.4/240, centred on (175, 120).
-    approx(frame.scale, 695.4 / 240);
+    assert.deepEqual(framedBounds, sequence.viewBox);
+    // min(1140/450, 695.4/261) = 1140/450, centred on (175, 120.5).
+    approx(frame.scale, 1140 / 450);
     approx(frame.center.x, 175);
-    approx(frame.center.y, 120);
+    approx(frame.center.y, 120.5);
+  });
+
+  it('keeps a title above the content shapes inside the frame', () => {
+    const titled = diagram('c4', { x: 0, y: -70, width: 400, height: 270 }, { x: 0, y: 0, width: 400, height: 200 });
+    const { framedBounds } = new CameraPlanner().targetFrame(titled, identity, false);
+    assert.equal(framedBounds.y, -70);
   });
 });
 

@@ -67,7 +67,7 @@
     }
     
           #master-svg:has(#diagram-auth:target) #camera {
-            transform: translate(-665.0340061430452px, -2078.050989712837px) scale(18.08200477792404);
+            transform: translate(-569.8163927774397px, -1890.218119519398px) scale(16.72099366560718);
           }
         
     #master-svg &gt; a[href=&quot;#&quot;], .nav-title {

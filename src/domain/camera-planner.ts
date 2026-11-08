@@ -136,11 +136,11 @@ export class CameraPlanner {
   }
 
   /**
-   * What the camera frames of a target: its whole drawing, the content bounds enclosed with every
-   * node frame (nodes drawn as paths are not content shapes).
+   * What the camera frames of a target: its viewBox, which holds titles outside the content shapes,
+   * enclosed with the content bounds and every node frame (nodes drawn as paths are not content shapes).
    */
   framedBounds(target: Diagram): Bounds {
-    return Bounds.enclosing([target.contentBounds, ...target.nodes.map(nodeBounds)]) ?? target.contentBounds;
+    return Bounds.enclosing([target.viewBox, target.contentBounds, ...target.nodes.map(nodeBounds)]) ?? target.viewBox;
   }
 
   /**
