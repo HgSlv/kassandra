@@ -1,0 +1,6 @@
+stateDiagram-v2
+  direction LR
+  [*] --> Received
+  Received --> Checked: card is valid
+  Checked --> Approved: enough money
+  Checked --> Declined: not enough

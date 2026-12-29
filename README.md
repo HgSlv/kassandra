@@ -24,6 +24,7 @@ Regenerate them after a change:
 npm run build
 ./bin/run.js build ./test-diagrams -o examples/test-diagrams.svg -r main -p puppeteer-config.json
 ./bin/run.js build ./test-diagrams-c4 -o examples/c4-banking.svg -r system-context -p puppeteer-config.json
+./bin/run.js build ./site/shop -o site/shop.svg -r shop -p puppeteer-config.json
 ```
 
 ## Features
@@ -37,7 +38,7 @@ npm run build
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/kassandra.git
+git clone https://github.com/HgSlv/kassandra.git
 cd kassandra
 
 
@@ -65,7 +66,7 @@ npm run build
 
 This generates `final.svg` in the root of the project.
 
-On restricted Linux hosts where Chrome cannot start its sandbox, pass Puppeteer launch options with `-p`:
+On restricted Linux hosts (including recent Ubuntu) where Chrome cannot start its sandbox, pass Puppeteer launch options with `-p`:
 
 ```bash
 ./bin/run.js build ./test-diagrams -o final.svg -r main -p puppeteer-config.json

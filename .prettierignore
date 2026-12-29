@@ -5,3 +5,4 @@ test/fixtures/
 package-lock.json
 *.svg
 docs/
+site/index.html

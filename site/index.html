@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%20-12%2064%2064%22%20aria-hidden%3D%22true%22%3E%3Cpath%20fill%3D%22%2317120f%22%20d%3D%22M0-12h64v64H0z%22/%3E%3Cpath%20d%3D%22M5%2012Q31%20-5%2059%2010M6%2024L1%2023M58%2024q4%201%204%207%22%20fill%3D%22none%22%20stroke%3D%22%23f2e6d3%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M6%2024Q32%206%2058%2024Q32%2042%206%2024Z%22%20fill%3D%22%23fff%22%20stroke%3D%22%23f2e6d3%22%20stroke-width%3D%222%22/%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2224%22%20r%3D%2211%22%20fill%3D%22%2317120f%22/%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2224%22%20r%3D%227%22%20fill%3D%22%23d9804a%22/%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2224%22%20r%3D%223%22%20fill%3D%22%2317120f%22/%3E%3C/svg%3E">
+<meta name="theme-color" content="#FBF8F2">
+<link rel="preload" href="fonts/alegreya-700.woff2" as="font" type="font/woff2" crossorigin>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kassandra: put one Mermaid diagram inside another</title>
+<meta name="description" content="Name a Mermaid file after a box, and that box opens to show the file's diagram. One SVG, no new language.">
+<style>
+@font-face{font-family:Alegreya;font-weight:700;font-display:swap;src:url(fonts/alegreya-700.woff2) format("woff2")}
+:root{--glaze:#17120f;--page:#fbf8f2;--soft:#5c4d40;--clay:#d9804a;--red:#9a3b2a;--crack:#ddd2c3;
+  --beige:#efe6d6;--wine:#5a1a2b;--panel:#f4f4f4;--blue:#0b5cad;--tint:#e3eef9;--ink:#1a1a1a;--gap:clamp(20px,4vw,56px);
+  --serif:Alegreya,Georgia,serif;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;background:var(--page)}
+body{margin:0;font:17px/1.55 var(--sans);color:var(--glaze);background:var(--page)}
+h1,h2,h3,p,ul,pre{margin:0}
+h1,h2,.name{font-family:var(--serif);font-weight:700}
+h1{font-size:clamp(35px,4vw,58px);line-height:1.04;letter-spacing:-.012em;text-wrap:balance}
+h2{font-size:clamp(30px,3.2vw,44px);line-height:1.12}
+a{color:var(--red);text-underline-offset:.2em;text-decoration-thickness:1px}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid var(--glaze);outline-offset:3px}
+code{font:.92em var(--mono)}
+pre{font:14.5px/1.6 var(--mono);overflow-x:auto;white-space:pre}
+.wrap{padding-inline:var(--gap)}
+section{padding-block:clamp(48px,5vw,72px)}
+section>p,.head p{max-width:40em;color:var(--soft);margin-top:12px}
+header{display:flex;justify-content:space-between;align-items:center;min-height:64px}
+.name{display:flex;align-items:center;gap:10px;font-size:23px;color:var(--glaze);text-decoration:none;padding-block:5px}
+nav{display:flex;white-space:nowrap;gap:clamp(14px,2vw,30px)}
+nav a{color:var(--glaze);text-decoration:none;padding-block:11px}
+nav a:hover{text-decoration:underline;text-decoration-color:var(--clay);text-decoration-thickness:2px}
+.files p{font-size:15px;color:var(--soft);padding-inline:10px;margin-bottom:14px;text-wrap:balance}
+.files ul{list-style:none;padding:0;font:15px/1.4 var(--mono)}
+.files ul ul{padding-left:16px;border-left:1px solid var(--crack);margin-left:6px}
+.files a{display:block;padding:11.5px 10px;color:var(--glaze);text-decoration:none}
+.files li>a:not(.full):is(:hover,:focus),.files li>a:not(.full):is(:hover,:focus) span{background:var(--blue);color:#fff}
+.files a.full{display:inline-block;font:15px/1.4 var(--sans);color:var(--blue);text-decoration:underline}
+.files p+ul+.full{margin-top:10px}
+.projects .head{margin-bottom:32px}
+.projects .files ul{font-family:var(--sans)}
+.projects .files li>a:first-child{font:700 20px/1.25 var(--serif);padding-block:12px 4px}
+.projects .files li>a:first-child:is(:hover,:focus){padding-bottom:4px}
+.projects .files span{display:block;font:14px/1.45 var(--sans);color:var(--soft)}
+.projects li+li{border-top:1px solid var(--crack);margin-top:8px;padding-top:8px}
+.sources{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px var(--gap);margin-top:32px}
+.sources>div{display:grid;grid-template-rows:auto 1fr;scroll-margin-top:30vh}
+#files{background:var(--beige)}
+.sources h3{font:700 15px/1.55 var(--mono);margin:0;padding:8px 16px;background:var(--glaze);color:var(--page)}
+.sources pre{font-size:13.5px;background:#fff;border:1.5px solid var(--glaze);padding:16px;transition:background .2s}
+.sources a{color:var(--ink);text-decoration:none;background:var(--tint);box-shadow:0 0 0 1.5px var(--blue);padding:.12em .3em}
+.sources a:hover{background:var(--blue);color:#fff}
+.sources>div:target a:focus-visible{outline-color:var(--blue)}
+.sources>div:target{box-shadow:0 0 0 4px var(--clay)}
+.sources>div:target pre{background:var(--tint);color:var(--ink)}
+.sources>div:target a:not(:hover){background:#fff}
+.cmd{background:var(--glaze);color:var(--page);padding:22px 24px;margin-top:28px}
+.sources+.cmd{margin-top:36px}
+.cmd:focus-visible{outline-offset:-6px;outline-color:var(--page)}
+.install{background:var(--wine);color:var(--page)}
+.install p{color:#e6d3cf}
+.install :focus-visible{outline-color:var(--page)}
+.install code{white-space:nowrap}
+.install .cmd+p{margin-top:20px}
+
+.intro{padding-block:6px 24px}
+.intro p{max-width:44em;text-wrap:balance;color:var(--soft);margin-top:12px}
+.frieze{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:0 24px;margin-inline:var(--gap)}
+.hero{margin-bottom:56px}
+.met{position:relative;margin:8px;box-shadow:0 0 0 8px var(--clay);min-height:clamp(420px,min(calc(100svh - 292px),62vw),820px)}
+.met iframe{position:absolute;inset:0;width:100%;height:100%;border:2px solid var(--glaze);background:var(--panel)}
+.side{display:flex;flex-direction:column}
+.apollo{margin:0}
+.apollo img{display:block;width:100%;height:auto;aspect-ratio:280/270;object-fit:cover;object-position:0 0;border:2px solid var(--glaze)}
+.apollo figcaption{font-size:13px;line-height:1.4;color:var(--soft);margin:7px 0 12px;padding-left:10px}
+.files{padding-top:0}
+.files p{margin-bottom:4px}
+.projects .files{padding-top:4px}
+.hero .met{margin-top:52px}
+.hero .met::before{content:"";position:absolute;left:-8px;right:-8px;bottom:calc(100% + 16px);height:28px;background:url(tongues.svg) 0 0/32px 28px;background-repeat:round no-repeat}
+.hero .side{margin-top:8px}
+@media(max-width:1340px){.sources{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:821px) and (max-height:800px){.met{min-height:clamp(400px,calc(100svh - 292px),820px)}.apollo figcaption{margin-bottom:4px}.apollo img{aspect-ratio:280/150}}
+@media(min-width:821px) and (max-width:1099px){.frieze{grid-template-columns:minmax(0,1fr) 220px}}
+@media(max-width:820px){
+  .frieze{margin:0;display:block}
+  .hero{margin-bottom:36px}
+  .met{height:min(80vw,50svh);min-height:0;margin:0;box-shadow:none;border-bottom:8px solid var(--clay)}
+  .projects .met{border-top:8px solid var(--clay)}
+  .met iframe{border-width:2px 0}
+  .hero .met{margin-top:36px;border-top:8px solid var(--clay)}
+  .hero .met::before{left:0;right:0;bottom:calc(100% + 8px)}
+  .hero .side{margin-top:0}
+  .side{flex-direction:column-reverse;padding:14px calc(var(--gap) - 10px) 0}
+  .apollo{margin:16px 10px 0}
+  .apollo img{width:100%;aspect-ratio:560/430}
+  .apollo figcaption{padding-left:0}
+  .sources{grid-template-columns:minmax(0,1fr);gap:28px}
+  header{gap:12px;flex-wrap:wrap}
+  nav a.opt{display:none}
+  nav{font-size:15px;gap:12px}
+  pre{font-size:13px}
+  .sources pre{font-size:12.5px;padding:14px 10px}
+  .cmd{white-space:pre-wrap;overflow-wrap:anywhere;padding:16px}
+}
+@media(max-width:420px){.name{font-size:20px;gap:6px;min-height:44px}nav{font-size:14px}nav a{padding-block:12px}.name svg{width:32px;height:20px}}
+@media(max-width:379px){.name svg{display:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.sources pre{transition:none}}
+footer{color:#c9bba8;background:var(--glaze) url(tongues.svg) 0 0/32px 28px;background-repeat:round no-repeat;padding-top:28px}
+footer :focus-visible{outline-color:var(--page)}
+.ends{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:32px clamp(40px,7vw,112px);padding-block:56px 48px}
+.mark{display:flex;align-items:center;gap:14px;font:700 38px/1.1 Alegreya,Georgia,serif;color:var(--page)}
+.sign p+p{margin-top:16px;max-width:24em}
+.ends nav{flex-direction:column;gap:0}
+.ends h2{font:700 19px/1.3 Alegreya,Georgia,serif;color:var(--page);margin:0 0 6px}
+.ends nav a{color:#c9bba8;padding-block:9px}
+.ends nav a:hover{color:var(--page)}
+.credits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px clamp(24px,4vw,64px);padding-block:24px 32px;font-size:14px;line-height:1.55;position:relative}
+.credits::before{content:"";position:absolute;top:0;left:var(--gap);right:var(--gap);border-top:1px solid #4a3c31}
+.credits a{color:var(--clay)}
+@media(max-width:820px){.ends{grid-template-columns:1fr 1fr;gap:32px 24px}.sign{grid-column:1/-1}.ends nav a{padding-block:12px;font-size:15px}.credits{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="wrap"><a class="name" href="#top" id="top"><svg  width="40" height="25" viewBox="0 0 64 40" aria-hidden="true"><path d="M5 12Q31 -5 59 10M6 24L1 23M58 24q4 1 4 7" fill="none" stroke="#17120f" stroke-width="3" stroke-linecap="round"/><path d="M6 24Q32 6 58 24Q32 42 6 24Z" fill="#fff" stroke="#17120f" stroke-width="2"/><circle cx="32" cy="24" r="11" fill="#17120f"/><circle cx="32" cy="24" r="7" fill="#d9804a"/><circle cx="32" cy="24" r="3" fill="#17120f"/></svg>Kassandra</a>
+<nav aria-label="Main"><a class="opt" href="#files">The files</a><a href="#projects">Real projects</a><a href="#install">Install</a><a href="https://github.com/HgSlv/kassandra">GitHub</a></nav></header>
+<main>
+<div class="wrap intro"><h1>Put one Mermaid diagram inside another</h1>
+<p>Keep writing plain Mermaid. Name a file after a box, and that box opens to show the file’s diagram. Kassandra builds them into one SVG you can open in a browser.</p></div>
+<div class="frieze hero">
+
+<div class="met"><iframe name="shop" src="shop.svg" title="Demo: an online shop as zoomable diagrams"></iframe></div>
+<div class="side"><figure class="apollo"><img src="apollo.webp" width="560" height="702" alt="Red-figure painting of Apollo, crowned with laurel, holding a kithara beside a palm tree"><figcaption>Apollo gave Kassandra the gift of prophecy.</figcaption></figure><div class="files"><p>Click Checkout, or pick a file.</p>
+<ul><li><a target="shop" href="shop.svg#">shop.mmd</a>
+<ul><li><a target="shop" href="shop.svg#diagram-storefront">storefront.mmd</a></li>
+<li><a target="shop" href="shop.svg#diagram-checkout">checkout.mmd</a>
+<ul><li><a target="shop" href="shop.svg#diagram-payment">payment.mmd</a>
+<ul><li><a target="shop" href="shop.svg#diagram-bank">bank.mmd</a></li></ul></li></ul></li>
+<li><a target="shop" href="shop.svg#diagram-warehouse">warehouse.mmd</a></li></ul></li></ul>
+<a class="full" href="shop.svg">Open full screen</a></div></div>
+
+</div>
+<section class="wrap" id="files"><h2>The shop is six Mermaid files</h2>
+<p>A box links to a file when their names match. There is nothing else to set up.</p>
+<div class="sources">
+<div id="src-shop"><h3>shop.mmd</h3><pre tabindex="0">flowchart LR
+  Login --&gt; Checkout
+  <a href="#src-storefront">Storefront</a> --&gt; <a href="#src-checkout">Checkout</a>
+  Vouchers --&gt; Checkout
+  Checkout --&gt; Email[Order email]
+  Checkout --&gt; <a href="#src-warehouse">Warehouse</a>
+  Checkout --&gt; Invoices</pre></div>
+<div id="src-storefront"><h3>storefront.mmd</h3><pre tabindex="0">flowchart LR
+  Search --&gt; page[Product page] --&gt; Basket
+  Search --&gt; Offers --&gt; page</pre></div>
+<div id="src-checkout"><h3>checkout.mmd</h3><pre tabindex="0">flowchart LR
+  Address --&gt; <a href="#src-payment">Payment</a> --&gt; paid{Paid?}
+  paid -- yes --&gt; done[Order placed]
+  paid -- no --&gt; Payment</pre></div>
+<div id="src-payment"><h3>payment.mmd</h3><pre tabindex="0">sequenceDiagram
+  participant Shop
+  participant <a href="#src-bank">Bank</a>
+  Shop-&gt;&gt;Bank: Charge 42 euros
+  Bank--&gt;&gt;Shop: Approved</pre></div>
+<div id="src-bank"><h3>bank.mmd</h3><pre tabindex="0">stateDiagram-v2
+  direction LR
+  [*] --&gt; Received
+  Received --&gt; Checked: card is valid
+  Checked --&gt; Approved: enough money
+  Checked --&gt; Declined: not enough</pre></div>
+<div id="src-warehouse"><h3>warehouse.mmd</h3><pre tabindex="0">flowchart LR
+  Pick --&gt; Pack --&gt; Label --&gt; Ship</pre></div>
+</div>
+<pre class="cmd" tabindex="0">./bin/run.js build ./shop -o shop.svg -r shop</pre>
+</section>
+<section class="projects" id="projects"><div class="wrap head"><h2>Diagrams from real projects</h2>
+<p>These teams wrote their diagrams for their own docs. The files are unchanged. Use the back arrow to reach the menu Kassandra made from them.</p></div>
+<div class="frieze">
+<div class="met"><iframe name="real" src="real/openebs__mayastor/presentation.svg#diagram-high-level-overview" title="Demo: diagrams from a real project" loading="lazy"></iframe></div>
+<div class="side"><div class="files"><ul>
+<li><a target="real" href="real/openebs__mayastor/presentation.svg#diagram-high-level-overview">OpenEBS Mayastor<span>Storage engine, 12 diagrams</span></a><a class="full" href="real/openebs__mayastor/presentation.svg" aria-label="Open OpenEBS Mayastor full screen">Full screen</a></li>
+<li><a target="real" href="real/microsoft__semantic-kernel/presentation.svg#diagram-agent-design">Semantic Kernel<span>AI toolkit, 22 diagrams</span></a><a class="full" href="real/microsoft__semantic-kernel/presentation.svg" aria-label="Open Semantic Kernel full screen">Full screen</a></li>
+<li><a target="real" href="real/apache__arrow-adbc/presentation.svg#diagram-adbcquadrants">Apache Arrow ADBC<span>Database access, 6 diagrams</span></a><a class="full" href="real/apache__arrow-adbc/presentation.svg" aria-label="Open Apache Arrow ADBC full screen">Full screen</a></li>
+</ul></div></div></div></section>
+<section class="wrap install" id="install"><h2>Make your own</h2>
+<p>You need Node.js. Put your <code>.mmd</code> files in a folder and name the first one <code>main.mmd</code>.</p>
+<pre class="cmd" tabindex="0">git clone https://github.com/HgSlv/kassandra.git
+cd kassandra
+npm install
+npm run build
+./bin/run.js build ./my-diagrams -o my.svg -r main</pre>
+<p>If Chrome cannot start its sandbox, as on recent Ubuntu, add <code>-p puppeteer-config.json</code> to the last command. That runs Chrome without the sandbox.</p>
+<p>The SVG it builds has no JavaScript and needs no server. Tested in Chrome.</p></section>
+</main>
+<footer><div class="wrap ends">
+<div class="sign"><p class="mark"><svg  width="64" height="40" viewBox="0 0 64 40" aria-hidden="true"><path d="M5 12Q31 -5 59 10M6 24L1 23M58 24q4 1 4 7" fill="none" stroke="#fbf8f2" stroke-width="3" stroke-linecap="round"/><path d="M6 24Q32 6 58 24Q32 42 6 24Z" fill="#fff" stroke="#17120f" stroke-width="2"/><circle cx="32" cy="24" r="11" fill="#17120f"/><circle cx="32" cy="24" r="7" fill="#d9804a"/><circle cx="32" cy="24" r="3" fill="#17120f"/></svg>Kassandra</p><p>Named after Kassandra, who saw what was coming and was not believed.</p></div>
+<nav aria-label="On this page"><h2>On this page</h2><a href="#top">The shop demo</a><a href="#files">The files</a><a href="#projects">Real projects</a><a href="#install">Install</a></nav>
+<nav aria-label="On GitHub"><h2>On GitHub</h2><a href="https://github.com/HgSlv/kassandra">Source code</a><a href="https://github.com/HgSlv/kassandra#linking-diagrams">How linking works</a><a href="https://github.com/HgSlv/kassandra/issues">Report a problem</a><a href="https://github.com/HgSlv/kassandra/blob/main/LICENSE">MIT license</a></nav>
+</div><div class="wrap credits">
+<p>Project diagrams keep their own licenses: <a href="https://github.com/openebs/mayastor">Mayastor</a> and <a href="https://github.com/apache/arrow-adbc">Arrow ADBC</a> Apache 2.0, <a href="https://github.com/microsoft/semantic-kernel">Semantic Kernel</a> MIT.</p>
+<p>Painting: Apollo with laurel and kithara, detail of a terracotta lekythos attributed to the Nikon Painter, about 460–450 BC. <a href="https://www.metmuseum.org/art/collection/search/254795">The Metropolitan Museum of Art</a>, 53.224, public domain.</p>
+</div></footer>
+</body>
+</html>
