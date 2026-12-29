@@ -16,7 +16,7 @@ const layerImports = (layer, forbiddenRegex, allowed) => ({
 });
 
 export default tseslint.config(
-  { ignores: ['dist/', 'node_modules/', '.kassandra-temp/', 'test/fixtures/', 'bin/'] },
+  { ignores: ['dist/', 'node_modules/', 'test/fixtures/', 'bin/'] },
   {
     linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: 'error' }
   },

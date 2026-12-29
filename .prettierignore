@@ -1,6 +1,5 @@
 dist/
 node_modules/
-.kassandra-temp/
 test/fixtures/
 package-lock.json
 *.svg

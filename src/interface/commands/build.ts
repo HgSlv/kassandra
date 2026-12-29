@@ -1,4 +1,5 @@
 import { Command, Flags, Args } from '@oclif/core';
+import * as os from 'os';
 import * as path from 'path';
 import * as fs from 'fs-extra';
 import { BuildPresentation } from '../../application';
@@ -44,12 +45,11 @@ export default class Build extends Command {
     const { args, flags } = await this.parse(Build);
     const inputDir = path.resolve(args.input);
     const outputFile = path.resolve(flags.output);
-    const tempDir = path.join(process.cwd(), '.kassandra-temp');
-
     const puppeteerConfig = await readPuppeteerConfig(flags['puppeteer-config']);
 
     this.log(`Building interactive SVG from ${inputDir}...`);
 
+    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'kassandra-build-'));
     let session: MermaidSession | undefined;
     try {
       session = await MermaidSession.open(tempDir, { puppeteerConfig });
@@ -69,9 +69,7 @@ export default class Build extends Command {
       this.error(`Build failed: ${errorMessage(error)}`);
     } finally {
       await session?.close();
-      if (await fs.pathExists(tempDir)) {
-        await fs.remove(tempDir);
-      }
+      await fs.remove(tempDir);
     }
   }
 }
