@@ -1,0 +1,4 @@
+flowchart LR
+  Address --> Payment --> paid{Paid?}
+  paid -- yes --> done[Order placed]
+  paid -- no --> Payment
