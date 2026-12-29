@@ -133,6 +133,21 @@ A diagram linked from several nodes is drawn inside each of them, but the camera
 Warning: diagram "auth" is linked from 2 nodes (main/Client, main/auth); zooming goes to the first placement
 ```
 
+## Layout
+
+Mermaid's ELK layout can untangle arrows or stack a wide flowchart more readably. It is off by default. To try it on one flowchart, put this at the top of its `.mmd` file:
+
+```yaml
+---
+config:
+  layout: elk
+---
+```
+
+If the file already starts with a `---` block, add the lines between the dashes to that block (under its `config:` key if it has one); a second block is a parse error.
+
+Compare the result before keeping it. ELK can reorder boxes, even reversing numbered steps, and it repeats a subgraph and its boxes if the subgraph's ID is declared more than once.
+
 ## Development
 
 ```bash
