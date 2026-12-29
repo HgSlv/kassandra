@@ -159,6 +159,15 @@ This builds the `test-diagrams` presentation, serves it at `http://localhost:300
 
 The script passes `-p puppeteer-config.json` (Chrome without its sandbox, for restricted Linux hosts). To use another input directory, port or output file, run the entry directly, e.g. `npx tsx watch src/interface/dev/main.ts ./my-diagrams -r main --port 3001 -o final.svg`.
 
+## Kassandra on itself
+
+`docs/architecture` maps how the files in `src/` import each other, one diagram per folder. It is generated, so change the code rather than the `.mmd` files, then rebuild:
+
+```bash
+npm run map
+./bin/run.js build ./docs/architecture -o docs/architecture.svg -r kassandra -p puppeteer-config.json
+```
+
 ## How it Works
 
 Kassandra renders your Mermaid diagrams headlessly, parses the resulting SVGs, and calculates the exact bounding boxes of your nodes. It then places a copy of each child diagram, scaled down on its own white backdrop, inside every parent node that links to it. Zoomed out, that copy is transparent and ignores the mouse, so the node shows its own label (the middle node of `test-diagrams` reads "auth"). When you click the node, the URL hash changes (e.g., `#diagram-auth`), triggering CSS `:target` and `:has(:target)` selectors: the single camera translates and scales the whole presentation until the child fills the window, and as it flies the child diagram fades in over the node (its parents stay drawn, so deeper levels nest like a Zoomquilt, and the child's own links become clickable). Reset View flies back to the root while the child fades out quickly, so the node's label shows again. The camera works in a fixed 1200x800 design space that the SVG declares as its `viewBox`, so the browser scales the whole presentation uniformly to any window size or aspect ratio.

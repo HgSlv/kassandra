@@ -20,6 +20,7 @@
     "test": "tsx --test \"test/**/*.test.ts\"",
     "test:e2e": "KASSANDRA_E2E=1 tsx --test \"test/**/*.e2e.test.ts\"",
     "smoke": "bash scripts/smoke.sh",
+    "map": "node scripts/map-source.js",
     "lint": "eslint --max-warnings 0 .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
