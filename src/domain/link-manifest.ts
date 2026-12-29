@@ -26,6 +26,9 @@ export class ManifestError extends Error {
   }
 }
 
+/** Holds a skipped link's place, so problems name the others by their index in the file; JSON cannot contain it. */
+const SKIPPED_LINK = undefined;
+
 const MANIFEST_KEYS = ['links'];
 const LINK_KEYS: readonly (keyof ManifestLink)[] = ['diagram', 'node', 'target'];
 
@@ -58,31 +61,28 @@ function readLink(entry: unknown, where: string, problems: string[]): ManifestLi
 }
 
 /**
- * Removes the links whose diagram or target is one of `unavailableNames`, leaving everything else for
- * validation untouched. Returns the manifest without them and one note per removed link.
+ * Skips the links whose diagram or target is one of `unavailableNames`, leaving everything else for
+ * validation untouched. Returns the manifest without them and one note per skipped link.
  */
-export function dropManifestLinksTo(
+export function skipManifestLinksTo(
   raw: unknown,
   unavailableNames: ReadonlySet<string>
-): { manifest: unknown; dropped: string[] } {
+): { manifest: unknown; skipped: string[] } {
   if (!isRecord(raw) || !Array.isArray(raw.links) || unavailableNames.size === 0) {
-    return { manifest: raw, dropped: [] };
+    return { manifest: raw, skipped: [] };
   }
 
-  const dropped: string[] = [];
-  const kept: unknown[] = [];
-  raw.links.forEach((entry: unknown, entryIndex: number) => {
+  const skipped: string[] = [];
+  const links = raw.links.map((entry: unknown, entryIndex: number) => {
     const names = isRecord(entry) ? [entry.diagram, entry.target] : [];
     const unavailable = names.find((name): name is string => typeof name === 'string' && unavailableNames.has(name));
-    if (unavailable === undefined) {
-      kept.push(entry);
-    } else {
-      dropped.push(
-        `${LINK_MANIFEST_FILE} links[${entryIndex}] was skipped: diagram "${unavailable}" could not be rendered`
-      );
-    }
+    if (unavailable === undefined) return entry;
+    skipped.push(
+      `${LINK_MANIFEST_FILE} links[${entryIndex}] was skipped: diagram "${unavailable}" could not be rendered`
+    );
+    return SKIPPED_LINK;
   });
-  return { manifest: { ...raw, links: kept }, dropped };
+  return { manifest: { ...raw, links }, skipped };
 }
 
 /** Nodes with a label equal to `nodeText`, else nodes whose label matches it by normalized name. */
@@ -125,6 +125,7 @@ export function resolveLinkManifest(raw: unknown, diagrams: readonly Diagram[]):
   const linkedBy = new Map<string, Map<number, number>>();
 
   entries.forEach((entry, entryIndex) => {
+    if (entry === SKIPPED_LINK) return;
     const where = `${LINK_MANIFEST_FILE} links[${entryIndex}]`;
     const link = readLink(entry, where, problems);
     if (!link) return;

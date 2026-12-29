@@ -1,7 +1,6 @@
 import {
   buildOverviewSource,
   diagramNames,
-  dropManifestLinksTo,
   ExplicitLinks,
   findRepeatedLinks,
   findUnlinkedDiagrams,
@@ -10,7 +9,8 @@ import {
   PresentationPlan,
   RepeatedLink,
   resolveLinkManifest,
-  selectOverviewMembers
+  selectOverviewMembers,
+  skipManifestLinksTo
 } from '../domain';
 import {
   BuildProgress,
@@ -68,7 +68,7 @@ export class BuildPresentation<TParsed extends ParsedDiagrams> {
     if (rootFailure) {
       throw new Error(`Root diagram "${rootFailure.name}" could not be rendered: ${firstLine(rootFailure.message)}`);
     }
-    const { manifest, dropped: droppedManifestLinks } = dropManifestLinksTo(
+    const { manifest, skipped: skippedManifestLinks } = skipManifestLinksTo(
       rawManifest,
       new Set(failures.map((failure) => failure.name))
     );
@@ -92,7 +92,7 @@ export class BuildPresentation<TParsed extends ParsedDiagrams> {
       ...failures.map(
         ({ name, message }) => `diagram "${name}" could not be rendered and was skipped: ${firstLine(message)}`
       ),
-      ...droppedManifestLinks,
+      ...skippedManifestLinks,
       ...overviewWarnings,
       ...findUnlinkedDiagrams(parsed.diagrams, plan).map(
         (name) => `diagram "${name}" is not linked from any node and will not be reachable`

@@ -112,6 +112,21 @@ describe('a diagram that fails to render', () => {
     );
   });
 
+  it('numbers a manifest problem by its place in the file when an earlier link was skipped', async () => {
+    await assert.rejects(
+      build(
+        { login: 'bad' },
+        {
+          links: [
+            { diagram: 'main', node: 'Login', target: 'login' },
+            { diagram: 'main', node: 'Database', target: 'pay' }
+          ]
+        }
+      ),
+      /^ManifestError: kassandra\.json links\[1\]: node "Database" not found/
+    );
+  });
+
   it('fails the build naming the root when the root is the one that failed', async () => {
     await assert.rejects(build({ main: 'Parse error on line 3\nExpecting X' }), {
       message: 'Root diagram "main" could not be rendered: Parse error on line 3'
