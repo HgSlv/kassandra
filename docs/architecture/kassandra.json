@@ -21,6 +21,41 @@
       "target": "interface"
     },
     {
+      "diagram": "domain",
+      "node": "geometry",
+      "target": "domain-geometry"
+    },
+    {
+      "diagram": "domain",
+      "node": "linking",
+      "target": "domain-linking"
+    },
+    {
+      "diagram": "domain",
+      "node": "planning",
+      "target": "domain-planning"
+    },
+    {
+      "diagram": "infrastructure",
+      "node": "emitting",
+      "target": "infrastructure-emitting"
+    },
+    {
+      "diagram": "infrastructure",
+      "node": "filesystem",
+      "target": "infrastructure-filesystem"
+    },
+    {
+      "diagram": "infrastructure",
+      "node": "parsing",
+      "target": "infrastructure-parsing"
+    },
+    {
+      "diagram": "infrastructure",
+      "node": "rendering",
+      "target": "infrastructure-rendering"
+    },
+    {
       "diagram": "interface",
       "node": "commands",
       "target": "interface-commands"

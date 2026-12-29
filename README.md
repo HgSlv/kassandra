@@ -161,7 +161,7 @@ The script passes `-p puppeteer-config.json` (Chrome without its sandbox, for re
 
 ## Kassandra on itself
 
-`docs/architecture` maps how the files in `src/` import each other, one diagram per folder. It is generated, so change the code rather than the `.mmd` files, then rebuild:
+`docs/architecture` maps how the files in `src/` import each other, one diagram per folder. It is generated, so change the code rather than the `.mmd` files, then rebuild. `npm run map` fails when a folder has more than 7 boxes, and `npm run check` runs it:
 
 ```bash
 npm run map

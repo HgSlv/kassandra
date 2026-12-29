@@ -8,6 +8,8 @@ const repoDir = path.join(__dirname, '..');
 const srcDir = path.join(repoDir, 'src');
 const outDir = path.join(repoDir, 'docs', 'architecture');
 const ROOT_NAME = 'kassandra';
+/** People can only hold a few models in mind at a time, so a folder that outgrows this needs grouping. */
+const MAX_BOXES_PER_DIAGRAM = 7;
 
 const files = fs
   .readdirSync(srcDir, { recursive: true })
@@ -59,9 +61,13 @@ for (const file of fs.readdirSync(outDir)) {
 }
 
 const links = [];
+const crowdedFolders = [];
 for (const folder of folders) {
   const diagram = diagramName(folder);
   const children = [...new Set(files.map((file) => childOf(folder, file)).filter(Boolean))].sort();
+  if (children.length > MAX_BOXES_PER_DIAGRAM) {
+    crowdedFolders.push(`${path.relative(repoDir, folder)} has ${children.length} boxes`);
+  }
   const arrows = new Set();
   for (const [from, to] of imports) {
     const [source, target] = [childOf(folder, from), childOf(folder, to)];
@@ -83,3 +89,9 @@ for (const folder of folders) {
 fs.writeFileSync(path.join(outDir, 'kassandra.json'), `${JSON.stringify({ links }, null, 2)}\n`);
 
 console.log(`Mapped ${files.length} files and ${imports.length} imports into ${folders.length} diagrams.`);
+if (crowdedFolders.length > 0) {
+  console.error(
+    `More than ${MAX_BOXES_PER_DIAGRAM} boxes in one diagram; group the files: ${crowdedFolders.join(', ')}`
+  );
+  process.exitCode = 1;
+}
