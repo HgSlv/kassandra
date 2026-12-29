@@ -4,7 +4,7 @@ import type { Browser, Page } from 'puppeteer';
 import {
   Bounds,
   CHILD_CAMERA_FIT_PADDING,
-  CHROME_BAND_HEIGHT,
+  NAV_BAND_HEIGHT,
   Diagram,
   DESIGN_VIEWPORT,
   planPresentation,
@@ -86,21 +86,21 @@ export async function isScrollLocked(page: Page): Promise<boolean> {
 }
 
 /**
- * Centre offset of `box` from the centre of the fit area (the design space below the chrome band,
+ * Centre offset of `box` from the centre of the fit area (the design space below the nav band,
  * scaled by `designScale` and centred in the window), as a fraction of the window size per axis.
  */
 export function centreOffset(box: Box, size: WindowSize): { x: number; y: number } {
-  const areaCentreY = size.height / 2 + (CHROME_BAND_HEIGHT / 2) * designScale(size);
+  const areaCentreY = size.height / 2 + (NAV_BAND_HEIGHT / 2) * designScale(size);
   return {
     x: (box.x + box.width / 2 - size.width / 2) / size.width,
     y: (box.y + box.height / 2 - areaCentreY) / size.height
   };
 }
 
-/** Screen y of the bottom of the chrome band: no diagram may start above it. */
+/** Screen y of the bottom of the nav band: no diagram may start above it. */
 export function bandBottom(size: WindowSize): number {
   const scale = designScale(size);
-  return (size.height - DESIGN_VIEWPORT.height * scale) / 2 + CHROME_BAND_HEIGHT * scale;
+  return (size.height - DESIGN_VIEWPORT.height * scale) / 2 + NAV_BAND_HEIGHT * scale;
 }
 
 export function isInside(box: Box, size: WindowSize): boolean {
@@ -423,7 +423,7 @@ export async function resetButtonCentre(page: Page): Promise<{ x: number; y: num
 /**
  * Fraction of the design area the box spans along its limiting dimension: the larger of its
  * width over the design area's on-screen width and its height over the on-screen height. The
- * design area is the 1200x800 design space without the chrome band, scaled by `designScale`
+ * design area is the 1200x800 design space without the nav band, scaled by `designScale`
  * (the whole window below the band at 1200x800, letterboxed otherwise): the camera fits targets
  * into it and cannot depend on the window aspect.
  */
@@ -431,7 +431,7 @@ export function designAreaFill(box: Box, size: WindowSize): number {
   const scale = designScale(size);
   return Math.max(
     box.width / (DESIGN_VIEWPORT.width * scale),
-    box.height / ((DESIGN_VIEWPORT.height - CHROME_BAND_HEIGHT) * scale)
+    box.height / ((DESIGN_VIEWPORT.height - NAV_BAND_HEIGHT) * scale)
   );
 }
 
@@ -449,7 +449,7 @@ export function evaluateRootView(box: Box | null, size: WindowSize, rootAtDesign
   if (box.y < bandBottom(size) - 0.5)
     failures.push({
       check: 'inside',
-      detail: `${boxText(box)} starts above the chrome band (${bandBottom(size).toFixed(1)})`
+      detail: `${boxText(box)} starts above the nav band (${bandBottom(size).toFixed(1)})`
     });
   const offset = centreOffset(box, size);
   if (Math.abs(offset.x) > ROOT_CENTRE_TOLERANCE || Math.abs(offset.y) > ROOT_CENTRE_TOLERANCE) {
@@ -483,7 +483,7 @@ export function evaluateTargetView(box: Box | null, size: WindowSize): Failure[]
   if (box.y < bandBottom(size) - 0.5)
     failures.push({
       check: 'inside',
-      detail: `${boxText(box)} starts above the chrome band (${bandBottom(size).toFixed(1)})`
+      detail: `${boxText(box)} starts above the nav band (${bandBottom(size).toFixed(1)})`
     });
   const offset = centreOffset(box, size);
   if (Math.abs(offset.x) > TARGET_CENTRE_TOLERANCE || Math.abs(offset.y) > TARGET_CENTRE_TOLERANCE) {

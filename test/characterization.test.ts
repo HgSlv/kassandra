@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { BuildPresentation, DiagramEntry, DiagramRenderer, PresentationWriter, RenderResult } from '../src/application';
 import {
-  CHROME_BAND_HEIGHT,
+  NAV_BAND_HEIGHT,
   DESIGN_VIEWPORT,
   Link,
   MAX_ROOT_ZOOM,
@@ -157,7 +157,7 @@ describe('presentation svg nesting and reset button', () => {
   }
 });
 
-describe('presentation svg chrome band and navigation pill', () => {
+describe('presentation svg nav band and navigation pill', () => {
   for (const [setName, diagramSet] of Object.entries(diagramSets)) {
     it(`centres the pill of ${setName} in the band and fits the root view below it`, async () => {
       const svg = await compile(setName, diagramSet);
@@ -166,7 +166,7 @@ describe('presentation svg chrome band and navigation pill', () => {
       );
       assert.ok(pill, 'the first pill is in the output');
       const [pillY, pillHeight] = [Number(pill[1]), Number(pill[2])];
-      assert.equal(pillY + pillHeight + pillY, CHROME_BAND_HEIGHT, 'the pill is centred in the chrome band');
+      assert.equal(pillY + pillHeight + pillY, NAV_BAND_HEIGHT, 'the pill is centred in the nav band');
 
       const rootId = toDiagramTargetId(diagramSet.root);
       const viewBox = svg.match(new RegExp(`<svg id="${rootId}"[^>]*? viewBox="([^"]+)"`));
@@ -175,12 +175,12 @@ describe('presentation svg chrome band and navigation pill', () => {
       const [, , width, height] = viewBox[1].split(' ').map(Number);
       const [left, top, scale] = camera.slice(1).map(Number);
       // The root <svg> draws its viewBox origin at the world origin.
-      assert.ok(top >= CHROME_BAND_HEIGHT - 1e-6, `the root view starts at ${top}, below the band`);
+      assert.ok(top >= NAV_BAND_HEIGHT - 1e-6, `the root view starts at ${top}, below the band`);
       assert.ok(top + scale * height <= DESIGN_VIEWPORT.height + 1e-6, 'the root view ends inside the design space');
       assert.ok(left >= 0 && left + scale * width <= DESIGN_VIEWPORT.width + 1e-6, 'the root view fits the width');
       const fill = Math.max(
         (scale * width) / DESIGN_VIEWPORT.width,
-        (scale * height) / (DESIGN_VIEWPORT.height - CHROME_BAND_HEIGHT)
+        (scale * height) / (DESIGN_VIEWPORT.height - NAV_BAND_HEIGHT)
       );
       assert.ok(scale === MAX_ROOT_ZOOM || fill > 0.9, `the root fills ${fill} of the view along its limiting side`);
     });

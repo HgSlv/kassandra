@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { PresentationPlan } from '../src/domain';
-import { buildTrail, CRUMB_SEPARATOR, ELLIPSIS, fitTrail, TrailEntry } from '../src/infrastructure/nav-trail';
+import { buildTrail, CRUMB_SEPARATOR, ELLIPSIS, fitTrail, TrailEntry } from '../src/infrastructure/breadcrumb-trail';
 
 const planOf = (chain: readonly string[]): Pick<PresentationPlan, 'rootName' | 'links' | 'cameraRules'> => ({
   rootName: chain[0],
@@ -11,7 +11,7 @@ const planOf = (chain: readonly string[]): Pick<PresentationPlan, 'rootName' | '
   cameraRules: chain.slice(1).map((diagramName) => ({
     targetId: `diagram-${diagramName}`,
     diagramName,
-    frame: { x: 0, y: 0, width: 1, height: 1, scale: 1 },
+    view: { x: 0, y: 0, width: 1, height: 1, scale: 1 },
     framedBounds: { x: 0, y: 0, width: 1, height: 1 }
   })) as unknown as PresentationPlan['cameraRules']
 });

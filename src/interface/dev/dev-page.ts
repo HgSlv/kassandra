@@ -1,4 +1,4 @@
-import { FONT, GROUND } from '../../infrastructure/diagram-palette';
+import { FONT, GROUND } from '../../infrastructure/theme';
 
 /** The dev page: the live presentation plus the reload client. The presentation SVG itself stays script-free. */
 export const devPageHtml = `<!DOCTYPE html>

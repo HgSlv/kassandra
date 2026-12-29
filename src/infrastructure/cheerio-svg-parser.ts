@@ -18,7 +18,7 @@ import {
   parseViewBox,
   ShapeData
 } from '../domain';
-import { renameDiagramIdPrefix } from './svg-id-rename';
+import { renameDiagramIdPrefix } from './rename-diagram-id-prefix';
 
 /** A parsed diagram document: its cheerio root, `<svg>` element and node elements by index. */
 export interface DiagramDocument {

@@ -1,4 +1,4 @@
-import { CameraRule, CHROME_BAND_HEIGHT, DESIGN_VIEWPORT, PresentationPlan } from '../domain';
+import { CameraRule, NAV_BAND_HEIGHT, DESIGN_VIEWPORT, PresentationPlan } from '../domain';
 import {
   ACCENT,
   ACCENT_TINT,
@@ -9,19 +9,19 @@ import {
   NAV_SEPARATOR,
   NAV_TEXT,
   NAV_TEXT_MUTED
-} from './diagram-palette';
+} from './theme';
 import { escapeXml } from './escape-xml';
-import { buildTrail, CRUMB_SEPARATOR, Crumb, ELLIPSIS, fitTrail } from './nav-trail';
+import { buildTrail, CRUMB_SEPARATOR, Crumb, ELLIPSIS, fitTrail } from './breadcrumb-trail';
 
 const NAV_FONT_SIZE = 15;
 
 /**
- * The navigation bar: a pill in the top-left corner of the design space, centred in the chrome band
+ * The navigation bar: a pill in the top-left corner of the design space, centred in the nav band
  * the cameras keep clear, holding a back button and the title. The design space stays at the top of
  * the window except on tall windows.
  */
 const NAV_HEIGHT = 40;
-const NAV_MARGIN = (CHROME_BAND_HEIGHT - NAV_HEIGHT) / 2;
+const NAV_MARGIN = (NAV_BAND_HEIGHT - NAV_HEIGHT) / 2;
 const NAV_BAR = {
   x: NAV_MARGIN,
   y: NAV_MARGIN,

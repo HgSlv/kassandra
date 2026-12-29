@@ -7,26 +7,26 @@ import {
   ChildWrapperTransform,
   DESIGN_FIT_AREA,
   DESIGN_VIEWPORT,
-  Frame,
+  CameraView,
   PlanStep,
   PresentationPlan
 } from '../domain';
-import { ACCENT, GROUND } from './diagram-palette';
+import { ACCENT, GROUND } from './theme';
 import { escapeXml } from './escape-xml';
-import { navCss, navMarkup } from './nav-pill';
+import { navCss, navMarkup } from './navigation-bar';
 import { CheerioParsedDiagrams, DiagramDocument } from './cheerio-svg-parser';
 
-const formatCameraTransform = (frame: Frame): string => {
-  const translation = cameraTranslation(frame, DESIGN_FIT_AREA);
-  return `translate(${translation.x}px, ${translation.y}px) scale(${frame.scale})`;
+const formatCameraTransform = (view: CameraView): string => {
+  const translation = cameraTranslation(view, DESIGN_FIT_AREA);
+  return `translate(${translation.x}px, ${translation.y}px) scale(${view.scale})`;
 };
 
 const formatWrapperTransform = ({ translate, scale, contentOffset }: ChildWrapperTransform): string =>
   `translate(${translate.x}, ${translate.y}) scale(${scale}) translate(${contentOffset.x}, ${contentOffset.y})`;
 
-const cameraRuleCss = ({ targetId, frame }: CameraRule): string => `
+const cameraRuleCss = ({ targetId, view }: CameraRule): string => `
           #master-svg:has(#${targetId}:target) #camera {
-            transform: ${formatCameraTransform(frame)};
+            transform: ${formatCameraTransform(view)};
           }
         `;
 

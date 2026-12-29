@@ -4,6 +4,6 @@ export * from './error-message';
 export * from './fs-diagram-source';
 export * from './fs-link-manifest-source';
 export * from './fs-presentation-writer';
-export * from './mermaid-renderer';
-export * from './puppeteer-config';
+export * from './mermaid-session';
+export * from './read-puppeteer-config';
 export * from './svg-presentation-emitter';

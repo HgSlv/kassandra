@@ -1,7 +1,7 @@
 import { Bounds } from './bounds';
 import { CameraPlanner, ChildWrapperTransform, WorldTransform } from './camera-planner';
 import { Diagram, diagramCatalog, diagramNames } from './diagram';
-import { Frame } from './frame';
+import { CameraView } from './camera-view';
 import { ExplicitLinks, Link } from './link';
 import { LinkResolver } from './link-resolver';
 
@@ -32,15 +32,15 @@ export interface ChildWrapperStep {
 export type PlanStep = AnchorStep | ChildWrapperStep;
 
 /**
- * The camera frame to use while the diagram with `targetId` is the URL target. It frames the
+ * The camera view to use while the diagram with `targetId` is the URL target. It frames the
  * diagram's first copy in document order, the element `:target` matches.
  */
 export interface CameraRule {
   readonly targetId: string;
   /** The diagram the camera zooms to, for the title shown while it is the target. */
   readonly diagramName: string;
-  readonly frame: Frame;
-  /** The bounds the frame fits, in the target diagram's own coordinates. */
+  readonly view: CameraView;
+  /** The bounds the view fits, in the target diagram's own coordinates. */
   readonly framedBounds: Bounds;
 }
 
@@ -51,7 +51,7 @@ export interface PresentationPlan {
   readonly links: readonly Link[];
   readonly steps: readonly PlanStep[];
   readonly cameraRules: readonly CameraRule[];
-  readonly rootCamera: Frame;
+  readonly rootCamera: CameraView;
 }
 
 /**
@@ -124,7 +124,7 @@ export function planPresentation(
         cameraRules.push({
           targetId,
           diagramName: childName,
-          ...camera.targetFrame(childDiagram, placement.childWorld, childHasChildren)
+          ...camera.targetView(childDiagram, placement.childWorld, childHasChildren)
         });
       }
     }
@@ -138,7 +138,7 @@ export function planPresentation(
     links,
     steps,
     cameraRules,
-    rootCamera: camera.rootFrame(rootDiagram)
+    rootCamera: camera.rootView(rootDiagram)
   };
 }
 

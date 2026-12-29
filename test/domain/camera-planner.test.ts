@@ -4,7 +4,7 @@ import {
   CameraPlanner,
   cameraTranslation,
   CHILD_CAMERA_FIT_PADDING,
-  CHROME_BAND_HEIGHT,
+  NAV_BAND_HEIGHT,
   composeWorldTransforms,
   DESIGN_FIT_AREA,
   DESIGN_VIEWPORT,
@@ -84,7 +84,7 @@ describe('world transforms', () => {
   });
 });
 
-describe('CameraPlanner child placement and frame', () => {
+describe('CameraPlanner child placement and view', () => {
   it('fits and centers a leaf child inside the node and frames it', () => {
     const planner = new CameraPlanner();
     const child = square('child', 100);
@@ -100,13 +100,13 @@ describe('CameraPlanner child placement and frame', () => {
     approx(placement.childWorld.scale, 0.9);
     assert.deepEqual(placement.backdrop, child.viewBox);
 
-    const { frame, framedBounds } = planner.targetFrame(child, placement.childWorld, false);
+    const { view, framedBounds } = planner.targetView(child, placement.childWorld, false);
     // world size 90x90 in the 1200x732 area below the 68 band: min(1140/90, 695.4/90); center = (65, 25) + 50*0.9.
     assert.deepEqual(framedBounds, child.contentBounds);
-    approx(frame.scale, (DESIGN_FIT_AREA.height * CHILD_CAMERA_FIT_PADDING) / 90);
-    approx(frame.scale, 695.4 / 90);
-    approx(frame.center.x, 110);
-    approx(frame.center.y, 70);
+    approx(view.scale, (DESIGN_FIT_AREA.height * CHILD_CAMERA_FIT_PADDING) / 90);
+    approx(view.scale, 695.4 / 90);
+    approx(view.center.x, 110);
+    approx(view.center.y, 70);
   });
 
   /**
@@ -127,10 +127,10 @@ describe('CameraPlanner child placement and frame', () => {
     const rootWorld = planner.rootWorld(root);
     assert.deepEqual(rootWorld, { x: -0, y: 70, scale: 1 });
     // The viewBox (0, -70) 1000x1000 lands on (0, 0) 1000x1000: centre (500, 500); scale min(3, 1140/1000, 695.4/1000).
-    const rootFrame = planner.rootFrame(root);
-    approx(rootFrame.center.x, 500);
-    approx(rootFrame.center.y, 500);
-    approx(rootFrame.scale, 695.4 / 1000);
+    const rootView = planner.rootView(root);
+    approx(rootView.center.x, 500);
+    approx(rootView.center.y, 500);
+    approx(rootView.scale, 695.4 / 1000);
 
     // mid in a 200x100 node frame at (400, 250): scale min(200/400, 100/200) * 0.9 = 0.45, so its
     // 180x90 viewBox is centred at offset (10, 5): translate(410, 255) scale(0.45) translate(0, 70).
@@ -167,25 +167,25 @@ describe('CameraPlanner child placement and frame', () => {
 
     // mid has children and no nodes: frames its viewBox, (410, 325) 180x90 in world;
     // scale min(1140/180, 695.4/90) = 1140/180.
-    const midFrame = planner.targetFrame(mid, midPlacement.childWorld, true);
-    assert.deepEqual(midFrame.framedBounds, mid.viewBox);
-    approx(midFrame.frame.center.x, 500);
-    approx(midFrame.frame.center.y, 370);
-    approx(midFrame.frame.scale, 1140 / 180);
+    const midTarget = planner.targetView(mid, midPlacement.childWorld, true);
+    assert.deepEqual(midTarget.framedBounds, mid.viewBox);
+    approx(midTarget.view.center.x, 500);
+    approx(midTarget.view.center.y, 370);
+    approx(midTarget.view.scale, 1140 / 180);
 
     // leaf has no named group and no nodes: frames its viewBox, (479.75, 359.875) 40.5x20.25 in
     // world; scale min(1140/40.5, 695.4/20.25) = 1140/40.5.
-    const leafFrame = planner.targetFrame(leaf, leafPlacement.childWorld, false);
-    assert.deepEqual(leafFrame.framedBounds, leaf.viewBox);
-    approxBounds(worldBounds(leafPlacement.childWorld, leafFrame.framedBounds), {
+    const leafTarget = planner.targetView(leaf, leafPlacement.childWorld, false);
+    assert.deepEqual(leafTarget.framedBounds, leaf.viewBox);
+    approxBounds(worldBounds(leafPlacement.childWorld, leafTarget.framedBounds), {
       x: 479.75,
       y: 359.875,
       width: 40.5,
       height: 20.25
     });
-    approx(leafFrame.frame.center.x, 500);
-    approx(leafFrame.frame.center.y, 370);
-    approx(leafFrame.frame.scale, 1140 / 40.5);
+    approx(leafTarget.view.center.x, 500);
+    approx(leafTarget.view.center.y, 370);
+    approx(leafTarget.view.scale, 1140 / 40.5);
   });
 
   it("clamps the zoom of the target's own coordinates to 10 for leaves and 20 for diagrams with children", () => {
@@ -193,12 +193,12 @@ describe('CameraPlanner child placement and frame', () => {
     const onePixel = { x: 0, y: 0, width: 1, height: 1 };
     const tinyFocus: Diagram = { ...square('tiny', 100), viewBox: onePixel, contentBounds: onePixel };
     const placement = planner.placeChild(linkingNode, square('tiny', 100), rootTransform);
-    approx(planner.targetFrame(tinyFocus, placement.childWorld, false).frame.scale * placement.childWorld.scale, 10);
+    approx(planner.targetView(tinyFocus, placement.childWorld, false).view.scale * placement.childWorld.scale, 10);
 
     const tinyContent: Diagram = { ...square('tiny-parent', 100), viewBox: onePixel, contentBounds: onePixel };
     const parentPlacement = planner.placeChild(linkingNode, square('tiny-parent', 100), rootTransform);
     approx(
-      planner.targetFrame(tinyContent, parentPlacement.childWorld, true).frame.scale * parentPlacement.childWorld.scale,
+      planner.targetView(tinyContent, parentPlacement.childWorld, true).view.scale * parentPlacement.childWorld.scale,
       20
     );
   });
@@ -207,7 +207,7 @@ describe('CameraPlanner child placement and frame', () => {
     const planner = new CameraPlanner();
     const child = square('child', 100);
     const placement = planner.placeChild(linkingNode, child, { x: 0, y: 0, scale: 1000 });
-    assert.equal(planner.targetFrame(child, placement.childWorld, false).frame.scale, 0.2);
+    assert.equal(planner.targetView(child, placement.childWorld, false).view.scale, 0.2);
   });
 });
 
@@ -230,12 +230,12 @@ describe('CameraPlanner framed bounds', () => {
   it('encloses node frames drawn as paths, with or without children', () => {
     const planner = new CameraPlanner();
     for (const hasChildren of [true, false]) {
-      const { frame, framedBounds } = planner.targetFrame(withPathNode, identity, hasChildren);
+      const { view, framedBounds } = planner.targetView(withPathNode, identity, hasChildren);
       assert.deepEqual(framedBounds, { x: 0, y: 0, width: 100, height: 175 });
       // min(1140/100, 695.4/175) = 695.4/175, centred on (50, 87.5).
-      approx(frame.scale, 695.4 / 175);
-      approx(frame.center.x, 50);
-      approx(frame.center.y, 87.5);
+      approx(view.scale, 695.4 / 175);
+      approx(view.center.x, 50);
+      approx(view.center.y, 87.5);
     }
   });
 
@@ -251,87 +251,84 @@ describe('CameraPlanner framed bounds', () => {
       ...diagram('auth', { x: -50, y: -10, width: 450, height: 261 }, { x: 0, y: 0, width: 350, height: 240 }),
       nodes: [participant(0, 'Server', 200, 175), participant(1, 'User', 0, 175), participant(2, 'User', 0, 0)]
     };
-    const { frame, framedBounds } = planner.targetFrame(sequence, identity, false);
+    const { view, framedBounds } = planner.targetView(sequence, identity, false);
     assert.deepEqual(framedBounds, sequence.viewBox);
     // min(1140/450, 695.4/261) = 1140/450, centred on (175, 120.5).
-    approx(frame.scale, 1140 / 450);
-    approx(frame.center.x, 175);
-    approx(frame.center.y, 120.5);
+    approx(view.scale, 1140 / 450);
+    approx(view.center.x, 175);
+    approx(view.center.y, 120.5);
   });
 
-  it('keeps a title above the content shapes inside the frame', () => {
+  it('keeps a title above the content shapes inside the view', () => {
     const titled = diagram('c4', { x: 0, y: -70, width: 400, height: 270 }, { x: 0, y: 0, width: 400, height: 200 });
-    const { framedBounds } = new CameraPlanner().targetFrame(titled, identity, false);
+    const { framedBounds } = new CameraPlanner().targetView(titled, identity, false);
     assert.equal(framedBounds.y, -70);
   });
 });
 
-describe('CameraPlanner root frame', () => {
-  it('fits the root viewBox into the area below the chrome band and centres it there', () => {
+describe('CameraPlanner root view', () => {
+  it('fits the root viewBox into the area below the nav band and centres it there', () => {
     const planner = new CameraPlanner();
     // A 400x300 viewBox: min(1140/400, 695.4/300) = 2.318, under the zoom cap.
     const root = diagram('flow', { x: 0, y: 0, width: 400, height: 300 }, { x: 50, y: 20, width: 300, height: 200 });
-    const frame = planner.rootFrame(root);
-    approx(frame.scale, (DESIGN_FIT_AREA.height * ROOT_CAMERA_FIT_PADDING) / 300);
-    approx(frame.scale, 695.4 / 300);
-    assert.deepEqual(frame.center, { x: 200, y: 150 });
+    const view = planner.rootView(root);
+    approx(view.scale, (DESIGN_FIT_AREA.height * ROOT_CAMERA_FIT_PADDING) / 300);
+    approx(view.scale, 695.4 / 300);
+    assert.deepEqual(view.center, { x: 200, y: 150 });
     // The camera puts that centre in the middle of the area below the band, not of the whole space:
     // the viewBox spans 434 -/+ 150 * scale vertically.
-    const top = cameraTranslation(frame).y;
-    approx(top, 434 - 150 * frame.scale);
-    assert.ok(top >= CHROME_BAND_HEIGHT, 'the root starts below the band');
-    assert.ok(top + 300 * frame.scale <= DESIGN_VIEWPORT.height, 'the root ends inside the space');
+    const top = cameraTranslation(view).y;
+    approx(top, 434 - 150 * view.scale);
+    assert.ok(top >= NAV_BAND_HEIGHT, 'the root starts below the band');
+    assert.ok(top + 300 * view.scale <= DESIGN_VIEWPORT.height, 'the root ends inside the space');
   });
 
   it('offsets the root by its viewBox origin', () => {
     const planner = new CameraPlanner();
     // The root <svg> draws (0, -70) at the world origin: the 120x400 viewBox lands on (0, 0) 120x400.
-    const frame = planner.rootFrame(
+    const view = planner.rootView(
       diagram('flow', { x: 0, y: -70, width: 120, height: 400 }, { x: 0, y: 0, width: 100, height: 50 })
     );
-    approx(frame.center.x, 60);
-    approx(frame.center.y, 200);
-    approx(frame.scale, 695.4 / 400);
+    approx(view.center.x, 60);
+    approx(view.center.y, 200);
+    approx(view.scale, 695.4 / 400);
   });
 
   it('enlarges a small root, up to the root zoom cap, and never below the fit', () => {
     const planner = new CameraPlanner();
-    approx(planner.rootFrame(square('small', 100)).scale, MAX_ROOT_ZOOM);
-    approx(planner.rootFrame(square('mid', 500)).scale, 695.4 / 500);
-    approx(planner.rootFrame(square('large', 1408)).scale, 695.4 / 1408);
+    approx(planner.rootView(square('small', 100)).scale, MAX_ROOT_ZOOM);
+    approx(planner.rootView(square('mid', 500)).scale, 695.4 / 500);
+    approx(planner.rootView(square('large', 1408)).scale, 695.4 / 1408);
   });
 
   it('fits into the injected viewport below the same band', () => {
     const planner = new CameraPlanner({ width: 2000, height: 2000 });
-    approx(
-      planner.rootFrame(square('large', 4000)).scale,
-      ((2000 - CHROME_BAND_HEIGHT) * ROOT_CAMERA_FIT_PADDING) / 4000
-    );
+    approx(planner.rootView(square('large', 4000)).scale, ((2000 - NAV_BAND_HEIGHT) * ROOT_CAMERA_FIT_PADDING) / 4000);
   });
 });
 
-describe('chrome band', () => {
+describe('nav band', () => {
   it('is the strip along the top of the design space that the fit area leaves out', () => {
     assert.deepEqual(fitArea(DESIGN_VIEWPORT), {
       x: 0,
-      y: CHROME_BAND_HEIGHT,
+      y: NAV_BAND_HEIGHT,
       width: 1200,
-      height: 800 - CHROME_BAND_HEIGHT
+      height: 800 - NAV_BAND_HEIGHT
     });
     assert.deepEqual(DESIGN_FIT_AREA, fitArea(DESIGN_VIEWPORT));
   });
 
-  it('keeps every target frame below the band, even one limited by its width', () => {
+  it('keeps every target view below the band, even one limited by its width', () => {
     const planner = new CameraPlanner();
     const wide = diagram('wide', { x: 0, y: 0, width: 4000, height: 100 }, { x: 0, y: 0, width: 4000, height: 100 });
     const tall = diagram('tall', { x: 0, y: 0, width: 100, height: 3000 }, { x: 0, y: 0, width: 100, height: 3000 });
     for (const target of [wide, tall, square('square', 100)]) {
       const identity: WorldTransform = { x: 0, y: 0, scale: 1 };
-      const { frame, framedBounds } = planner.targetFrame(target, identity, false);
-      const { y } = cameraTranslation(frame);
-      const top = y + framedBounds.y * frame.scale;
-      const bottom = top + framedBounds.height * frame.scale;
-      assert.ok(top >= CHROME_BAND_HEIGHT - 1e-9, `${target.name} top ${top} is below the band`);
+      const { view, framedBounds } = planner.targetView(target, identity, false);
+      const { y } = cameraTranslation(view);
+      const top = y + framedBounds.y * view.scale;
+      const bottom = top + framedBounds.height * view.scale;
+      assert.ok(top >= NAV_BAND_HEIGHT - 1e-9, `${target.name} top ${top} is below the band`);
       assert.ok(bottom <= DESIGN_VIEWPORT.height + 1e-9, `${target.name} bottom ${bottom} is inside the space`);
     }
   });
@@ -342,9 +339,9 @@ describe('cameraTranslation', () => {
     assert.deepEqual(DESIGN_VIEWPORT, { width: 1200, height: 800 });
   });
 
-  it('brings the frame centre, zoomed, to the centre of the design space', () => {
+  it('brings the view centre, zoomed, to the centre of the design space', () => {
     // translate(600 - cx*s, 434 - cy*s) for centre (110, 70) at scale 2: 434 = 68 + 732 / 2, the middle
-    // of the area below the chrome band.
+    // of the area below the nav band.
     assert.deepEqual(cameraTranslation({ center: { x: 110, y: 70 }, scale: 2 }), { x: 380, y: 294 });
     assert.deepEqual(cameraTranslation({ center: { x: 0, y: 0 }, scale: 1 }), { x: 600, y: 434 });
   });

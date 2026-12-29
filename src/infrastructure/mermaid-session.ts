@@ -2,11 +2,11 @@ import * as path from 'path';
 import * as fs from 'fs-extra';
 import type { Browser, LaunchOptions } from 'puppeteer';
 import { DiagramEntry, DiagramRenderer, RenderFailure, RenderResult } from '../application';
-import { MERMAID_CONFIG } from './diagram-palette';
+import { MERMAID_CONFIG } from './theme';
 import { errorMessage } from './error-message';
 import { readDefinition } from './read-definition';
 
-export interface MermaidRendererOptions {
+export interface MermaidSessionOptions {
   /** Puppeteer launch options, merged over mermaid-cli's own default of `headless: 'shell'`. */
   readonly puppeteerConfig?: LaunchOptions;
 }
@@ -24,7 +24,7 @@ export class MermaidSession implements DiagramRenderer {
     private readonly outputDir: string
   ) {}
 
-  static async open(outputDir: string, options: MermaidRendererOptions = {}): Promise<MermaidSession> {
+  static async open(outputDir: string, options: MermaidSessionOptions = {}): Promise<MermaidSession> {
     const { default: puppeteer } = await import('puppeteer');
     // Ours comes first so that a --window-size in the user's args wins (Chrome keeps the last copy).
     const args = [RENDER_WINDOW_SIZE, ...(options.puppeteerConfig?.args ?? [])];

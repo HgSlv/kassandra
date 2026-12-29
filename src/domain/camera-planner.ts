@@ -1,6 +1,6 @@
 import { Bounds } from './bounds';
 import { Diagram, DiagramNode, nodeBounds } from './diagram';
-import { Frame } from './frame';
+import { CameraView } from './camera-view';
 import { Point } from './transform';
 import { DESIGN_FIT_AREA, DESIGN_VIEWPORT, fitArea, Viewport } from './viewport';
 
@@ -58,9 +58,9 @@ export interface ChildPlacement {
   readonly cover: Bounds;
 }
 
-/** A camera frame and the bounds of the target diagram it frames, in that diagram's own coordinates. */
-export interface TargetFrame {
-  readonly frame: Frame;
+/** A camera view and the bounds of the target diagram it frames, in that diagram's own coordinates. */
+export interface TargetView {
+  readonly view: CameraView;
   readonly framedBounds: Bounds;
 }
 
@@ -76,11 +76,11 @@ export const MAX_LEAF_ZOOM = 10;
 /** Largest scale at which a target with children has its own coordinates drawn in the design space. */
 export const MAX_PARENT_ZOOM = 20;
 
-/** Camera translation that brings `frame.center`, zoomed by `frame.scale`, to the centre of `area`. */
-export function cameraTranslation(frame: Frame, area: Bounds = DESIGN_FIT_AREA): Point {
+/** Camera translation that brings `view.center`, zoomed by `view.scale`, to the centre of `area`. */
+export function cameraTranslation(view: CameraView, area: Bounds = DESIGN_FIT_AREA): Point {
   return {
-    x: area.x + area.width / 2 - frame.center.x * frame.scale,
-    y: area.y + area.height / 2 - frame.center.y * frame.scale
+    x: area.x + area.width / 2 - view.center.x * view.scale,
+    y: area.y + area.height / 2 - view.center.y * view.scale
   };
 }
 
@@ -88,11 +88,11 @@ export function cameraTranslation(frame: Frame, area: Bounds = DESIGN_FIT_AREA):
 const fitScale = (bounds: Pick<Bounds, 'width' | 'height'>, into: Pick<Bounds, 'width' | 'height'>): number =>
   Math.min(into.width / bounds.width, into.height / bounds.height);
 
-/** Computes child placement and camera frames from diagram geometry. */
+/** Computes child placement and camera views from diagram geometry. */
 export class CameraPlanner {
   private readonly area: Bounds;
 
-  /** Fits every view into the viewport below the chrome band. */
+  /** Fits every view into the viewport below the nav band. */
   constructor(viewport: Viewport = DESIGN_VIEWPORT) {
     this.area = fitArea(viewport);
   }
@@ -144,12 +144,12 @@ export class CameraPlanner {
   }
 
   /**
-   * Camera frame that centres the target's framed bounds, drawn where `targetWorld` puts them,
-   * and fits them into the padded area below the chrome band. The scale is clamped so the target's own coordinates
+   * Camera view that centres the target's framed bounds, drawn where `targetWorld` puts them,
+   * and fits them into the padded area below the nav band. The scale is clamped so the target's own coordinates
    * are drawn at most MAX_LEAF_ZOOM (leaf) or MAX_PARENT_ZOOM times, and the camera scale is at
    * least MIN_CAMERA_SCALE.
    */
-  targetFrame(target: Diagram, targetWorld: WorldTransform, targetHasChildren: boolean): TargetFrame {
+  targetView(target: Diagram, targetWorld: WorldTransform, targetHasChildren: boolean): TargetView {
     const framedBounds = this.framedBounds(target);
     const world = worldBounds(targetWorld, framedBounds);
     const maxZoom = targetHasChildren ? MAX_PARENT_ZOOM : MAX_LEAF_ZOOM;
@@ -158,7 +158,7 @@ export class CameraPlanner {
       Math.min(this.fitScale(world, CHILD_CAMERA_FIT_PADDING), maxZoom / targetWorld.scale)
     );
     return {
-      frame: { center: { x: world.x + world.width / 2, y: world.y + world.height / 2 }, scale },
+      view: { center: { x: world.x + world.width / 2, y: world.y + world.height / 2 }, scale },
       framedBounds
     };
   }
@@ -166,9 +166,9 @@ export class CameraPlanner {
   /**
    * Initial camera: the root's viewBox, which is all of the root that shows (its `<svg>` clips to it)
    * and includes titles that sit outside the content shapes, centred and fitted into the padded
-   * area below the chrome band, drawn at most MAX_ROOT_ZOOM times.
+   * area below the nav band, drawn at most MAX_ROOT_ZOOM times.
    */
-  rootFrame(root: Diagram): Frame {
+  rootView(root: Diagram): CameraView {
     const viewBox = worldBounds(this.rootWorld(root), root.viewBox);
     return {
       center: { x: viewBox.x + viewBox.width / 2, y: viewBox.y + viewBox.height / 2 },
