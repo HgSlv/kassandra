@@ -1,7 +1,7 @@
 import { createHash } from 'crypto';
 import * as path from 'path';
 import * as fs from 'fs-extra';
-import { DiagramEntry, DiagramRenderer, RenderResult } from '../application';
+import { DiagramEntry, DiagramRenderer, RenderResult } from '../../application';
 import { readDefinition } from './read-definition';
 
 export interface RenderStats {

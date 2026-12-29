@@ -4,7 +4,7 @@ import * as cheerio from 'cheerio';
 import type { Cheerio, CheerioAPI } from 'cheerio';
 import { isTag } from 'domhandler';
 import type { AnyNode, Element } from 'domhandler';
-import { ParsedDiagrams, SvgParser } from '../application';
+import { ParsedDiagrams, SvgParser } from '../../application';
 import {
   composeMatrices,
   assignTargetIds,
@@ -17,7 +17,7 @@ import {
   parseTransform,
   parseViewBox,
   ShapeData
-} from '../domain';
+} from '../../domain';
 import { renameDiagramIdPrefix } from './rename-diagram-id-prefix';
 
 /** A parsed diagram document: its cheerio root, `<svg>` element and node elements by index. */

@@ -52,6 +52,6 @@ export default tseslint.config(
   },
   layerImports('domain', '^(?!\\.)|(^|/)(application|infrastructure|interface)(/|$)', 'other domain files'),
   layerImports('application', '^\\.\\./(infrastructure|interface)(/|$)', 'domain and packages'),
-  layerImports('infrastructure', '^\\.\\./(interface)(/|$)', 'application, domain and packages'),
+  layerImports('infrastructure', '^(\\.\\./)+interface(/|$)', 'application, domain and packages'),
   prettier
 );

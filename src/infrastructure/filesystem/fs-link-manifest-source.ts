@@ -1,8 +1,8 @@
 import * as fs from 'fs-extra';
 import * as path from 'path';
-import { LinkManifestSource } from '../application';
-import { LINK_MANIFEST_FILE } from '../domain';
-import { errorMessage } from './error-message';
+import { LinkManifestSource } from '../../application';
+import { LINK_MANIFEST_FILE } from '../../domain';
+import { errorMessage } from '../error-message';
 
 /** Reads `kassandra.json` from the diagram directory; a missing file means no manifest. */
 export class FsLinkManifestSource implements LinkManifestSource {

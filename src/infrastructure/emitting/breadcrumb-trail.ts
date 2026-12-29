@@ -1,4 +1,4 @@
-import { PresentationPlan } from '../domain';
+import { PresentationPlan } from '../../domain';
 
 /** A diagram on the way from the root's child down to a zoom target. */
 export interface TrailEntry {

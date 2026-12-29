@@ -1,4 +1,4 @@
-import { CameraRule, NAV_BAND_HEIGHT, DESIGN_VIEWPORT, PresentationPlan } from '../domain';
+import { CameraRule, NAV_BAND_HEIGHT, DESIGN_VIEWPORT, PresentationPlan } from '../../domain';
 import {
   ACCENT,
   ACCENT_TINT,
@@ -9,7 +9,7 @@ import {
   NAV_SEPARATOR,
   NAV_TEXT,
   NAV_TEXT_MUTED
-} from './theme';
+} from '../theme';
 import { escapeXml } from './escape-xml';
 import { buildTrail, CRUMB_SEPARATOR, Crumb, ELLIPSIS, fitTrail } from './breadcrumb-trail';
 

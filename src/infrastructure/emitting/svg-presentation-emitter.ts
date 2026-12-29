@@ -1,5 +1,5 @@
 import * as cheerio from 'cheerio';
-import { PresentationEmitter } from '../application';
+import { PresentationEmitter } from '../../application';
 import {
   cameraTranslation,
   CameraRule,
@@ -10,11 +10,11 @@ import {
   CameraView,
   PlanStep,
   PresentationPlan
-} from '../domain';
-import { ACCENT, GROUND } from './theme';
+} from '../../domain';
+import { ACCENT, GROUND } from '../theme';
 import { escapeXml } from './escape-xml';
 import { navCss, navMarkup } from './navigation-bar';
-import { CheerioParsedDiagrams, DiagramDocument } from './cheerio-svg-parser';
+import { CheerioParsedDiagrams, DiagramDocument } from '../parsing/cheerio-svg-parser';
 
 const formatCameraTransform = (view: CameraView): string => {
   const translation = cameraTranslation(view, DESIGN_FIT_AREA);

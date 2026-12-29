@@ -1,9 +1,9 @@
 import * as path from 'path';
 import * as fs from 'fs-extra';
 import type { Browser, LaunchOptions } from 'puppeteer';
-import { DiagramEntry, DiagramRenderer, RenderFailure, RenderResult } from '../application';
-import { MERMAID_CONFIG } from './theme';
-import { errorMessage } from './error-message';
+import { DiagramEntry, DiagramRenderer, RenderFailure, RenderResult } from '../../application';
+import { MERMAID_CONFIG } from '../theme';
+import { errorMessage } from '../error-message';
 import { readDefinition } from './read-definition';
 
 export interface MermaidSessionOptions {

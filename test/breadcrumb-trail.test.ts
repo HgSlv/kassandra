@@ -1,7 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { PresentationPlan } from '../src/domain';
-import { buildTrail, CRUMB_SEPARATOR, ELLIPSIS, fitTrail, TrailEntry } from '../src/infrastructure/breadcrumb-trail';
+import {
+  buildTrail,
+  CRUMB_SEPARATOR,
+  ELLIPSIS,
+  fitTrail,
+  TrailEntry
+} from '../src/infrastructure/emitting/breadcrumb-trail';
 
 const planOf = (chain: readonly string[]): Pick<PresentationPlan, 'rootName' | 'links' | 'cameraRules'> => ({
   rootName: chain[0],
