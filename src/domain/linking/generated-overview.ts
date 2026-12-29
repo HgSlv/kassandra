@@ -1,4 +1,4 @@
-import { Diagram, diagramCatalog, diagramNames } from './diagram';
+import { Diagram, diagramCatalog, diagramNames } from '../diagram';
 import { ExplicitLinks } from './link';
 import { LinkResolver, normalizeName } from './link-resolver';
 

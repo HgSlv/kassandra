@@ -1,8 +1,8 @@
-import { Bounds } from './bounds';
-import { Diagram, DiagramNode, nodeBounds } from './diagram';
+import { Bounds } from '../geometry/bounds';
+import { Diagram, DiagramNode, nodeBounds } from '../diagram';
 import { CameraView } from './camera-view';
-import { Point } from './transform';
-import { DESIGN_FIT_AREA, DESIGN_VIEWPORT, fitArea, Viewport } from './viewport';
+import { Point } from '../geometry/transform';
+import { DESIGN_FIT_AREA, DESIGN_VIEWPORT, fitArea, Viewport } from '../geometry/viewport';
 
 /**
  * Uniform scale plus translation, as the wrappers and the root `<svg>` apply them: a point p of

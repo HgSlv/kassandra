@@ -1,9 +1,9 @@
-import { Bounds } from './bounds';
+import { Bounds } from '../geometry/bounds';
 import { CameraPlanner, ChildWrapperTransform, WorldTransform } from './camera-planner';
-import { Diagram, diagramCatalog, diagramNames } from './diagram';
+import { Diagram, diagramCatalog, diagramNames } from '../diagram';
 import { CameraView } from './camera-view';
-import { ExplicitLinks, Link } from './link';
-import { LinkResolver } from './link-resolver';
+import { ExplicitLinks, Link } from '../linking/link';
+import { LinkResolver } from '../linking/link-resolver';
 
 /**
  * Wrap node `nodeIndex` of `diagramName` in a link to `targetId`, which opens the diagram `targetName`;

@@ -50,7 +50,7 @@ export default tseslint.config(
     languageOptions: { sourceType: 'commonjs' },
     rules: { '@typescript-eslint/no-require-imports': 'off' }
   },
-  layerImports('domain', '^(?!\\./)', 'other domain files'),
+  layerImports('domain', '^(?!\\.)|(^|/)(application|infrastructure|interface)(/|$)', 'other domain files'),
   layerImports('application', '^\\.\\./(infrastructure|interface)(/|$)', 'domain and packages'),
   layerImports('infrastructure', '^\\.\\./(interface)(/|$)', 'application, domain and packages'),
   prettier

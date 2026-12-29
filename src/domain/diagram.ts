@@ -1,7 +1,7 @@
-import { Bounds } from './bounds';
-import { ShapeData } from './shape';
-import { linearPart, Matrix, Point } from './transform';
-import { ViewBox } from './viewport';
+import { Bounds } from './geometry/bounds';
+import { ShapeData } from './geometry/shape';
+import { linearPart, Matrix, Point } from './geometry/transform';
+import { ViewBox } from './geometry/viewport';
 
 /** A node that may link to a child diagram; `index` is its position in the diagram's node list. */
 export interface DiagramNode {
