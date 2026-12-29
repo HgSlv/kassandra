@@ -18,5 +18,3 @@ When relevant, mirror the current project example workflow:
 1. `npm run build`
 2. `./bin/run.js build ./test-diagrams -o final.svg -r main`
 3. `npx --yes serve -l 3000 .`
-
-Source reference for principles: `docs/pm_principles_daas.md`.
