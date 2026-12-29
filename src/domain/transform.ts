@@ -1,4 +1,7 @@
-import { Point } from './shape';
+export interface Point {
+  readonly x: number;
+  readonly y: number;
+}
 
 /**
  * 2D affine transform as in SVG `matrix(a b c d e f)`: a point (x, y) maps to

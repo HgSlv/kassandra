@@ -1,4 +1,5 @@
 import { Diagram, diagramCatalog, diagramNames, DiagramNode } from './diagram';
+import { ExplicitLinks } from './link';
 import { normalizeName } from './link-resolver';
 
 export const LINK_MANIFEST_FILE = 'kassandra.json';
@@ -14,9 +15,6 @@ export interface ManifestLink {
 export interface LinkManifest {
   readonly links: readonly ManifestLink[];
 }
-
-/** Explicit link targets by diagram name, then node index. */
-export type ExplicitLinks = ReadonlyMap<string, ReadonlyMap<number, string>>;
 
 /** Every problem found in a link manifest; the message lists one problem per line. */
 export class ManifestError extends Error {

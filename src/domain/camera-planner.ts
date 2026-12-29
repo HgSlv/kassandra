@@ -1,7 +1,7 @@
 import { Bounds } from './bounds';
 import { Diagram, DiagramNode, nodeBounds } from './diagram';
 import { Frame } from './frame';
-import { Point } from './shape';
+import { Point } from './transform';
 import { DESIGN_FIT_AREA, DESIGN_VIEWPORT, fitArea, Viewport } from './viewport';
 
 /**

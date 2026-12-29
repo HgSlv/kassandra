@@ -1,10 +1,5 @@
 import type { Matrix } from './transform';
 
-export interface Point {
-  readonly x: number;
-  readonly y: number;
-}
-
 /** Plain snapshot of one SVG shape element: lowercase tag name plus raw attribute strings. */
 export interface ShapeData {
   readonly tag: string | undefined;

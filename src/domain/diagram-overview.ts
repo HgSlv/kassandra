@@ -1,5 +1,5 @@
 import { Diagram, diagramCatalog, diagramNames } from './diagram';
-import { ExplicitLinks } from './link-manifest';
+import { ExplicitLinks } from './link';
 import { LinkResolver, normalizeName } from './link-resolver';
 
 const OVERVIEW_BASE_NAME = 'kassandra-overview';

@@ -6,3 +6,6 @@ export interface Link {
   /** `manifest` when declared in kassandra.json; `label` when a node label names the child. */
   readonly via: 'label' | 'manifest';
 }
+
+/** Explicit link targets by diagram name, then node index. */
+export type ExplicitLinks = ReadonlyMap<string, ReadonlyMap<number, string>>;

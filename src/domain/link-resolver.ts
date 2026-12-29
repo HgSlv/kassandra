@@ -1,6 +1,5 @@
 import { Diagram, DiagramNode } from './diagram';
-import type { ExplicitLinks } from './link-manifest';
-import { Link } from './link';
+import { ExplicitLinks, Link } from './link';
 
 export const normalizeName = (value: string): string => value.toLowerCase().replace(/[^a-z0-9]/g, '');
 

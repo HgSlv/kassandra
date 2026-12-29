@@ -2,8 +2,7 @@ import { Bounds } from './bounds';
 import { CameraPlanner, ChildWrapperTransform, WorldTransform } from './camera-planner';
 import { Diagram, diagramCatalog, diagramNames } from './diagram';
 import { Frame } from './frame';
-import { Link } from './link';
-import { ExplicitLinks } from './link-manifest';
+import { ExplicitLinks, Link } from './link';
 import { LinkResolver } from './link-resolver';
 
 /**
