@@ -4,9 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Diagram, planPresentation } from '../src/domain';
-import { CheerioParsedDiagrams, CheerioSvgParser } from '../src/adapters';
+import { ParsedSvgDiagrams, MermaidSvgParser } from '../src/adapters';
+import { serializeElement } from '../src/adapters/parsing/svg-tree';
 
-async function parseSvgs(svgByName: Record<string, string>): Promise<CheerioParsedDiagrams> {
+async function parseSvgs(svgByName: Record<string, string>): Promise<ParsedSvgDiagrams> {
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-parser-'));
   try {
     const svgPaths = Object.entries(svgByName).map(([name, svg]) => {
@@ -14,7 +15,7 @@ async function parseSvgs(svgByName: Record<string, string>): Promise<CheerioPars
       fs.writeFileSync(svgPath, svg);
       return svgPath;
     });
-    return await new CheerioSvgParser().parse(svgPaths);
+    return await new MermaidSvgParser().parse(svgPaths);
   } finally {
     fs.rmSync(workDir, { recursive: true, force: true });
   }
@@ -38,7 +39,7 @@ const NESTED_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300
   </g>
 </svg>`;
 
-describe('CheerioSvgParser geometry', () => {
+describe('MermaidSvgParser geometry', () => {
   let diagram: Diagram;
 
   before(async () => {
@@ -69,44 +70,44 @@ const SCOPED_SVG = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://
   <g class="node"><rect width="10" height="10"/><text>Client</text></g>
 </svg>`;
 
-describe('CheerioSvgParser diagram id', () => {
-  let html: string;
+describe('MermaidSvgParser diagram id', () => {
+  let svg: string;
 
   before(async () => {
     const parsed = await parseSvgs({ 'Auth Service': SCOPED_SVG });
     const document = parsed.documents.get('Auth Service');
     assert.ok(document, 'Auth Service was not parsed');
-    html = document.$.html(document.root);
+    svg = serializeElement(document.root);
   });
 
   it('renames the root id and every id derived from it to the diagram target id', () => {
-    assert.match(html, /^<svg [^>]*id="diagram-auth-service"/);
-    assert.ok(html.includes('id="diagram-auth-service_flowchart-v2-pointEnd"'));
-    assert.ok(html.includes('marker-end="url(#diagram-auth-service_flowchart-v2-pointEnd)"'));
-    assert.ok(html.includes('style="stroke:url(#diagram-auth-service_gradient)"'));
+    assert.match(svg, /^<svg [^>]*id="diagram-auth-service"/);
+    assert.ok(svg.includes('id="diagram-auth-service_flowchart-v2-pointEnd"'));
+    assert.ok(svg.includes('marker-end="url(#diagram-auth-service_flowchart-v2-pointEnd)"'));
+    assert.ok(svg.includes('style="stroke:url(#diagram-auth-service_gradient)"'));
     assert.ok(
-      html.includes(
+      svg.includes(
         '<use href="#diagram-auth-service_flowchart-v2-pointEnd" xlink:href="#diagram-auth-service_flowchart-v2-pointEnd"/>'
       )
     );
   });
 
   it('keeps a hyphenated derived id apart from the target id of a diagram with the longer name', () => {
-    assert.ok(html.includes('<marker id="diagram-auth-service_arrow">'));
-    assert.ok(html.includes('marker-start="url(#diagram-auth-service_arrow)"'));
-    assert.ok(html.includes('#diagram-auth-service_arrow path{fill:blue;}'));
+    assert.ok(svg.includes('<marker id="diagram-auth-service_arrow">'));
+    assert.ok(svg.includes('marker-start="url(#diagram-auth-service_arrow)"'));
+    assert.ok(svg.includes('#diagram-auth-service_arrow path{fill:blue;}'));
   });
 
   it('rescopes the style selectors to the diagram target id', () => {
-    assert.ok(html.includes('#diagram-auth-service{fill:#333;}#diagram-auth-service .node rect{fill:#ECECFF;}'));
+    assert.ok(svg.includes('#diagram-auth-service{fill:#333;}#diagram-auth-service .node rect{fill:#ECECFF;}'));
   });
 
   it('leaves ids that only share the leading characters untouched', () => {
-    assert.ok(html.includes('#my-svg2 .node{fill:red;}'));
-    assert.ok(html.includes('<g id="my-svg2"/>'));
-    assert.ok(html.includes('<use href="#my-svg2"/>'));
-    assert.ok(!html.includes('my-svg_'));
-    assert.ok(!/["#]my-svg["{ )]/.test(html));
+    assert.ok(svg.includes('#my-svg2 .node{fill:red;}'));
+    assert.ok(svg.includes('<g id="my-svg2"/>'));
+    assert.ok(svg.includes('<use href="#my-svg2"/>'));
+    assert.ok(!svg.includes('my-svg_'));
+    assert.ok(!/["#]my-svg["{ )]/.test(svg));
   });
 });
 
@@ -126,7 +127,7 @@ const flowchartWithSubgraph = (
   </g>
 </svg>`;
 
-describe('CheerioSvgParser flowchart subgraphs', () => {
+describe('MermaidSvgParser flowchart subgraphs', () => {
   let diagrams: readonly Diagram[];
 
   before(async () => {
@@ -177,7 +178,7 @@ const C4_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" ar
   <g><rect x="10" y="20" width="300" height="200"/><text>Shop</text><text>[SYSTEM]</text></g>
 </svg>`;
 
-describe('CheerioSvgParser C4 diagrams', () => {
+describe('MermaidSvgParser C4 diagrams', () => {
   let diagram: Diagram;
 
   before(async () => {

@@ -1,5 +1,4 @@
-import type { Cheerio, CheerioAPI } from 'cheerio';
-import type { Element } from 'domhandler';
+import { Element, findAll, replaceText, textContent } from './svg-tree';
 
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -17,28 +16,22 @@ const renameTo =
   (_match: string, hyphen: string): string =>
     hyphen ? `${uniqueId}_` : uniqueId;
 
-export function renameDiagramIdPrefix(
-  $: CheerioAPI,
-  root: Cheerio<Element>,
-  originalId: string,
-  uniqueId: string
-): void {
+export function renameDiagramIdPrefix(root: Element, originalId: string, uniqueId: string): void {
   if (originalId === uniqueId) return;
   const reference = ownOrDerivedIdReference(originalId);
   const ownId = ownOrDerivedId(originalId);
   const rename = renameTo(uniqueId);
 
-  for (const element of [root[0], ...root.find('*').toArray()]) {
+  for (const element of [root, ...findAll(root, '*')]) {
     for (const [name, value] of Object.entries(element.attribs)) {
       const renamed = value.replace(name === 'id' ? ownId : reference, rename);
       if (renamed !== value) element.attribs[name] = renamed;
     }
   }
 
-  root.find('style').each((_index, element) => {
-    const style = $(element);
-    const css = style.text();
+  for (const style of findAll(root, 'style')) {
+    const css = textContent(style);
     const renamedCss = css.replace(reference, rename);
-    if (renamedCss !== css) style.text(renamedCss);
-  });
+    if (renamedCss !== css) replaceText(style, renamedCss);
+  }
 }

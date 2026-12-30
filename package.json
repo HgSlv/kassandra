@@ -51,26 +51,29 @@
   "type": "commonjs",
   "dependencies": {
     "@mermaid-js/mermaid-cli": "11.17.1",
-    "@oclif/core": "^4.8.1",
-    "cheerio": "^1.2.0",
-    "domhandler": "^5.0.3",
-    "fs-extra": "^11.3.3",
+    "@oclif/core": "^5.1.17",
+    "css-select": "^7.0.0",
+    "dom-serializer": "^3.2.0",
+    "domhandler": "^6.0.1",
+    "domutils": "^4.1.2",
+    "fs-extra": "^11.4.1",
+    "htmlparser2": "^12.0.0",
     "mermaid": "11.17.2",
     "puppeteer": "^25.19.0"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/fs-extra": "^11.0.4",
-    "@types/node": "^25.3.0",
-    "eslint": "10.13.0",
-    "eslint-config-prettier": "10.1.8",
-    "globals": "17.13.0",
+    "@types/node": "^22.20.8",
+    "eslint": "10.17.0",
+    "eslint-config-prettier": "10.2.0",
+    "globals": "17.15.0",
     "husky": "9.1.7",
-    "lint-staged": "16.4.0",
-    "prettier": "3.9.10",
-    "tsx": "^4.23.15",
-    "typescript": "^5.9.3",
-    "typescript-eslint": "8.72.0"
+    "lint-staged": "17.7.0",
+    "prettier": "3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "8.76.0"
   },
   "engines": {
     "node": ">=22.12"

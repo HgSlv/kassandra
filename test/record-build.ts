@@ -3,8 +3,8 @@ import { PresentationBuilder } from '../src/application';
 import { DiagramRenderer } from '../src/ports';
 import { Diagram, PresentationPlan } from '../src/domain';
 import {
-  CheerioParsedDiagrams,
-  CheerioSvgParser,
+  ParsedSvgDiagrams,
+  MermaidSvgParser,
   FsDiagramSource,
   FsLinkManifestSource,
   SvgPresentationEmitter
@@ -14,7 +14,7 @@ class PlanRecordingEmitter extends SvgPresentationEmitter {
   plan: PresentationPlan | undefined;
   diagrams: readonly Diagram[] = [];
 
-  emit(parsed: CheerioParsedDiagrams, plan: PresentationPlan): string {
+  emit(parsed: ParsedSvgDiagrams, plan: PresentationPlan): string {
     this.plan = plan;
     this.diagrams = parsed.diagrams;
     return super.emit(parsed, plan);
@@ -40,7 +40,7 @@ export async function recordBuild(
     source: new FsDiagramSource(inputDir),
     linkManifest: new FsLinkManifestSource(inputDir),
     renderer,
-    parser: new CheerioSvgParser(),
+    parser: new MermaidSvgParser(),
     emitter,
     writer: {
       write: (_outputPath, svg) => {

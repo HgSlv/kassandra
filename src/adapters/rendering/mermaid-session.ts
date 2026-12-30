@@ -1,6 +1,6 @@
 import * as path from 'path';
 import * as fs from 'fs-extra';
-import type { Browser, LaunchOptions } from './puppeteer-types';
+import type { Browser, LaunchOptions } from 'puppeteer';
 import { DiagramEntry, DiagramRenderer, RenderFailure, RenderResult } from '../../ports';
 import { MERMAID_CONFIG } from '../theme';
 import { errorMessage } from '../error-message';
@@ -48,13 +48,14 @@ export class MermaidSession implements DiagramRenderer {
   }
 
   private async renderEntry(entry: DiagramEntry): Promise<RenderOutcome> {
-    // mermaid-cli is ESM-only, and tsc keeps this a real import() under module Node16.
+    // mermaid-cli is ESM-only, and tsc keeps this a real import() under module node20.
     const { renderMermaid } = await import('@mermaid-js/mermaid-cli');
     try {
       const mermaidSource = await readMermaidSource(entry);
       const { data } = await renderMermaid(this.browser, mermaidSource, 'svg', {
         backgroundColor: 'transparent',
-        mermaidConfig: MERMAID_CONFIG
+        // `strict` is already Mermaid's default, but it is what keeps scripts out of the SVG.
+        mermaidConfig: { ...MERMAID_CONFIG, securityLevel: 'strict' }
       });
       const svgPath = path.join(this.outputDir, `${entry.name}.svg`);
       await fs.writeFile(svgPath, Buffer.from(data));
