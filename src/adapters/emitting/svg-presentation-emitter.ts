@@ -1,4 +1,3 @@
-import * as cheerio from 'cheerio';
 import { PresentationEmitter } from '../../ports';
 import {
   Bounds,
@@ -13,6 +12,7 @@ import { escapeXml } from './escape-xml';
 import { navigationBarMarkup } from './navigation-bar';
 import { presentationCss } from './presentation-stylesheet';
 import { CheerioParsedDiagrams, DiagramDocument } from '../parsing/cheerio-svg-parser';
+import { appendChild, copyChildren, findAll, parseSvg, serializeSvg, wrapIn } from '../parsing/svg-tree';
 
 const formatWrapperTransform = ({ translate, scale, contentOffset }: ChildWrapperTransform): string =>
   `translate(${translate.x}, ${translate.y}) scale(${scale}) translate(${contentOffset.x}, ${contentOffset.y})`;
@@ -30,52 +30,38 @@ export class SvgPresentationEmitter implements PresentationEmitter<CheerioParsed
     }
 
     const { width, height } = DESIGN_VIEWPORT;
-    const finalSvg = cheerio.load(
-      `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="master-svg" xml:lang="en" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet" width="100%" height="100%"></svg>`,
-      { xmlMode: true }
+    const masterSvg = parseSvg(
+      `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="master-svg" xml:lang="en" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet" width="100%" height="100%">` +
+        `<title>${escapeXml(plan.title)}</title>` +
+        `<style>${escapeXml(presentationCss(plan))}</style>` +
+        `<g id="camera"></g>` +
+        `${navigationBarMarkup(plan)}</svg>`
     );
-
-    const masterSvg = finalSvg('#master-svg');
-    masterSvg.append(finalSvg(`<title>${escapeXml(plan.title)}</title>`));
-
-    const style = finalSvg('<style></style>');
-    style.text(presentationCss(plan));
-    masterSvg.append(style);
-
-    const camera = finalSvg('<g id="camera"></g>');
-    camera.append(documentOf(plan.rootName).root);
-    masterSvg.append(camera);
-
-    masterSvg.append(finalSvg(navigationBarMarkup(plan)));
-
-    return finalSvg.html();
+    const [camera] = findAll(masterSvg, '#camera');
+    appendChild(camera, documentOf(plan.rootName).root);
+    return serializeSvg(masterSvg);
   }
 
   private applyStep(step: PlanStep, documentOf: (name: string) => DiagramDocument): void {
     if (step.kind === 'anchor') {
-      const document = documentOf(step.diagramName);
-      const node = document.$(document.nodeElements[step.nodeIndex]);
       const label = `Open ${escapeXml(step.targetName)} diagram`;
-      node.wrap(document.$(`<a href="#${step.targetId}"></a>`));
-      node.parent().prepend(`<title>${label}</title>`);
+      const anchor = parseSvg(`<a href="#${step.targetId}"><title>${label}</title></a>`);
+      wrapIn(anchor, documentOf(step.diagramName).nodeElements[step.nodeIndex]);
       return;
     }
     this.appendChildWrapper(step, documentOf(step.parentName), documentOf(step.childName));
   }
 
   private appendChildWrapper(step: ChildWrapperStep, parent: DiagramDocument, child: DiagramDocument): void {
-    const childWrapper = parent.$(
-      `<g id="${step.targetId}" class="child-diagram" transform="${formatWrapperTransform(step.transform)}"></g>`
+    const groundRect = (className: string, { x, y, width, height }: Bounds): string =>
+      `<rect class="${className}" x="${x}" y="${y}" width="${width}" height="${height}" fill="${GROUND}"/>`;
+    const childWrapper = parseSvg(
+      `<g id="${step.targetId}" class="child-diagram" transform="${formatWrapperTransform(step.transform)}">` +
+        groundRect('child-diagram-cover', step.cover) +
+        groundRect('child-diagram-backdrop', step.backdrop) +
+        `</g>`
     );
-    const appendGroundRect = (className: string, { x, y, width, height }: Bounds) =>
-      childWrapper.append(
-        parent.$(
-          `<rect class="${className}" x="${x}" y="${y}" width="${width}" height="${height}" fill="${GROUND}"></rect>`
-        )
-      );
-    appendGroundRect('child-diagram-cover', step.cover);
-    appendGroundRect('child-diagram-backdrop', step.backdrop);
-    childWrapper.append(child.root.contents().clone());
-    parent.root.append(childWrapper);
+    for (const node of copyChildren(child.root)) appendChild(childWrapper, node);
+    appendChild(parent.root, childWrapper);
   }
 }

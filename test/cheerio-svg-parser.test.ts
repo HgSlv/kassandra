@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Diagram, planPresentation } from '../src/domain';
 import { CheerioParsedDiagrams, CheerioSvgParser } from '../src/adapters';
+import { serializeSvg } from '../src/adapters/parsing/svg-tree';
 
 async function parseSvgs(svgByName: Record<string, string>): Promise<CheerioParsedDiagrams> {
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-parser-'));
@@ -76,7 +77,7 @@ describe('CheerioSvgParser diagram id', () => {
     const parsed = await parseSvgs({ 'Auth Service': SCOPED_SVG });
     const document = parsed.documents.get('Auth Service');
     assert.ok(document, 'Auth Service was not parsed');
-    html = document.$.html(document.root);
+    html = serializeSvg(document.root);
   });
 
   it('renames the root id and every id derived from it to the diagram target id', () => {

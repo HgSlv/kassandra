@@ -1,9 +1,5 @@
 import * as fs from 'fs-extra';
 import * as path from 'path';
-import * as cheerio from 'cheerio';
-import type { Cheerio, CheerioAPI } from 'cheerio';
-import { isTag } from 'domhandler';
-import type { AnyNode, Element } from 'domhandler';
 import { ParsedDiagrams, SvgParser } from '../../ports';
 import {
   composeMatrices,
@@ -20,10 +16,10 @@ import {
   ViewBox
 } from '../../domain';
 import { renameDiagramIdPrefix } from './rename-diagram-id-prefix';
+import { Element, findAll, matches, parseSvg, textOf } from './svg-tree';
 
 export interface DiagramDocument {
-  readonly $: CheerioAPI;
-  readonly root: Cheerio<Element>;
+  readonly root: Element;
   readonly nodeElements: readonly Element[];
 }
 
@@ -35,93 +31,75 @@ export interface CheerioParsedDiagrams extends ParsedDiagrams {
 export const FRAME_SHAPE_SELECTOR = '.label-container, .basic, rect, circle, polygon';
 const LABEL_SELECTOR = 'text tspan, text, foreignObject';
 
-const CONTENT_SHAPE_TAGS = ['rect', 'circle', 'ellipse', 'polygon'];
-/** Their shapes are not drawn where their coordinates say. */
-const TEMPLATE_CONTAINER_SELECTOR = 'defs, marker, symbol';
+/** The shapes in a template are not drawn where their coordinates say. */
+const CONTENT_SHAPE_SELECTOR = ':is(rect, circle, ellipse, polygon):not(defs *, marker *, symbol *)';
 
 function transformInto(element: Element, ancestor: Element): Matrix {
   let matrix = IDENTITY_MATRIX;
   let current: Element | null = element;
   while (current && current !== ancestor) {
     matrix = composeMatrices(parseTransform(current.attribs.transform), matrix);
-    const parent: AnyNode | null = current.parent;
-    current = parent && isTag(parent) ? parent : null;
+    current = current.parentNode instanceof Element ? current.parentNode : null;
   }
   return matrix;
 }
 
-function toShapeData(element: Cheerio<Element>, readIn?: Element): ShapeData {
-  const attributes = { ...element.attr() };
-  const tagName: string | undefined = element.prop('tagName');
-  const shape = { tag: tagName?.toLowerCase(), attributes };
+function toShapeData(element: Element, readIn?: Element): ShapeData {
+  const shape = { tag: element.name.toLowerCase(), attributes: { ...element.attribs } };
   if (!readIn) return shape;
-  const transform = transformInto(element[0], readIn);
+  const transform = transformInto(element, readIn);
   return isIdentityMatrix(transform) ? shape : { ...shape, transform };
 }
 
-function firstShape(element: Cheerio<Element>, selector: string, readIn?: Element): ShapeData | null {
-  const shape = element.find(selector).first();
-  return shape.length > 0 ? toShapeData(shape, readIn) : null;
+function firstShape(element: Element, selector: string, readIn?: Element): ShapeData | null {
+  const [shape] = findAll(element, selector);
+  return shape ? toShapeData(shape, readIn) : null;
 }
 
-const textsOf = ($: CheerioAPI, elements: Cheerio<Element>): string[] =>
-  elements.toArray().map((element) => $(element).text());
-
-const isC4 = (root: Cheerio<Element>): boolean => root.is('[aria-roledescription="c4"]');
+const isC4 = (root: Element): boolean => matches(root, '[aria-roledescription="c4"]');
 
 /** Mermaid gives C4 boundaries no class of their own. */
-const c4Boundaries = (root: Cheerio<Element>): Cheerio<Element> =>
-  root.find('g:has(> rect):has(> text)').not('.node, .node *');
+const C4_BOUNDARY_SELECTOR = 'g:has(> rect):has(> text):not(.node, .node *)';
 
 /** C4 boxes and boundaries also show a type and a description, which must not link. */
-function c4Name($: CheerioAPI, element: Cheerio<Element>): string {
-  const boxNameRows = element.find('.c4-name .text-outer-tspan');
-  return boxNameRows.length > 0 ? textsOf($, boxNameRows).join(' ') : element.children('text').first().text();
+function c4Name(element: Element): string {
+  const boxNameRows = findAll(element, '.c4-name .text-outer-tspan');
+  if (boxNameRows.length > 0) return boxNameRows.map((row) => textOf([row])).join(' ');
+  return textOf(findAll(element, '> text').slice(0, 1));
 }
 
 /** Boxes come before the groups around them so that a box wins a label they share. */
-function findDiagramNodes($: CheerioAPI, root: Cheerio<Element>): Element[] {
-  const boxes = root.find('.node');
-  const groups = isC4(root) ? c4Boundaries(root) : root.find('.cluster');
-  if (boxes.length + groups.length > 0) {
-    return [...boxes.toArray(), ...groups.toArray()];
-  }
+function findDiagramNodes(root: Element): Element[] {
+  const boxes = findAll(root, '.node');
+  const groups = findAll(root, isC4(root) ? C4_BOUNDARY_SELECTOR : '.cluster');
+  if (boxes.length + groups.length > 0) return [...boxes, ...groups];
 
   const holdsTextAndShape = (group: Element): boolean =>
-    $(group).find('text, foreignObject').text().trim().length > 0 &&
-    $(group).find('rect, circle, polygon, ellipse').length > 0;
-  return root.find('g').toArray().filter(holdsTextAndShape);
+    textOf(findAll(group, 'text, foreignObject')).trim().length > 0 &&
+    findAll(group, 'rect, circle, polygon, ellipse').length > 0;
+  return findAll(root, 'g').filter(holdsTextAndShape);
 }
 
-function snapshotNode($: CheerioAPI, root: Cheerio<Element>, element: Element): NodeSnapshot {
-  const node = $(element);
+function snapshotNode(root: Element, element: Element): NodeSnapshot {
   return {
-    labelTexts: isC4(root) ? [c4Name($, node)] : textsOf($, node.find(LABEL_SELECTOR)),
-    frameShape: firstShape(node, FRAME_SHAPE_SELECTOR, element),
-    foreignObject: firstShape(node, 'foreignObject'),
-    nodeToDiagram: transformInto(element, root[0])
+    labelTexts: isC4(root) ? [c4Name(element)] : findAll(element, LABEL_SELECTOR).map((label) => textOf([label])),
+    frameShape: firstShape(element, FRAME_SHAPE_SELECTOR, element),
+    foreignObject: firstShape(element, 'foreignObject'),
+    nodeToDiagram: transformInto(element, root)
   };
 }
 
-function contentShapes($: CheerioAPI, root: Cheerio<Element>): ShapeData[] {
-  const isTemplate = (shape: Element): boolean => $(shape).closest(TEMPLATE_CONTAINER_SELECTOR).length > 0;
-  return CONTENT_SHAPE_TAGS.flatMap((tag) =>
-    root
-      .find(tag)
-      .toArray()
-      .filter((shape) => !isTemplate(shape))
-      .map((shape) => toShapeData($(shape), root[0]))
-  );
-}
+const contentShapes = (root: Element): ShapeData[] =>
+  findAll(root, CONTENT_SHAPE_SELECTOR).map((shape) => toShapeData(shape, root));
 
-function prepareForEmbedding($: CheerioAPI, root: Cheerio<Element>, targetId: string, viewBox: ViewBox): void {
-  const renderedId = root.attr('id');
-  if (renderedId) renameDiagramIdPrefix($, root, renderedId, targetId);
-  root.attr('id', targetId);
-  root.addClass('diagram-group');
-  root.attr('width', viewBox.width.toString());
-  root.attr('height', viewBox.height.toString());
-  root.removeAttr('style'); // Mermaid sets a max-width there.
+function prepareForEmbedding(root: Element, targetId: string, viewBox: ViewBox): void {
+  const { attribs } = root;
+  if (attribs.id) renameDiagramIdPrefix(root, attribs.id, targetId);
+  attribs.id = targetId;
+  attribs.class = attribs.class ? `${attribs.class} diagram-group` : 'diagram-group';
+  attribs.width = viewBox.width.toString();
+  attribs.height = viewBox.height.toString();
+  delete attribs.style; // Mermaid sets a max-width there.
 }
 
 const diagramNameOf = (svgPath: string): string => path.basename(svgPath, '.svg');
@@ -135,26 +113,25 @@ export class CheerioSvgParser implements SvgParser<CheerioParsedDiagrams> {
     for (const svgPath of svgPaths) {
       const name = diagramNameOf(svgPath);
       const targetId = targetIds.get(name) ?? '';
-      const $ = cheerio.load(await fs.readFile(svgPath, 'utf-8'), { xmlMode: true });
-      const root = $('svg').first();
+      const root = parseSvg(await fs.readFile(svgPath, 'utf-8'));
       const viewBox = parseViewBox({
-        viewBox: root.attr('viewBox'),
-        width: root.attr('width'),
-        height: root.attr('height')
+        viewBox: root.attribs.viewBox,
+        width: root.attribs.width,
+        height: root.attribs.height
       });
-      prepareForEmbedding($, root, targetId, viewBox);
+      prepareForEmbedding(root, targetId, viewBox);
 
-      const nodeElements = findDiagramNodes($, root);
+      const nodeElements = findDiagramNodes(root);
       diagrams.push(
         createDiagram({
           name,
           targetId,
           viewBox,
-          contentShapes: contentShapes($, root),
-          nodes: nodeElements.map((element) => snapshotNode($, root, element))
+          contentShapes: contentShapes(root),
+          nodes: nodeElements.map((element) => snapshotNode(root, element))
         })
       );
-      documents.set(name, { $, root, nodeElements });
+      documents.set(name, { root, nodeElements });
     }
 
     return { diagrams, documents };

@@ -48,7 +48,7 @@ export class MermaidSession implements DiagramRenderer {
   }
 
   private async renderEntry(entry: DiagramEntry): Promise<RenderOutcome> {
-    // mermaid-cli is ESM-only, and tsc keeps this a real import() under module Node16.
+    // mermaid-cli is ESM-only, and tsc keeps this a real import() under module node20.
     const { renderMermaid } = await import('@mermaid-js/mermaid-cli');
     try {
       const mermaidSource = await readMermaidSource(entry);
