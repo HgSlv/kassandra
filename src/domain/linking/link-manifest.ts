@@ -1,4 +1,4 @@
-import { Diagram, diagramCatalog, diagramNames, DiagramNode } from '../diagram';
+import { Diagram, diagramCatalog, DiagramNode } from '../diagram';
 import { ExplicitLinks } from './link';
 import { normalizeName } from './link-resolver';
 
@@ -96,17 +96,11 @@ export function findManifestNodes(diagram: Diagram, nodeText: string): DiagramNo
 const nodeNames = (diagram: Diagram): string =>
   Array.from(new Set(diagram.nodes.flatMap((node) => node.labels.slice(0, 1)))).join(', ');
 
-/**
- * Validates a parsed `kassandra.json` against the diagrams and resolves its links to nodes.
- * `undefined` (no manifest) declares no links. Throws a ManifestError listing every problem.
- */
-export function resolveLinkManifest(raw: unknown, diagrams: readonly Diagram[]): ExplicitLinks {
-  const resolved = new Map<string, Map<number, string>>();
-  if (raw === undefined) return resolved;
-
-  const problems: string[] = [];
+/** The manifest's `links` entries, unchecked; reports what is wrong with the manifest around them. */
+function readEntries(raw: unknown, problems: string[]): readonly unknown[] {
   if (!isRecord(raw)) {
-    throw new ManifestError([`${LINK_MANIFEST_FILE}: expected an object with a "links" array`]);
+    problems.push(`${LINK_MANIFEST_FILE}: expected an object with a "links" array`);
+    return [];
   }
   for (const key of unknownKeys(raw, MANIFEST_KEYS)) {
     problems.push(`${LINK_MANIFEST_FILE}: unknown key "${key}"`);
@@ -116,62 +110,87 @@ export function resolveLinkManifest(raw: unknown, diagrams: readonly Diagram[]):
   } else if (!Array.isArray(raw.links)) {
     problems.push(`${LINK_MANIFEST_FILE}: "links" must be an array`);
   }
-  const entries: readonly unknown[] = Array.isArray(raw.links) ? raw.links : [];
+  return Array.isArray(raw.links) ? raw.links : [];
+}
 
+/** Every diagram or node the link names that does not exist, and a link from a diagram to itself. */
+function findNameProblems(link: ManifestLink, catalog: ReadonlyMap<string, Diagram>): string[] {
+  const problems: string[] = [];
+  const knownDiagrams = Array.from(catalog.keys()).join(', ');
+  const diagram = catalog.get(link.diagram);
+  if (!diagram) {
+    problems.push(`diagram "${link.diagram}" is not a diagram (diagrams: ${knownDiagrams})`);
+  }
+  if (!catalog.has(link.target)) {
+    problems.push(`target "${link.target}" is not a diagram (diagrams: ${knownDiagrams})`);
+  }
+  if (link.diagram === link.target) {
+    problems.push(`diagram "${link.diagram}" cannot link to itself`);
+  }
+  if (diagram && findManifestNodes(diagram, link.node).length === 0) {
+    problems.push(`node "${link.node}" not found in diagram "${link.diagram}" (nodes: ${nodeNames(diagram)})`);
+  }
+  return problems;
+}
+
+/** Where a node links to, and the index of the manifest entry that first said so. */
+interface LinkedNode {
+  readonly target: string;
+  readonly entryIndex: number;
+}
+
+/** Links the nodes, or none of them and returns the problem when one already links elsewhere. */
+function linkNodesToTarget(
+  link: ManifestLink,
+  entryIndex: number,
+  nodes: readonly DiagramNode[],
+  linkedNodes: Map<number, LinkedNode>
+): string | null {
+  for (const node of nodes) {
+    const existing = linkedNodes.get(node.index);
+    if (existing && existing.target !== link.target) {
+      return `node "${link.node}" in diagram "${link.diagram}" is already linked to "${existing.target}" by links[${existing.entryIndex}]`;
+    }
+  }
+  for (const node of nodes) {
+    if (!linkedNodes.has(node.index)) linkedNodes.set(node.index, { target: link.target, entryIndex });
+  }
+  return null;
+}
+
+/**
+ * Validates a parsed `kassandra.json` against the diagrams and resolves its links to nodes.
+ * `undefined` (no manifest) declares no links. Throws a ManifestError listing every problem.
+ */
+export function resolveLinkManifest(raw: unknown, diagrams: readonly Diagram[]): ExplicitLinks {
+  if (raw === undefined) return new Map();
+
+  const problems: string[] = [];
   const catalog = diagramCatalog(diagrams);
-  const knownDiagrams = diagramNames(diagrams).join(', ');
-  const linkedBy = new Map<string, Map<number, number>>();
+  const linkedNodesByDiagram = new Map<string, Map<number, LinkedNode>>();
 
-  entries.forEach((entry, entryIndex) => {
+  readEntries(raw, problems).forEach((entry, entryIndex) => {
     if (entry === SKIPPED_LINK) return;
     const where = `${LINK_MANIFEST_FILE} links[${entryIndex}]`;
     const link = readLink(entry, where, problems);
     if (!link) return;
 
+    const nameProblems = findNameProblems(link, catalog);
+    problems.push(...nameProblems.map((problem) => `${where}: ${problem}`));
     const diagram = catalog.get(link.diagram);
-    let valid = true;
-    if (!diagram) {
-      problems.push(`${where}: diagram "${link.diagram}" is not a diagram (diagrams: ${knownDiagrams})`);
-      valid = false;
-    }
-    if (!catalog.has(link.target)) {
-      problems.push(`${where}: target "${link.target}" is not a diagram (diagrams: ${knownDiagrams})`);
-      valid = false;
-    }
-    if (link.diagram === link.target) {
-      problems.push(`${where}: diagram "${link.diagram}" cannot link to itself`);
-      valid = false;
-    }
-    if (!diagram) return;
+    if (!diagram || nameProblems.length > 0) return;
 
-    const nodes = findManifestNodes(diagram, link.node);
-    if (nodes.length === 0) {
-      problems.push(
-        `${where}: node "${link.node}" not found in diagram "${link.diagram}" (nodes: ${nodeNames(diagram)})`
-      );
-      return;
-    }
-    if (!valid) return;
-
-    const targets = resolved.get(link.diagram) ?? new Map<number, string>();
-    const entryOf = linkedBy.get(link.diagram) ?? new Map<number, number>();
-    for (const node of nodes) {
-      const existingTarget = targets.get(node.index);
-      if (existingTarget !== undefined && existingTarget !== link.target) {
-        problems.push(
-          `${where}: node "${link.node}" in diagram "${link.diagram}" is already linked to "${existingTarget}" by links[${entryOf.get(node.index)}]`
-        );
-        return;
-      }
-    }
-    for (const node of nodes) {
-      targets.set(node.index, link.target);
-      if (!entryOf.has(node.index)) entryOf.set(node.index, entryIndex);
-    }
-    resolved.set(link.diagram, targets);
-    linkedBy.set(link.diagram, entryOf);
+    const linkedNodes = linkedNodesByDiagram.get(link.diagram) ?? new Map<number, LinkedNode>();
+    linkedNodesByDiagram.set(link.diagram, linkedNodes);
+    const conflict = linkNodesToTarget(link, entryIndex, findManifestNodes(diagram, link.node), linkedNodes);
+    if (conflict) problems.push(`${where}: ${conflict}`);
   });
 
   if (problems.length > 0) throw new ManifestError(problems);
-  return resolved;
+  return new Map(
+    Array.from(linkedNodesByDiagram, ([diagramName, linkedNodes]) => [
+      diagramName,
+      new Map(Array.from(linkedNodes, ([nodeIndex, { target }]) => [nodeIndex, target]))
+    ])
+  );
 }
