@@ -1,4 +1,4 @@
-import { is, selectAll } from 'css-select';
+import { selectAll, selectOne } from 'css-select';
 import render from 'dom-serializer';
 import { cloneNode, DomHandler, Element, Text } from 'domhandler';
 import type { AnyNode, ChildNode } from 'domhandler';
@@ -28,7 +28,8 @@ export const serializeSvg = (root: Element): string => render(root, XML);
 /** In document order, without `root` itself; a selector starting with `>` finds only its children. */
 export const findAll = (root: Element, selector: string): Element[] => selectAll<AnyNode, Element>(selector, root, XML);
 
-export const matches = (element: Element, selector: string): boolean => is<AnyNode, Element>(element, selector, XML);
+export const findFirst = (root: Element, selector: string): Element | null =>
+  selectOne<AnyNode, Element>(selector, root, XML);
 
 export function replaceText(element: Element, text: string): void {
   element.children = [];

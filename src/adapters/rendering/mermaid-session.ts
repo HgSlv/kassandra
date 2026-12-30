@@ -54,7 +54,8 @@ export class MermaidSession implements DiagramRenderer {
       const mermaidSource = await readMermaidSource(entry);
       const { data } = await renderMermaid(this.browser, mermaidSource, 'svg', {
         backgroundColor: 'transparent',
-        mermaidConfig: MERMAID_CONFIG
+        // `strict` is already Mermaid's default, but it is what keeps scripts out of the SVG.
+        mermaidConfig: { ...MERMAID_CONFIG, securityLevel: 'strict' }
       });
       const svgPath = path.join(this.outputDir, `${entry.name}.svg`);
       await fs.writeFile(svgPath, Buffer.from(data));

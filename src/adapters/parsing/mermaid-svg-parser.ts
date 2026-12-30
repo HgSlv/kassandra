@@ -16,7 +16,7 @@ import {
   ViewBox
 } from '../../domain';
 import { renameDiagramIdPrefix } from './rename-diagram-id-prefix';
-import { Element, findAll, matches, parseSvg, textContent } from './svg-tree';
+import { Element, findAll, findFirst, parseSvg, textContent } from './svg-tree';
 
 export interface DiagramDocument {
   readonly root: Element;
@@ -52,11 +52,11 @@ function toShapeData(element: Element, readIn?: Element): ShapeData {
 }
 
 function firstShape(element: Element, selector: string, readIn?: Element): ShapeData | null {
-  const [shape] = findAll(element, selector);
+  const shape = findFirst(element, selector);
   return shape ? toShapeData(shape, readIn) : null;
 }
 
-const isC4 = (root: Element): boolean => matches(root, '[aria-roledescription="c4"]');
+const isC4 = (root: Element): boolean => root.attribs['aria-roledescription'] === 'c4';
 
 /** Mermaid gives C4 boundaries no class of their own. */
 const C4_BOUNDARY_SELECTOR = 'g:has(> rect):has(> text):not(.node, .node *)';
@@ -65,7 +65,7 @@ const C4_BOUNDARY_SELECTOR = 'g:has(> rect):has(> text):not(.node, .node *)';
 function c4Name(element: Element): string {
   const boxNameRows = findAll(element, '.c4-name .text-outer-tspan');
   if (boxNameRows.length > 0) return boxNameRows.map(textContent).join(' ');
-  const [boundaryName] = findAll(element, '> text');
+  const boundaryName = findFirst(element, '> text');
   return boundaryName ? textContent(boundaryName) : '';
 }
 
