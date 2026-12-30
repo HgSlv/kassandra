@@ -1,4 +1,5 @@
 import { Diagram, diagramCatalog, diagramNames } from '../diagram';
+import { escapeQuotedLabel } from './escape-label';
 import { ExplicitLinks } from './link';
 import { LinkResolver, normalizeName } from './link-resolver';
 
@@ -53,15 +54,6 @@ export function selectOverviewMembers(
     reachFrom(entryPoint).forEach((name) => covered.add(name));
   }
 }
-
-const escapeQuotedLabel = (text: string): string =>
-  text
-    .replace(/#/g, '#35;')
-    .replace(/"/g, '#quot;')
-    .replace(/&/g, '#amp;')
-    .replace(/</g, '#lt;')
-    .replace(/>/g, '#gt;')
-    .replace(/`/g, '#96;');
 
 export function overviewColumns(count: number): number {
   const fewestColumns = Math.ceil(Math.sqrt(count * GRID_ASPECT_RATIO));

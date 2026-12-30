@@ -7,6 +7,7 @@ export * from './linking/generated-overview';
 export * from './linking/link';
 export * from './linking/link-manifest';
 export * from './linking/link-resolver';
+export * from './mapping/code-map';
 export * from './planning/camera-planner';
 export * from './planning/camera-view';
 export * from './planning/presentation-plan';

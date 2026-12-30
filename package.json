@@ -24,7 +24,7 @@
     "test": "tsx --test \"test/**/*.test.ts\"",
     "test:e2e": "KASSANDRA_E2E=1 tsx --test \"test/**/*.e2e.test.ts\"",
     "smoke": "bash scripts/smoke.sh",
-    "map": "node scripts/map-source.js",
+    "map": "npm run build && node bin/run.js map ./src -o docs/architecture.svg -p puppeteer-config.json",
     "fixtures": "tsx test/make-fixtures.ts",
     "lint": "eslint --max-warnings 0 .",
     "format": "prettier --write .",
@@ -50,6 +50,7 @@
   },
   "type": "commonjs",
   "dependencies": {
+    "@colbymchenry/codegraph": "1.6.7",
     "@mermaid-js/mermaid-cli": "11.17.1",
     "@oclif/core": "^5.1.17",
     "css-select": "^7.0.0",
@@ -76,6 +77,6 @@
     "typescript-eslint": "8.76.0"
   },
   "engines": {
-    "node": ">=22.12"
+    "node": ">=22.13"
   }
 }

@@ -43,10 +43,10 @@ export default tseslint.config(
       ]
     }
   },
-  { files: ['src/entrypoints/**/*.ts', 'scripts/**', 'test/**/*.ts'], rules: { 'no-console': 'off' } },
+  { files: ['src/entrypoints/**/*.ts', 'test/**/*.ts'], rules: { 'no-console': 'off' } },
   {
     // People can only hold so much in mind at a time; tests are exempt because their describe blocks are long by nature.
-    files: ['src/**/*.ts', 'scripts/**/*.js'],
+    files: ['src/**/*.ts'],
     rules: {
       'max-lines': ['error', 300],
       'max-lines-per-function': ['error', 50],
