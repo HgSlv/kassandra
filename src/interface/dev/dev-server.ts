@@ -16,8 +16,7 @@ export interface DevServerOptions {
   readonly rootName: string;
   readonly port: number;
   readonly puppeteerConfig?: LaunchOptions;
-  /** Also write the presentation SVG here after every successful build. */
-  readonly outputPath?: string;
+  readonly mirrorPath?: string;
   readonly log?: (line: string) => void;
   readonly logError?: (line: string) => void;
 }
@@ -54,7 +53,6 @@ function answerRequest(
   }
 }
 
-/** Rebuilds on every change to the directory's diagrams or manifest, until the returned function is called. */
 function rebuildOnChange(
   inputDir: string,
   presentation: LivePresentation,
@@ -67,13 +65,14 @@ function rebuildOnChange(
     }
   });
   watcher.on('error', (error) => logError(`watch failed: ${errorMessage(error)}`));
-  return async () => {
+  const stopRebuilding = async (): Promise<void> => {
     watcher.close();
     await scheduler.close();
   };
+  return stopRebuilding;
 }
 
-/** Resolves with the port listened on, which the system chooses when `port` is 0. */
+/** The system chooses the port when `port` is 0. */
 const listenOnPort = (server: http.Server, port: number): Promise<number> =>
   new Promise((resolve, reject) => {
     server.once('error', reject);
@@ -83,25 +82,21 @@ const listenOnPort = (server: http.Server, port: number): Promise<number> =>
     });
   });
 
-/**
- * Builds the presentation once, then serves it with a live-reload dev page and rebuilds on every
- * change to the input dir's diagrams, rendering only changed diagrams in one warm browser.
- */
 export async function startDevServer(options: DevServerOptions): Promise<DevServer> {
-  const { rootName, outputPath, log = console.log, logError = console.error } = options;
+  const { rootName, mirrorPath, log = console.log, logError = console.error } = options;
   const inputDir = path.resolve(options.inputDir);
   const tempDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'kassandra-dev-'));
   const removeTempDir = () => fs.promises.rm(tempDir, { recursive: true, force: true });
 
   const session = await MermaidSession.open(path.join(tempDir, 'rendered'), {
-    // Signals are handled by the dev entry, which closes this browser itself.
+    // The dev entry handles signals and closes this browser itself.
     puppeteerConfig: { handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false, ...options.puppeteerConfig }
   }).catch(async (error: unknown) => {
     await removeTempDir();
     throw error;
   });
   const renderedDir = path.join(tempDir, 'diagrams');
-  const presentation = new LivePresentation({ inputDir, rootName, session, renderedDir, outputPath, log, logError });
+  const presentation = new LivePresentation({ inputDir, rootName, session, renderedDir, mirrorPath, log, logError });
   await presentation.build('built');
 
   const stopRebuilding = rebuildOnChange(inputDir, presentation, logError);

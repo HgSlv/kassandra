@@ -1,9 +1,9 @@
-import { cameraTranslation, CameraRule, CameraView, DESIGN_FIT_AREA, PresentationPlan } from '../../domain';
+import { cameraTranslation, CameraRule, CameraView, PresentationPlan } from '../../domain';
 import { ACCENT, GROUND } from '../theme';
 import { navigationBarCss } from './navigation-bar-stylesheet';
 
 const formatCameraTransform = (view: CameraView): string => {
-  const translation = cameraTranslation(view, DESIGN_FIT_AREA);
+  const translation = cameraTranslation(view);
   return `translate(${translation.x}px, ${translation.y}px) scale(${view.scale})`;
 };
 
@@ -29,10 +29,7 @@ const c4EdgeLabelHaloCss = `#camera ${C4_EDGE_LABEL} {
       stroke-linejoin: round;
     }`;
 
-/**
- * A nested child is transparent and inert, so its node's label shows, until it is or holds the target.
- * The last rule outranks the reveal rule: links inside a child stay inert while an enclosing one is hidden.
- */
+/** The last rule outranks the reveal rule: links inside a child stay inert while an enclosing one is hidden. */
 const childRevealCss = `.child-diagram {
       opacity: 0;
       visibility: hidden;
@@ -63,10 +60,7 @@ const childRevealCss = `.child-diagram {
       pointer-events: none;
     }`;
 
-/**
- * Hides what the camera has zoomed past, all but the wrapper leading to the target: it would show
- * around the child wherever the window is not 3:2, and its links would stay reachable by Tab.
- */
+/** It would show around the child in windows that are not 3:2, and its links would stay reachable by Tab. */
 const zoomedPastDiagramCss = `.diagram-group > :not(.child-diagram),
     .child-diagram > :not(.child-diagram) {
       transition: opacity 0.3s ease, visibility 0s;
@@ -78,20 +72,18 @@ const zoomedPastDiagramCss = `.diagram-group > :not(.child-diagram),
       transition: opacity 0.5s ease 0.5s, visibility 0s linear 1s;
     }`;
 
-const nodeLinkCss = `a { cursor: pointer; }
-    a:hover > g > rect, a:hover > g > polygon, a:hover > g > circle,
-    a:hover > g > g.label-container > :is(path, rect, polygon, circle) {
-      stroke: ${ACCENT} !important;
-      stroke-width: 4px !important;
-      vector-effect: non-scaling-stroke;
-    }
-    a:focus-visible { outline: none; }
-    a:focus-visible > g > rect, a:focus-visible > g > polygon, a:focus-visible > g > circle,
-    a:focus-visible > g > g.label-container > :is(path, rect, polygon, circle) {
+const linkedNodeOutlineCss = (state: 'hover' | 'focus-visible'): string =>
+  `a:${state} > g > rect, a:${state} > g > polygon, a:${state} > g > circle,
+    a:${state} > g > g.label-container > :is(path, rect, polygon, circle) {
       stroke: ${ACCENT} !important;
       stroke-width: 4px !important;
       vector-effect: non-scaling-stroke;
     }`;
+
+const nodeLinkCss = `a { cursor: pointer; }
+    ${linkedNodeOutlineCss('hover')}
+    a:focus-visible { outline: none; }
+    ${linkedNodeOutlineCss('focus-visible')}`;
 
 const reducedMotionCss = `@media (prefers-reduced-motion: reduce) {
       #camera,
@@ -113,7 +105,7 @@ const reducedMotionCss = `@media (prefers-reduced-motion: reduce) {
       }
     }`;
 
-/** The whole stylesheet of the presentation; reduced motion comes last because it overrides the rest. */
+/** Reduced motion comes last because it overrides the rest. */
 export const presentationCss = (plan: PresentationPlan): string => `
     body { margin: 0; overflow: hidden; background: ${GROUND}; }
     #master-svg { width: 100%; height: 100%; background: ${GROUND}; }

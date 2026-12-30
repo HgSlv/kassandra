@@ -30,7 +30,7 @@ function readHeader(data: Buffer): { width: number; height: number; channels: nu
   return { width: data.readUInt32BE(0), height: data.readUInt32BE(4), channels };
 }
 
-/** The neighbour closest to `left + up - upLeft`; ties go to the left one, then the one above. */
+/** Ties go to the left neighbour, then the one above. */
 function paethPredictor(left: number, up: number, upLeft: number): number {
   const estimate = left + up - upLeft;
   const [distanceLeft, distanceUp, distanceUpLeft] = [left, up, upLeft].map((neighbour) =>
@@ -62,17 +62,17 @@ function unfilterScanlines(filteredScanlines: Buffer, bytesPerRow: number, heigh
     const filter = filteredScanlines[filterAt];
     const rowStart = row * bytesPerRow;
     for (let column = 0; column < bytesPerRow; column++) {
-      const at = rowStart + column;
-      const left = column >= channels ? pixels[at - channels] : 0;
-      const up = row > 0 ? pixels[at - bytesPerRow] : 0;
-      const upLeft = row > 0 && column >= channels ? pixels[at - bytesPerRow - channels] : 0;
-      pixels[at] = (filteredScanlines[filterAt + 1 + column] + predictByte(filter, left, up, upLeft)) & 0xff;
+      const position = rowStart + column;
+      const left = column >= channels ? pixels[position - channels] : 0;
+      const up = row > 0 ? pixels[position - bytesPerRow] : 0;
+      const upLeft = row > 0 && column >= channels ? pixels[position - bytesPerRow - channels] : 0;
+      pixels[position] = (filteredScanlines[filterAt + 1 + column] + predictByte(filter, left, up, upLeft)) & 0xff;
     }
   }
   return pixels;
 }
 
-/** Decodes an 8-bit, non-interlaced RGB or RGBA PNG (what Chrome screenshots are). */
+/** Only what Chrome screenshots are: 8-bit, non-interlaced RGB or RGBA. */
 export function decodePng(png: Buffer): Png {
   const chunks = Array.from(chunksOf(png));
   const header = chunks.find(({ type }) => type === 'IHDR');

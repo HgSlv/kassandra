@@ -8,7 +8,7 @@ const repoDir = path.join(__dirname, '..');
 const srcDir = path.join(repoDir, 'src');
 const outDir = path.join(repoDir, 'docs', 'architecture');
 const ROOT_NAME = 'kassandra';
-/** People can only hold a few models in mind at a time, so a folder that outgrows this needs grouping. */
+/** People can only hold a few models in mind at a time; a folder that outgrows this needs grouping. */
 const MAX_BOXES_PER_DIAGRAM = 7;
 
 const files = fs
@@ -18,7 +18,6 @@ const files = fs
   .sort();
 const sources = new Map(files.map((file) => [file, fs.readFileSync(file, 'utf8')]));
 
-/** An index file that only re-exports; it is left out of its own folder's diagram. */
 const isBarrel = (file) =>
   path.basename(file) === 'index.ts' &&
   ts
@@ -42,9 +41,10 @@ for (const [file, text] of sources) {
 
 const diagramName = (folder) => path.relative(srcDir, folder).split(path.sep).join('-') || ROOT_NAME;
 
-/** The file or subfolder of `folder` that holds `file`, or null when it is elsewhere or is the folder's barrel. */
-const childOf = (folder, file) => {
-  if (!file.startsWith(folder + path.sep) || (barrels.has(file) && path.dirname(file) === folder)) return null;
+const childHolding = (file, folder) => {
+  const isElsewhere = !file.startsWith(folder + path.sep);
+  const isOwnBarrel = barrels.has(file) && path.dirname(file) === folder;
+  if (isElsewhere || isOwnBarrel) return null;
   return path.relative(folder, file).split(path.sep)[0];
 };
 
@@ -64,13 +64,13 @@ const links = [];
 const crowdedFolders = [];
 for (const folder of folders) {
   const diagram = diagramName(folder);
-  const children = [...new Set(files.map((file) => childOf(folder, file)).filter(Boolean))].sort();
+  const children = [...new Set(files.map((file) => childHolding(file, folder)).filter(Boolean))].sort();
   if (children.length > MAX_BOXES_PER_DIAGRAM) {
     crowdedFolders.push(`${path.relative(repoDir, folder)} has ${children.length} boxes`);
   }
   const arrows = new Set();
-  for (const [from, to] of imports) {
-    const [source, target] = [childOf(folder, from), childOf(folder, to)];
+  for (const [importer, imported] of imports) {
+    const [source, target] = [childHolding(importer, folder), childHolding(imported, folder)];
     if (source && target && source !== target) {
       arrows.add(`  n${children.indexOf(source)} --> n${children.indexOf(target)}`);
     }

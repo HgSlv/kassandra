@@ -6,7 +6,7 @@ import path from 'node:path';
 import { DiagramEntry, DiagramRenderer, RenderResult } from '../src/application';
 import { CachingRenderer } from '../src/infrastructure';
 
-/** Renders `<svg>source text</svg>` into its own directory and records which diagrams each call received. */
+/** Its output is the source text wrapped in `<svg>`, in a directory of its own. */
 class CountingRenderer implements DiagramRenderer {
   readonly calls: string[][] = [];
 
@@ -18,7 +18,7 @@ class CountingRenderer implements DiagramRenderer {
     const svgPaths: string[] = [];
     const failures: RenderResult['failures'] = [];
     for (const entry of entries) {
-      const text = entry.definition ?? fs.readFileSync(entry.path, 'utf8');
+      const text = entry.mermaidSource ?? fs.readFileSync(entry.path, 'utf8');
       if (text.includes('INVALID')) {
         failures.push({ name: entry.name, message: `bad ${entry.name}` });
         continue;
@@ -173,12 +173,12 @@ describe('CachingRenderer', () => {
     assert.equal(readOutput('store'), '<svg>graph TD; E-->F</svg>');
   });
 
-  it('renders and caches an entry that carries its own definition instead of a file', async () => {
-    const overview: DiagramEntry = { name: 'overview', definition: 'graph TD; O-->P' };
+  it('renders and caches an entry that carries its own Mermaid source instead of a file', async () => {
+    const overview: DiagramEntry = { name: 'overview', mermaidSource: 'graph TD; O-->P' };
 
     const first = await renderer.render([overview]);
     const second = await renderer.render([overview]);
-    await renderer.render([{ name: 'overview', definition: 'graph TD; O-->Q' }]);
+    await renderer.render([{ name: 'overview', mermaidSource: 'graph TD; O-->Q' }]);
 
     assert.deepEqual(inner.calls, [['overview'], ['overview']]);
     assert.deepEqual(first.svgPaths, [path.join(outputDir, 'overview.svg')]);

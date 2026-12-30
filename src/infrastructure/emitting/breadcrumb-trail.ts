@@ -1,94 +1,99 @@
 import { PresentationPlan } from '../../domain';
 
-/** A diagram on the way from the root's child down to a zoom target. */
 export interface TrailEntry {
   readonly name: string;
   readonly targetId: string;
 }
 
-/** A crumb as drawn: `targetId` and `backTo` are set together for every crumb that links up. */
+export interface CrumbLink {
+  readonly targetId: string;
+  readonly diagramName: string;
+}
+
 export interface Crumb {
   readonly label: string;
-  readonly targetId?: string;
-  readonly backTo?: string;
+  /** Absent for the current, last crumb. */
+  readonly link?: CrumbLink;
 }
 
 export const ELLIPSIS = '…';
 export const CRUMB_SEPARATOR = ' / ';
+const CRUMBS_NEVER_COLLAPSED = 2;
 
-/**
- * The diagrams from the root's child down to `targetId`, ending with the target itself. A diagram
- * linked from several places follows its first link, as the camera does.
- */
-export function buildTrail(
-  plan: Pick<PresentationPlan, 'rootName' | 'links' | 'cameraRules'>,
-  targetId: string
-): TrailEntry[] {
-  const targetIdOf = new Map(plan.cameraRules.map((rule) => [rule.diagramName, rule.targetId]));
-  const nameOf = new Map(plan.cameraRules.map((rule) => [rule.targetId, rule.diagramName]));
-  const parentOf = new Map<string, string>();
-  for (const { parentName, childName } of plan.links) {
-    if (!parentOf.has(childName)) parentOf.set(childName, parentName);
-  }
-
+/** From the root's child down to the target; a diagram linked from several places follows the copy the camera zooms to. */
+export function buildTrail({ cameraRules }: Pick<PresentationPlan, 'cameraRules'>, targetId: string): TrailEntry[] {
+  const ruleByName = new Map(cameraRules.map((rule) => [rule.diagramName, rule]));
   const trail: TrailEntry[] = [];
-  const seen = new Set<string>();
-  let name = nameOf.get(targetId);
-  while (name !== undefined && name !== plan.rootName && !seen.has(name)) {
-    seen.add(name);
-    trail.unshift({ name, targetId: targetIdOf.get(name) ?? targetId });
-    name = parentOf.get(name);
+  // The root has no camera rule, so the walk up ends there.
+  let rule = cameraRules.find((candidate) => candidate.targetId === targetId);
+  while (rule) {
+    trail.unshift({ name: rule.diagramName, targetId: rule.targetId });
+    rule = ruleByName.get(rule.parentName);
   }
   return trail;
 }
 
-/**
- * Fits a trail into `maxWidth` without clipping a glyph. `crumbWidth` measures a label, told whether it
- * is the current, last crumb; each separator is `separatorWidth` wide. First, when it
- * has more than two crumbs, the leading ones collapse into one "…" crumb that links to the deepest
- * of them; the last two stay whole. Then, if it is still too wide, the longest crumb loses its
- * last character (and gets "…") until it fits or every crumb is down to one character.
- */
+/** The width of a label, which depends on whether it is the current, last crumb's. */
+export type CrumbWidth = (label: string, isCurrent: boolean) => number;
+
+const linkTo = ({ name, targetId }: TrailEntry): CrumbLink => ({ targetId, diagramName: name });
+
+function collapseLeadingCrumbs(trail: readonly TrailEntry[], crumbs: readonly Crumb[]): Crumb[] {
+  const deepestCollapsed = trail[trail.length - CRUMBS_NEVER_COLLAPSED - 1];
+  return [{ label: ELLIPSIS, link: linkTo(deepestCollapsed) }, ...crumbs.slice(-CRUMBS_NEVER_COLLAPSED)];
+}
+
+/** Whole characters are dropped, never half of a surrogate pair. */
+function truncateLongestUntil(
+  fits: (labels: readonly string[]) => boolean,
+  labels: readonly string[],
+  crumbWidth: CrumbWidth
+): string[] {
+  const characters = labels.map((label) => Array.from(label));
+  const keptCounts = characters.map(({ length }) => length);
+  const labelAt = (index: number): string =>
+    keptCounts[index] === characters[index].length
+      ? labels[index]
+      : `${characters[index].slice(0, keptCounts[index]).join('').trimEnd()}${ELLIPSIS}`;
+  const widthAt = (index: number): number => crumbWidth(labelAt(index), index === labels.length - 1);
+  const indexes = labels.map((_label, index) => index);
+
+  while (!fits(indexes.map(labelAt))) {
+    const truncatable = indexes.filter((index) => labels[index] !== ELLIPSIS && keptCounts[index] > 1);
+    if (truncatable.length === 0) break;
+    const widest = truncatable.reduce((best, index) => (widthAt(index) > widthAt(best) ? index : best));
+    keptCounts[widest] -= 1;
+  }
+  return indexes.map(labelAt);
+}
+
+/** Collapses the leading crumbs into a "…" first, and shortens labels only if that is not enough. */
 export function fitTrail(
   trail: readonly TrailEntry[],
   maxWidth: number,
-  crumbWidth: (label: string, isCurrent: boolean) => number,
+  crumbWidth: CrumbWidth,
   separatorWidth: number
 ): Crumb[] {
-  const widthOf = (labels: readonly string[]): number =>
-    labels.reduce((sum, label, index) => sum + crumbWidth(label, index === labels.length - 1), 0) +
-    separatorWidth * (labels.length - 1);
-  const asCrumb = (entry: TrailEntry, isCurrent: boolean): Crumb =>
-    isCurrent ? { label: entry.name } : { label: entry.name, targetId: entry.targetId, backTo: entry.name };
-
-  const lastIndex = trail.length - 1;
-  let crumbs = trail.map((entry, index) => asCrumb(entry, index === lastIndex));
-  if (widthOf(crumbs.map((crumb) => crumb.label)) > maxWidth && trail.length > 2) {
-    const deepestHidden = trail[trail.length - 3];
-    crumbs = [
-      { label: ELLIPSIS, targetId: deepestHidden.targetId, backTo: deepestHidden.name },
-      ...crumbs.slice(trail.length - 2)
-    ];
-  }
-
-  const glyphs = crumbs.map((crumb) => Array.from(crumb.label));
-  const kept = glyphs.map((chars) => chars.length);
-  const labelAt = (index: number): string =>
-    kept[index] === glyphs[index].length
-      ? crumbs[index].label
-      : `${glyphs[index].slice(0, kept[index]).join('').trimEnd()}${ELLIPSIS}`;
-  const labels = (): string[] => crumbs.map((_, index) => labelAt(index));
-  const isTruncatable = (index: number): boolean => crumbs[index].label !== ELLIPSIS && kept[index] > 1;
-
-  while (widthOf(labels()) > maxWidth) {
-    const candidates = crumbs.map((_, index) => index).filter(isTruncatable);
-    if (candidates.length === 0) break;
-    const longest = candidates.reduce((best, index) =>
-      crumbWidth(labelAt(index), index === crumbs.length - 1) > crumbWidth(labelAt(best), best === crumbs.length - 1)
-        ? index
-        : best
+  const fits = (labels: readonly string[]): boolean => {
+    const crumbsWidth = labels.reduce(
+      (total, label, index) => total + crumbWidth(label, index === labels.length - 1),
+      0
     );
-    kept[longest] -= 1;
-  }
-  return crumbs.map((crumb, index) => ({ ...crumb, label: labelAt(index) }));
+    return crumbsWidth + separatorWidth * (labels.length - 1) <= maxWidth;
+  };
+
+  const wholeCrumbs = trail.map((entry, index): Crumb => {
+    const isCurrent = index === trail.length - 1;
+    return isCurrent ? { label: entry.name } : { label: entry.name, link: linkTo(entry) };
+  });
+  const isCollapsible = trail.length > CRUMBS_NEVER_COLLAPSED;
+  const crumbs =
+    isCollapsible && !fits(trail.map(({ name }) => name)) ? collapseLeadingCrumbs(trail, wholeCrumbs) : wholeCrumbs;
+
+  const labels = truncateLongestUntil(
+    fits,
+    crumbs.map(({ label }) => label),
+    crumbWidth
+  );
+  return crumbs.map((crumb, index) => ({ ...crumb, label: labels[index] }));
 }

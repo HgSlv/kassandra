@@ -1,10 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { setTimeout as wait } from 'node:timers/promises';
 import { isWatchedFile, RebuildScheduler } from '../src/interface/dev/rebuild-scheduler';
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** A build that stays running until `finish()` is called, counting how often it started. */
+/** Stays running until `finish()` is called. */
 class ControlledBuild {
   starts = 0;
   private finishCurrent: (() => void) | undefined;

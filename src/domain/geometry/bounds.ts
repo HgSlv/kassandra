@@ -8,10 +8,7 @@ export interface Bounds {
   readonly height: number;
 }
 
-/**
- * How a shape's attributes are read. Two callers historically read shapes with
- * different defaults and polygon parsing; both rule sets are kept so output stays identical.
- */
+/** Content shapes and node frames have always been read differently; merging the rules would change the output. */
 export interface ShapeReadingRules {
   readonly rectWidthDefault: string;
   readonly rectHeightDefault: string;
@@ -21,8 +18,7 @@ export interface ShapeReadingRules {
   readonly polygonNeedsFiniteExtent: boolean;
 }
 
-/** Used for content bounds and focus bounds. */
-export const STRICT_SHAPE_RULES: ShapeReadingRules = {
+const CONTENT_SHAPE_RULES: ShapeReadingRules = {
   rectWidthDefault: '0',
   rectHeightDefault: '0',
   circleRadiusDefault: '0',
@@ -31,7 +27,6 @@ export const STRICT_SHAPE_RULES: ShapeReadingRules = {
   polygonNeedsFiniteExtent: true
 };
 
-/** Used for the frame of a linked node, which a child diagram is fitted into. */
 export const NODE_FRAME_SHAPE_RULES: ShapeReadingRules = {
   rectWidthDefault: '100',
   rectHeightDefault: '50',
@@ -41,14 +36,15 @@ export const NODE_FRAME_SHAPE_RULES: ShapeReadingRules = {
   polygonNeedsFiniteExtent: false
 };
 
-export const DEFAULT_NODE_FRAME: Bounds = { x: -50, y: -25, width: 100, height: 50 };
+const DEFAULT_NODE_FRAME: Bounds = { x: -50, y: -25, width: 100, height: 50 };
+const NODE_LABEL_PADDING = { width: 40, height: 30 };
 
 function polygonBounds(points: string | undefined, rules: ShapeReadingRules): Bounds | null {
   if (!points) return null;
   const coords = points
     .split(/[\s,]+/)
     .map(rules.parsePolygonToken)
-    .filter((n: number) => !isNaN(n));
+    .filter((coordinate) => !isNaN(coordinate));
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
@@ -66,6 +62,12 @@ function polygonBounds(points: string | undefined, rules: ShapeReadingRules): Bo
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 }
 
+function ellipseBounds(shape: ShapeData, radiusX: number, radiusY: number): Bounds {
+  const centreX = readNumber(shape, 'cx', '0');
+  const centreY = readNumber(shape, 'cy', '0');
+  return { x: centreX - radiusX, y: centreY - radiusY, width: radiusX * 2, height: radiusY * 2 };
+}
+
 function fromShapeAttributes(shape: ShapeData, rules: ShapeReadingRules): Bounds | null {
   if (shape.tag === 'rect') {
     return {
@@ -77,18 +79,12 @@ function fromShapeAttributes(shape: ShapeData, rules: ShapeReadingRules): Bounds
   }
 
   if (shape.tag === 'circle') {
-    const r = readNumber(shape, 'r', rules.circleRadiusDefault);
-    const cx = readNumber(shape, 'cx', '0');
-    const cy = readNumber(shape, 'cy', '0');
-    return { x: cx - r, y: cy - r, width: r * 2, height: r * 2 };
+    const radius = readNumber(shape, 'r', rules.circleRadiusDefault);
+    return ellipseBounds(shape, radius, radius);
   }
 
   if (shape.tag === 'ellipse' && rules.readsEllipse) {
-    const rx = readNumber(shape, 'rx', '0');
-    const ry = readNumber(shape, 'ry', '0');
-    const cx = readNumber(shape, 'cx', '0');
-    const cy = readNumber(shape, 'cy', '0');
-    return { x: cx - rx, y: cy - ry, width: rx * 2, height: ry * 2 };
+    return ellipseBounds(shape, readNumber(shape, 'rx', '0'), readNumber(shape, 'ry', '0'));
   }
 
   if (shape.tag === 'polygon') {
@@ -98,15 +94,15 @@ function fromShapeAttributes(shape: ShapeData, rules: ShapeReadingRules): Bounds
   return null;
 }
 
-/** Box of the shape in the coordinate system it is read in: its attribute box mapped by `shape.transform`. */
-function fromShape(shape: ShapeData, rules: ShapeReadingRules = STRICT_SHAPE_RULES): Bounds | null {
+function fromShape(shape: ShapeData, rules: ShapeReadingRules = CONTENT_SHAPE_RULES): Bounds | null {
   const box = fromShapeAttributes(shape, rules);
   return box && shape.transform ? transformed(box, shape.transform) : box;
 }
 
-/** Smallest box enclosing `box` mapped by `matrix`; exact (no corner round trip) for axis-aligned matrices. */
 function transformed({ x, y, width, height }: Bounds, matrix: Matrix): Bounds {
-  if (matrix.b === 0 && matrix.c === 0) {
+  const isAxisAligned = matrix.b === 0 && matrix.c === 0;
+  if (isAxisAligned) {
+    // Mapping the corners instead would add rounding errors.
     const mappedX = matrix.a * x + matrix.e;
     const mappedY = matrix.d * y + matrix.f;
     const mappedWidth = matrix.a * width;
@@ -131,15 +127,17 @@ function transformed({ x, y, width, height }: Bounds, matrix: Matrix): Bounds {
   return { x: minX, y: minY, width: Math.max(...xs) - minX, height: Math.max(...ys) - minY };
 }
 
-/** Smallest box enclosing every finite input box, or null when there is none. */
+const hasFiniteExtent = ({ x, y, width, height }: Bounds): boolean => [x, y, width, height].every(Number.isFinite);
+
 function enclosing(boxes: Iterable<Bounds>): Bounds | null {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
   let maxY = -Infinity;
 
-  for (const { x, y, width, height } of boxes) {
-    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(width) || !Number.isFinite(height)) continue;
+  for (const box of boxes) {
+    if (!hasFiniteExtent(box)) continue;
+    const { x, y, width, height } = box;
     minX = Math.min(minX, x);
     minY = Math.min(minY, y);
     maxX = Math.max(maxX, x + width);
@@ -153,11 +151,6 @@ function enclosing(boxes: Iterable<Bounds>): Bounds | null {
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 }
 
-function union(first: Bounds, second: Bounds): Bounds | null {
-  return enclosing([first, second]);
-}
-
-/** Bounds of the content shapes, or the fallback when none is finite. */
 function ofContent(shapes: readonly ShapeData[], fallback: Bounds): Bounds {
   const boxes: Bounds[] = [];
   for (const shape of shapes) {
@@ -167,19 +160,19 @@ function ofContent(shapes: readonly ShapeData[], fallback: Bounds): Bounds {
   return enclosing(boxes) ?? fallback;
 }
 
-/** Frame of a linked node: its main shape, else a box around its foreignObject label, else a default. */
-function ofNodeFrame(frameShape: ShapeData | null, foreignObject: ShapeData | null): Bounds {
-  const frame = (frameShape && fromShape(frameShape, NODE_FRAME_SHAPE_RULES)) ?? DEFAULT_NODE_FRAME;
-  if (frame.x === DEFAULT_NODE_FRAME.x && frame.y === DEFAULT_NODE_FRAME.y && foreignObject) {
-    const labelWidth = readNumber(foreignObject, 'width', '0');
-    const labelHeight = readNumber(foreignObject, 'height', '0');
-    if (labelWidth > 0 && labelHeight > 0) {
-      const width = labelWidth + 40;
-      const height = labelHeight + 30;
-      return { x: -width / 2, y: -height / 2, width, height };
-    }
-  }
-  return frame;
+function aroundLabel(foreignObject: ShapeData): Bounds | null {
+  const labelWidth = readNumber(foreignObject, 'width', '0');
+  const labelHeight = readNumber(foreignObject, 'height', '0');
+  if (!(labelWidth > 0 && labelHeight > 0)) return null;
+  const width = labelWidth + NODE_LABEL_PADDING.width;
+  const height = labelHeight + NODE_LABEL_PADDING.height;
+  return { x: -width / 2, y: -height / 2, width, height };
 }
 
-export const Bounds = { fromShape, transformed, enclosing, union, ofContent, ofNodeFrame };
+function ofNodeFrame(frameShape: ShapeData | null, foreignObject: ShapeData | null): Bounds {
+  const frame = (frameShape && fromShape(frameShape, NODE_FRAME_SHAPE_RULES)) ?? DEFAULT_NODE_FRAME;
+  const isAtDefaultPosition = frame.x === DEFAULT_NODE_FRAME.x && frame.y === DEFAULT_NODE_FRAME.y;
+  return (isAtDefaultPosition && foreignObject && aroundLabel(foreignObject)) || frame;
+}
+
+export const Bounds = { fromShape, transformed, enclosing, ofContent, ofNodeFrame };

@@ -3,18 +3,13 @@ import { ExplicitLinks, Link } from './link';
 
 export const normalizeName = (value: string): string => value.toLowerCase().replace(/[^a-z0-9]/g, '');
 
-/** The child diagram a node links to and why. */
 export interface NodeLink {
   readonly childName: string;
   readonly via: Link['via'];
 }
 
-/**
- * Decides which child diagram, if any, a node of a parent diagram links to: an explicit
- * manifest link first, else a node label naming another diagram.
- */
+/** An explicit manifest link wins over a node label that names another diagram. */
 export class LinkResolver {
-  /** Diagram names by normalized name, each list in catalog order. */
   private readonly namesByNormalizedName = new Map<string, string[]>();
   private readonly childNamesCache = new Map<string, readonly string[]>();
 
@@ -28,14 +23,13 @@ export class LinkResolver {
     }
   }
 
-  /** Exact name match first, then the first diagram (in catalog order) whose normalized name matches. */
-  resolveChildDiagramName(nodeText: string, currentDiagramName: string): string | null {
-    if (this.diagrams.has(nodeText) && nodeText !== currentDiagramName) {
-      return nodeText;
+  resolveChildDiagramName(label: string, currentDiagramName: string): string | null {
+    if (this.diagrams.has(label) && label !== currentDiagramName) {
+      return label;
     }
 
-    const candidates = this.namesByNormalizedName.get(normalizeName(nodeText)) ?? [];
-    return candidates.find((candidateName) => candidateName !== currentDiagramName) ?? null;
+    const similarNames = this.namesByNormalizedName.get(normalizeName(label)) ?? [];
+    return similarNames.find((similarName) => similarName !== currentDiagramName) ?? null;
   }
 
   resolveNodeLabels(labels: readonly string[], currentDiagramName: string): string | null {
@@ -55,7 +49,6 @@ export class LinkResolver {
     return childName ? { childName, via: 'label' } : null;
   }
 
-  /** The distinct diagrams the diagram's nodes link to, explicitly or by name, in node order. */
   childNames(diagramName: string): readonly string[] {
     const cached = this.childNamesCache.get(diagramName);
     if (cached) return cached;
@@ -65,7 +58,6 @@ export class LinkResolver {
     return names;
   }
 
-  /** Whether any node of the diagram links to a child diagram, explicitly or by name. */
   hasLinkableChildren(diagramName: string): boolean {
     return this.childNames(diagramName).length > 0;
   }

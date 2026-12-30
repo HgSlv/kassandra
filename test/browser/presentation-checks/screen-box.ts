@@ -3,18 +3,14 @@ import { Bounds, DESIGN_VIEWPORT, NAV_BAND_HEIGHT, Viewport } from '../../../src
 
 export type WindowSize = Viewport;
 
-/** A rectangle in screen pixels. */
+/** In screen pixels. */
 export type Box = Bounds;
 
-/** Scale at which a `preserveAspectRatio="xMidYMid meet"` design space fills the window. */
+/** As `preserveAspectRatio="xMidYMid meet"` scales it. */
 export function designScale(size: WindowSize): number {
   return Math.min(size.width / DESIGN_VIEWPORT.width, size.height / DESIGN_VIEWPORT.height);
 }
 
-/**
- * Screen box of the root diagram: its nested `<svg>` viewport (the viewBox corners mapped through
- * the element's screen CTM, which includes the CSS camera transform).
- */
 export async function rootBox(page: Page): Promise<Box | null> {
   return page.evaluate(() => {
     const svg = document.querySelector<SVGSVGElement>('#camera > svg');
@@ -31,10 +27,7 @@ export async function rootBox(page: Page): Promise<Box | null> {
   });
 }
 
-/**
- * Centre offset of `box` from the centre of the fit area (the design space below the nav band,
- * scaled by `designScale` and centred in the window), as a fraction of the window size per axis.
- */
+/** From the centre of the area the camera fits into, as a fraction of the window size per axis. */
 export function centreOffset(box: Box, size: WindowSize): { x: number; y: number } {
   const areaCentreY = size.height / 2 + (NAV_BAND_HEIGHT / 2) * designScale(size);
   return {
@@ -43,13 +36,12 @@ export function centreOffset(box: Box, size: WindowSize): { x: number; y: number
   };
 }
 
-/** Screen y of the bottom of the nav band: no diagram may start above it. */
 export function bandBottom(size: WindowSize): number {
   const scale = designScale(size);
   return (size.height - DESIGN_VIEWPORT.height * scale) / 2 + NAV_BAND_HEIGHT * scale;
 }
 
-/** Screen pixels a box may cross an edge by, for rounding. */
+/** For rounding. */
 export const EDGE_TOLERANCE_PX = 0.5;
 
 export function isInside(box: Box, size: WindowSize): boolean {
@@ -66,10 +58,7 @@ export const percent = (fraction: number): string => `${(fraction * 100).toFixed
 export const boxText = (box: Box): string =>
   `box x=${box.x.toFixed(1)} y=${box.y.toFixed(1)} w=${box.width.toFixed(1)} h=${box.height.toFixed(1)}`;
 
-/**
- * Screen box of `bounds`, given in the coordinates of the first element with id `targetId` (the element
- * `:target` matches and the camera frames), mapped corner by corner through its screen CTM.
- */
+/** `bounds` is in the coordinates of the first element with the id, which `:target` matches. */
 export async function screenBoxIn(page: Page, targetId: string, bounds: Bounds): Promise<Box | null> {
   return page.evaluate(
     (elementId, local) => {
@@ -93,8 +82,7 @@ export async function screenBoxIn(page: Page, targetId: string, bounds: Bounds):
   );
 }
 
-/** How far `inner` reaches outside `outer`, in pixels (0 when inside). */
-export function overhang(outer: Box, inner: Box): number {
+export function overhangPx(outer: Box, inner: Box): number {
   return Math.max(
     0,
     outer.x - inner.x,

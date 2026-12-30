@@ -4,20 +4,22 @@ import type { Browser, LaunchOptions } from 'puppeteer';
 import { DiagramEntry, DiagramRenderer, RenderFailure, RenderResult } from '../../application';
 import { MERMAID_CONFIG } from '../theme';
 import { errorMessage } from '../error-message';
-import { readDefinition } from './read-definition';
+import { readMermaidSource } from './read-mermaid-source';
 
 export interface MermaidSessionOptions {
-  /** Puppeteer launch options, merged over mermaid-cli's own default of `headless: 'shell'`. */
+  /** Merged over mermaid-cli's own default of `headless: 'shell'`. */
   readonly puppeteerConfig?: LaunchOptions;
 }
 
-/**
- * Mermaid's C4 layout wraps rows at `screen.availWidth`, which headless Chrome sets to 800px unless
- * `--window-size` says otherwise; a wide window lets C4 shapes sit side by side.
- */
+/** Mermaid's C4 layout wraps rows at `screen.availWidth`, which headless Chrome otherwise sets to 800px. */
 const RENDER_WINDOW_SIZE = '--window-size=1600,1067';
 
-/** One open headless browser that renders diagrams with mermaid-cli into `outputDir/<name>.svg` until closed. */
+/** More gains little time and costs memory: each renders in its own page. */
+const PARALLEL_RENDERS = 4;
+
+type RenderOutcome = { readonly svgPath: string } | { readonly failure: RenderFailure };
+
+/** One warm headless browser, open until closed. */
 export class MermaidSession implements DiagramRenderer {
   private constructor(
     private readonly browser: Browser,
@@ -34,26 +36,32 @@ export class MermaidSession implements DiagramRenderer {
 
   async render(entries: readonly DiagramEntry[]): Promise<RenderResult> {
     await fs.ensureDir(this.outputDir);
-    // mermaid-cli is ESM-only; with module Node16 tsc emits a real import() here, not a require().
-    const { renderMermaid } = await import('@mermaid-js/mermaid-cli');
-
-    const svgPaths: string[] = [];
-    const failures: RenderFailure[] = [];
-    for (const entry of entries) {
-      try {
-        const definition = await readDefinition(entry);
-        const { data } = await renderMermaid(this.browser, definition, 'svg', {
-          backgroundColor: 'transparent',
-          mermaidConfig: MERMAID_CONFIG
-        });
-        const outputPath = path.join(this.outputDir, `${entry.name}.svg`);
-        await fs.writeFile(outputPath, Buffer.from(data));
-        svgPaths.push(outputPath);
-      } catch (error) {
-        failures.push({ name: entry.name, message: errorMessage(error) });
-      }
+    const outcomes: RenderOutcome[] = [];
+    for (let start = 0; start < entries.length; start += PARALLEL_RENDERS) {
+      const batch = entries.slice(start, start + PARALLEL_RENDERS);
+      outcomes.push(...(await Promise.all(batch.map((entry) => this.renderEntry(entry)))));
     }
-    return { svgPaths, failures };
+    return {
+      svgPaths: outcomes.flatMap((outcome) => ('svgPath' in outcome ? [outcome.svgPath] : [])),
+      failures: outcomes.flatMap((outcome) => ('failure' in outcome ? [outcome.failure] : []))
+    };
+  }
+
+  private async renderEntry(entry: DiagramEntry): Promise<RenderOutcome> {
+    // mermaid-cli is ESM-only, and tsc keeps this a real import() under module Node16.
+    const { renderMermaid } = await import('@mermaid-js/mermaid-cli');
+    try {
+      const mermaidSource = await readMermaidSource(entry);
+      const { data } = await renderMermaid(this.browser, mermaidSource, 'svg', {
+        backgroundColor: 'transparent',
+        mermaidConfig: MERMAID_CONFIG
+      });
+      const svgPath = path.join(this.outputDir, `${entry.name}.svg`);
+      await fs.writeFile(svgPath, Buffer.from(data));
+      return { svgPath };
+    } catch (error) {
+      return { failure: { name: entry.name, message: errorMessage(error) } };
+    }
   }
 
   async close(): Promise<void> {

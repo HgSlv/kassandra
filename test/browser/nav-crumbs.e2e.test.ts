@@ -1,24 +1,18 @@
-/**
- * Real-browser check of the breadcrumb pill. Separators sit midway between their crumbs. On a
- * phone-sized window (390x844), every link crumb has a transparent hit area of at least 44x44 px,
- * the hit areas overlap neither each other nor the back button's, and a tap on a crumb's text
- * reaches that crumb's link.
- */
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { Browser } from 'puppeteer';
 import { CAMERA_SETTLE_MS } from './presentation-checks/camera-framing';
 import { buildFromSources, launchBrowser, openSvg } from './presentation-checks/open-presentation';
-import { repoRoot } from '../repo';
+import { repoRoot, skipE2e } from '../repo';
 
-const runE2e = process.env.KASSANDRA_E2E === '1';
 const PHONE = { width: 390, height: 844 };
 const MIN_TAP_PX = 44;
 
-/** A chain deep and wordy enough that its leading crumbs collapse into "…" in the narrow pill. */
+/** Deep and wordy enough that the leading crumbs collapse in the narrow pill. */
 const deepSources: Record<string, string> = {
   root: 'graph TD\n    A[Start] --> B[Customer relationship management]\n    B --> C[End]',
   'Customer relationship management': 'graph TD\n    A[In] --> B[Order fulfilment pipeline]\n    B --> C[Out]',
@@ -37,13 +31,13 @@ interface Edges {
 
 interface TapReport {
   labels: string[];
-  hits: Array<{ width: number; height: number; edges: Edges; glyphReachesLink: boolean }>;
+  tapTargets: Array<{ width: number; height: number; edges: Edges; glyphReachesLink: boolean }>;
   back: Edges;
 }
 
 describe('breadcrumb pill in a real browser', () => {
-  if (!runE2e) {
-    it('gives every crumb a 44px tap target', { skip: 'set KASSANDRA_E2E=1 to run' }, () => {});
+  if (skipE2e) {
+    it('gives every crumb a 44px tap target', { skip: skipE2e }, () => {});
     return;
   }
 
@@ -70,7 +64,7 @@ describe('breadcrumb pill in a real browser', () => {
       await page.evaluate((target) => {
         location.hash = target;
       }, hash);
-      await new Promise((resolve) => setTimeout(resolve, CAMERA_SETTLE_MS));
+      await sleep(CAMERA_SETTLE_MS);
       return await page.evaluate(() => {
         const isShown = (element: Element): boolean => {
           for (let ancestor: Element | null = element; ancestor; ancestor = ancestor.parentElement) {
@@ -82,13 +76,13 @@ describe('breadcrumb pill in a real browser', () => {
         const edgesOf = ({ left, top, right, bottom }: DOMRect): Edges => ({ left, top, right, bottom });
         const pill = Array.from(document.querySelectorAll('.nav-title')).find(isShown);
         if (!pill) throw new Error('no pill is shown');
-        const hits = Array.from(pill.querySelectorAll('.crumb-hit')).map((hit) => {
-          const link = hit.closest('a');
+        const tapTargets = Array.from(pill.querySelectorAll('.crumb-hit')).map((tapTarget) => {
+          const link = tapTarget.closest('a');
           const glyphs = link?.querySelector('tspan')?.getBoundingClientRect();
           const reached = glyphs
             ? document.elementFromPoint(glyphs.x + glyphs.width / 2, glyphs.y + glyphs.height / 2)
             : null;
-          const rect = hit.getBoundingClientRect();
+          const rect = tapTarget.getBoundingClientRect();
           return {
             width: rect.width,
             height: rect.height,
@@ -100,7 +94,7 @@ describe('breadcrumb pill in a real browser', () => {
         if (!back) throw new Error('no back link');
         return {
           labels: Array.from(pill.querySelectorAll('text')).map((text) => text.textContent ?? ''),
-          hits,
+          tapTargets,
           back: edgesOf(back.getBoundingClientRect())
         };
       });
@@ -124,15 +118,15 @@ describe('breadcrumb pill in a real browser', () => {
     it(`gives every crumb of ${name} a 44px tap target`, async () => {
       const svgPath = collapsed ? deepSvgPath : path.join(repoRoot, 'test', 'fixtures', 'expected', 'c4-banking.svg');
       const report = await tapReport(svgPath, hash);
-      assert.ok(report.hits.length > 0, 'the pill has link crumbs');
+      assert.ok(report.tapTargets.length > 0, 'the pill has link crumbs');
       if (collapsed) assert.ok(report.labels.includes('…'), `leading crumbs collapse: ${report.labels.join(' | ')}`);
-      report.hits.forEach((hit, index) => {
-        assert.ok(hit.width >= MIN_TAP_PX, `crumb ${index} is ${hit.width}px wide`);
-        assert.ok(hit.height >= MIN_TAP_PX, `crumb ${index} is ${hit.height}px high`);
-        assert.ok(hit.glyphReachesLink, `a tap on crumb ${index}'s text reaches its link`);
-        assert.ok(!overlap(hit.edges, report.back), `crumb ${index} overlaps the back link`);
-        report.hits.slice(index + 1).forEach((other, offset) => {
-          assert.ok(!overlap(hit.edges, other.edges), `crumb ${index} overlaps crumb ${index + 1 + offset}`);
+      report.tapTargets.forEach((tapTarget, index) => {
+        assert.ok(tapTarget.width >= MIN_TAP_PX, `crumb ${index} is ${tapTarget.width}px wide`);
+        assert.ok(tapTarget.height >= MIN_TAP_PX, `crumb ${index} is ${tapTarget.height}px high`);
+        assert.ok(tapTarget.glyphReachesLink, `a tap on crumb ${index}'s text reaches its link`);
+        assert.ok(!overlap(tapTarget.edges, report.back), `crumb ${index} overlaps the back link`);
+        report.tapTargets.slice(index + 1).forEach((other, offset) => {
+          assert.ok(!overlap(tapTarget.edges, other.edges), `crumb ${index} overlaps crumb ${index + 1 + offset}`);
         });
       });
     });

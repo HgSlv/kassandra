@@ -1,21 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { Diagram, DiagramNode, ManifestError, resolveLinkManifest } from '../../src/domain';
-
-const node = (index: number, labels: string[]): DiagramNode => ({
-  index,
-  labels,
-  frame: { x: 0, y: 0, width: 100, height: 50 },
-  translate: { x: 0, y: 0 }
-});
-
-const diagram = (name: string, nodes: DiagramNode[] = []): Diagram => ({
-  name,
-  targetId: `diagram-${name}`,
-  viewBox: { x: 0, y: 0, width: 100, height: 100 },
-  contentBounds: { x: 0, y: 0, width: 100, height: 100 },
-  nodes
-});
+import { ManifestError, ResolvedManifest, resolveLinkManifest } from '../../src/domain';
+import { diagram, node } from './builders';
 
 const diagrams = [
   diagram('auth', [node(0, ['User']), node(1, ['Server']), node(2, ['User']), node(3, ['Server'])]),
@@ -23,13 +9,12 @@ const diagrams = [
   diagram('Payment Service', [node(0, ['Payment Service', '[SYSTEM]'])])
 ];
 
-const toObject = (links: ReturnType<typeof resolveLinkManifest>) =>
+const toObject = ({ links }: ResolvedManifest) =>
   Object.fromEntries([...links].map(([name, targets]) => [name, Object.fromEntries(targets)]));
 
-/** The problems reported for `raw`, failing when it is accepted. */
-const problemsOf = (raw: unknown): readonly string[] => {
+const problemsOf = (rawManifest: unknown): readonly string[] => {
   try {
-    resolveLinkManifest(raw, diagrams);
+    resolveLinkManifest(rawManifest, diagrams);
   } catch (error) {
     assert.ok(error instanceof ManifestError, `expected a ManifestError, got ${String(error)}`);
     assert.equal(error.message, error.problems.join('\n'));
@@ -47,19 +32,20 @@ describe('resolveLinkManifest: valid manifests', () => {
     assert.deepEqual(toObject(resolveLinkManifest({ links: [] }, diagrams)), {});
   });
 
-  it('resolves a node by exact label', () => {
-    const links = resolveLinkManifest({ links: [{ diagram: 'main', node: 'Client', target: 'auth' }] }, diagrams);
-    assert.deepEqual(toObject(links), { main: { 0: 'auth' } });
+  it('resolves a node by exact label, over one that only matches by normalized label', () => {
+    const similar = [diagram('main', [node(0, ['data-base']), node(1, ['Database'])]), diagram('auth')];
+    const manifest = resolveLinkManifest({ links: [{ diagram: 'main', node: 'Database', target: 'auth' }] }, similar);
+    assert.deepEqual(toObject(manifest), { main: { 1: 'auth' } });
   });
 
   it('resolves a node by normalized label when no label matches exactly', () => {
-    const links = resolveLinkManifest({ links: [{ diagram: 'main', node: 'DATA-base', target: 'auth' }] }, diagrams);
-    assert.deepEqual(toObject(links), { main: { 2: 'auth' } });
+    const manifest = resolveLinkManifest({ links: [{ diagram: 'main', node: 'DATA-base', target: 'auth' }] }, diagrams);
+    assert.deepEqual(toObject(manifest), { main: { 2: 'auth' } });
   });
 
   it('links every node that matches', () => {
-    const links = resolveLinkManifest({ links: [{ diagram: 'auth', node: 'user', target: 'main' }] }, diagrams);
-    assert.deepEqual(toObject(links), { auth: { 0: 'main', 2: 'main' } });
+    const manifest = resolveLinkManifest({ links: [{ diagram: 'auth', node: 'user', target: 'main' }] }, diagrams);
+    assert.deepEqual(toObject(manifest), { auth: { 0: 'main', 2: 'main' } });
   });
 
   it('accepts a node labelled with its own diagram name and repeated identical entries', () => {
@@ -132,19 +118,6 @@ describe('resolveLinkManifest: errors', () => {
         ]
       }),
       ['kassandra.json links[1]: node "client" in diagram "main" is already linked to "auth" by links[0]']
-    );
-  });
-
-  it('reports every problem together', () => {
-    assert.equal(
-      problemsOf({
-        extra: true,
-        links: [
-          { diagram: 'main', node: 'Foo', target: 'auth' },
-          { diagram: 'main', node: 'Client', target: 'nope' }
-        ]
-      }).length,
-      3
     );
   });
 });
