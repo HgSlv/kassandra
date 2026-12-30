@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { readPuppeteerConfig } from '../src/infrastructure';
+import { readPuppeteerConfig } from '../src/adapters';
 
 export const repoRoot = path.resolve(__dirname, '..');
 

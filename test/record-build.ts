@@ -8,7 +8,7 @@ import {
   FsDiagramSource,
   FsLinkManifestSource,
   SvgPresentationEmitter
-} from '../src/infrastructure';
+} from '../src/adapters';
 
 class PlanRecordingEmitter extends SvgPresentationEmitter {
   plan: PresentationPlan | undefined;

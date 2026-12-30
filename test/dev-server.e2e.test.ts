@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { startDevServer } from '../src/interface/dev/dev-server';
+import { startDevServer } from '../src/entrypoints/dev-server/dev-server';
 import { repoRoot, repoPuppeteerConfig, skipE2e } from './repo';
 
 const EVENT_TIMEOUT_MS = 30_000;

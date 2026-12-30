@@ -2,6 +2,11 @@
   "links": [
     {
       "diagram": "kassandra",
+      "node": "adapters",
+      "target": "adapters"
+    },
+    {
+      "diagram": "kassandra",
       "node": "application",
       "target": "application"
     },
@@ -12,18 +17,33 @@
     },
     {
       "diagram": "kassandra",
-      "node": "infrastructure",
-      "target": "infrastructure"
-    },
-    {
-      "diagram": "kassandra",
-      "node": "interface",
-      "target": "interface"
+      "node": "entrypoints",
+      "target": "entrypoints"
     },
     {
       "diagram": "kassandra",
       "node": "ports",
       "target": "ports"
+    },
+    {
+      "diagram": "adapters",
+      "node": "emitting",
+      "target": "adapters-emitting"
+    },
+    {
+      "diagram": "adapters",
+      "node": "filesystem",
+      "target": "adapters-filesystem"
+    },
+    {
+      "diagram": "adapters",
+      "node": "parsing",
+      "target": "adapters-parsing"
+    },
+    {
+      "diagram": "adapters",
+      "node": "rendering",
+      "target": "adapters-rendering"
     },
     {
       "diagram": "domain",
@@ -41,34 +61,14 @@
       "target": "domain-planning"
     },
     {
-      "diagram": "infrastructure",
-      "node": "emitting",
-      "target": "infrastructure-emitting"
-    },
-    {
-      "diagram": "infrastructure",
-      "node": "filesystem",
-      "target": "infrastructure-filesystem"
-    },
-    {
-      "diagram": "infrastructure",
-      "node": "parsing",
-      "target": "infrastructure-parsing"
-    },
-    {
-      "diagram": "infrastructure",
-      "node": "rendering",
-      "target": "infrastructure-rendering"
-    },
-    {
-      "diagram": "interface",
+      "diagram": "entrypoints",
       "node": "commands",
-      "target": "interface-commands"
+      "target": "entrypoints-commands"
     },
     {
-      "diagram": "interface",
-      "node": "dev",
-      "target": "interface-dev"
+      "diagram": "entrypoints",
+      "node": "dev-server",
+      "target": "entrypoints-dev-server"
     },
     {
       "diagram": "ports",

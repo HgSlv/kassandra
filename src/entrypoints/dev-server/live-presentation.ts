@@ -12,7 +12,7 @@ import {
   FsPresentationWriter,
   MermaidSession,
   SvgPresentationEmitter
-} from '../../infrastructure';
+} from '../../adapters';
 
 export interface LivePresentationOptions {
   readonly inputDir: string;

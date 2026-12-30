@@ -12,7 +12,7 @@ import {
   MermaidSession,
   readPuppeteerConfig,
   SvgPresentationEmitter
-} from '../../infrastructure';
+} from '../../adapters';
 
 export default class Build extends Command {
   static description = 'Compile multiple Mermaid files into a single interactive SVG';
@@ -53,7 +53,7 @@ export default class Build extends Command {
     let session: MermaidSession | undefined;
     try {
       session = await MermaidSession.open(tempDir, { puppeteerConfig });
-      const buildPresentation = new PresentationBuilder({
+      const presentationBuilder = new PresentationBuilder({
         source: new FsDiagramSource(inputDir),
         linkManifest: new FsLinkManifestSource(inputDir),
         renderer: session,
@@ -62,7 +62,7 @@ export default class Build extends Command {
         writer: new FsPresentationWriter(),
         progress: { report: (message) => this.log(message) }
       });
-      const { warnings } = await buildPresentation.execute({ rootName: flags.root, outputPath: outputFile });
+      const { warnings } = await presentationBuilder.execute({ rootName: flags.root, outputPath: outputFile });
       warnings.forEach((warning) => this.logToStderr(`Warning: ${warning}`));
       this.log(`Successfully created ${outputFile}`);
     } catch (error) {

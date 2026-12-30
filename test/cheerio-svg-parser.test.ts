@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Diagram, planPresentation } from '../src/domain';
-import { CheerioSvgParser } from '../src/infrastructure';
+import { CheerioSvgParser } from '../src/adapters';
 
 /**
  * Nested transforms around a node and a plain rect, plus a marker circle that must not count:

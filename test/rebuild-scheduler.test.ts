@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
-import { isWatchedFile, RebuildScheduler } from '../src/interface/dev/rebuild-scheduler';
+import { isWatchedFile, RebuildScheduler } from '../src/entrypoints/dev-server/rebuild-scheduler';
 
 /** Stays running until `finish()` is called. */
 class ControlledBuild {

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DiagramEntry, DiagramRenderer, RenderResult } from '../src/ports';
-import { escapeXml } from '../src/infrastructure/emitting/escape-xml';
+import { escapeXml } from '../src/adapters/emitting/escape-xml';
 import { RecordedBuild, recordBuild } from './record-build';
 
 const ENTITIES: Record<string, string> = {

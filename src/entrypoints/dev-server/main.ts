@@ -1,11 +1,11 @@
 import * as os from 'os';
 import * as path from 'path';
 import { parseArgs } from 'util';
-import { errorMessage, readPuppeteerConfig } from '../../infrastructure';
+import { errorMessage, readPuppeteerConfig } from '../../adapters';
 import { startDevServer } from './dev-server';
 
 const usage =
-  'Usage: tsx src/interface/dev/main.ts <input-dir> [-r root] [-p puppeteer-config.json] [--port 3000] [-o output.svg]';
+  'Usage: tsx src/entrypoints/dev-server/main.ts <input-dir> [-r root] [-p puppeteer-config.json] [--port 3000] [-o output.svg]';
 
 const exitCodeFor = (signal: NodeJS.Signals): number => 128 + os.constants.signals[signal];
 
