@@ -53,10 +53,11 @@ describe('CheerioSvgParser geometry', () => {
 
 /** Mermaid scopes its style to the svg's own id and derives marker ids from it; every render uses `my-svg`. */
 const SCOPED_SVG = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="my-svg" viewBox="0 0 100 100">
-  <style>#my-svg{fill:#333;}#my-svg .node rect{fill:#ECECFF;}#my-svg2 .node{fill:red;}#my-svg-other{fill:blue;}</style>
+  <style>#my-svg{fill:#333;}#my-svg .node rect{fill:#ECECFF;}#my-svg2 .node{fill:red;}#my-svg-arrow path{fill:blue;}</style>
   <marker id="my-svg_flowchart-v2-pointEnd"><path d="M0,0"/></marker>
-  <g id="my-svg2"><g id="my-svg-other"/></g>
-  <path id="L_A_B_0" marker-end="url(#my-svg_flowchart-v2-pointEnd)" style="stroke:url(#my-svg_gradient)" d="M0,0"/>
+  <marker id="my-svg-arrow"><path d="M0,0"/></marker>
+  <g id="my-svg2"/>
+  <path id="L_A_B_0" marker-start="url(#my-svg-arrow)" marker-end="url(#my-svg_flowchart-v2-pointEnd)" style="stroke:url(#my-svg_gradient)" d="M0,0"/>
   <use href="#my-svg_flowchart-v2-pointEnd" xlink:href="#my-svg_flowchart-v2-pointEnd"/>
   <use href="#my-svg2"/>
   <g class="node"><rect width="10" height="10"/><text>Client</text></g>
@@ -92,13 +93,19 @@ describe('CheerioSvgParser diagram id', () => {
     );
   });
 
+  it('keeps a hyphenated derived id apart from the target id of a diagram with the longer name', () => {
+    assert.ok(html.includes('<marker id="diagram-auth-service_arrow">'));
+    assert.ok(html.includes('marker-start="url(#diagram-auth-service_arrow)"'));
+    assert.ok(html.includes('#diagram-auth-service_arrow path{fill:blue;}'));
+  });
+
   it('rescopes the style selectors to the diagram target id', () => {
     assert.ok(html.includes('#diagram-auth-service{fill:#333;}#diagram-auth-service .node rect{fill:#ECECFF;}'));
   });
 
   it('leaves ids that only share the leading characters untouched', () => {
-    assert.ok(html.includes('#my-svg2 .node{fill:red;}#my-svg-other{fill:blue;}'));
-    assert.ok(html.includes('<g id="my-svg2"><g id="my-svg-other"/></g>'));
+    assert.ok(html.includes('#my-svg2 .node{fill:red;}'));
+    assert.ok(html.includes('<g id="my-svg2"/>'));
     assert.ok(html.includes('<use href="#my-svg2"/>'));
     assert.ok(!html.includes('my-svg_'));
     assert.ok(!/["#]my-svg["{ )]/.test(html));
