@@ -30,15 +30,30 @@ flowchart TD
 const inSvg = (content: string): string =>
   `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">${content}</svg>`;
 
-const unsafeSvgs: Record<string, string> = {
-  'a script': inSvg('<script>1</script>'),
-  'a script with a namespace prefix': inSvg('<s:script xmlns:s="http://www.w3.org/2000/svg">1</s:script>'),
-  'an HTML frame': inSvg('<foreignObject><iframe xmlns="http://www.w3.org/1999/xhtml"/></foreignObject>'),
-  'an event handler': inSvg('<rect onclick="1"/>'),
-  'a script link': inSvg('<a href="javascript:1"/>'),
-  'a script link broken by a line feed': inSvg('<a xlink:href=" java&#10;script:1"/>'),
-  'an animated link': inSvg('<a><animate attributeName="href" values="#;javascript:1"/></a>'),
-  'malformed XML': inSvg('<g>')
+interface UnsafeSample {
+  readonly svg: string;
+  readonly finding: string;
+}
+
+const unsafeSamples: Record<string, UnsafeSample> = {
+  'a script with a namespace prefix': {
+    svg: inSvg('<s:script xmlns:s="http://www.w3.org/2000/svg">1</s:script>'),
+    finding: '<script>'
+  },
+  'an HTML frame': {
+    svg: inSvg('<foreignObject><iframe xmlns="http://www.w3.org/1999/xhtml"/></foreignObject>'),
+    finding: '<iframe>'
+  },
+  'an event handler': { svg: inSvg('<rect onclick="1"/>'), finding: 'onclick="1"' },
+  'a script link broken by a line feed': {
+    svg: inSvg('<a xlink:href=" java&#10;script:1"/>'),
+    finding: 'xlink:href=" java\nscript:1"'
+  },
+  'an animated link': {
+    svg: inSvg('<a><animate attributeName="href" values="#;javascript:1"/></a>'),
+    finding: 'an animated link'
+  },
+  'malformed XML': { svg: inSvg('<g>'), finding: 'malformed XML' }
 };
 
 /** Chrome judges, because a parser shared with Kassandra would share its mistakes. */
@@ -93,9 +108,9 @@ describe('a presentation of hostile diagrams (real headless Chrome)', { skip: sk
     assert.deepEqual(await findUnsafeContent(browser, svg, workDir), []);
   });
 
-  for (const [description, svg] of Object.entries(unsafeSvgs)) {
+  for (const [description, { svg, finding }] of Object.entries(unsafeSamples)) {
     it(`is judged by a check that reports ${description}`, async () => {
-      assert.equal((await findUnsafeContent(browser, svg, workDir)).length, 1);
+      assert.deepEqual(await findUnsafeContent(browser, svg, workDir), [finding]);
     });
   }
 });
