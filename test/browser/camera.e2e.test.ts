@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { Browser, Page } from 'puppeteer';
+import type { Browser, Page } from '../../src/adapters';
 import { DESIGN_VIEWPORT } from '../../src/domain';
 import { buildFixtureSet, fixtureSets } from '../fixture-sets';
 import { RecordedBuild } from '../record-build';
@@ -38,8 +38,7 @@ import {
   evaluateLinkLabels,
   evaluateNodeFill,
   hoverOutlines,
-  linkLabels,
-  screenshotPng
+  linkLabels
 } from './presentation-checks/node-appearance';
 import {
   ROOT_VIEW,
@@ -60,9 +59,6 @@ const directLinkSizes: WindowSize[] = [
   { width: 1920, height: 1080 },
   { width: 600, height: 600 }
 ];
-
-/** Without a portrait camera this set's tall root draws its nodes too small to sample their colour. */
-const rootTooSmallToSample = { name: 'c4-banking', size: PORTRAIT };
 
 const THREE_LEVEL = 'three-level';
 const threeLevelSources: Record<string, string> = {
@@ -183,8 +179,6 @@ describe('presentation camera in a real browser', () => {
         `${activeId ?? 'root'} ${size.width}x${size.height} node "${label.text}": fill ${label.fill}, ${label.fillProbes.length} fill probes`
       );
     }
-    const canSampleFill =
-      activeId !== ROOT_VIEW || name !== rootTooSmallToSample.name || size !== rootTooSmallToSample.size;
     const probes = await pointerProbes(page);
     t.diagnostic(
       `${activeId ?? 'root'} ${size.width}x${size.height}: ${probes.length} pointer probes in hidden children`
@@ -192,7 +186,7 @@ describe('presentation camera in a real browser', () => {
     return [
       ...(await evaluateWrapperVisibility(page, activeId)),
       ...(activeId === ROOT_VIEW || labels.length > 0 ? evaluateLinkLabels(labels, size) : []),
-      ...(canSampleFill ? evaluateNodeFill(labels, await screenshotPng(page)) : []),
+      ...(await evaluateNodeFill(page, labels)),
       ...evaluatePointerProbes(probes)
     ];
   };
@@ -318,17 +312,6 @@ describe('presentation camera in a real browser', () => {
       });
     }
   }
-
-  it(
-    `shows the ${rootTooSmallToSample.name} root nodes in their own fill in a portrait window`,
-    { todo: 'needs a portrait camera: root nodes are too small to sample' },
-    async () => {
-      const { name, size } = rootTooSmallToSample;
-      await withPage(name, size, `${name}-portrait-root-fill`, async (page) => {
-        assert.deepEqual(evaluateNodeFill(await linkLabels(page, ROOT_VIEW), await screenshotPng(page)), []);
-      });
-    }
-  );
 
   const hoverCase = { name: 'c4-banking', target: 'diagram-internet-banking-system', child: 'diagram-component' };
   it(`outlines a hovered node at most ${MAX_HOVER_OUTLINE_PX} px wide at the ${hoverCase.target} zoom (1200x800)`, async (t) => {

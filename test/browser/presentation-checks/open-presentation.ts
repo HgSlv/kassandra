@@ -1,8 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { Browser, Page } from 'puppeteer';
-import { MermaidSession } from '../../../src/adapters';
+import { Browser, MermaidSession, Page } from '../../../src/adapters';
 import { RecordedBuild, recordBuild } from '../../record-build';
 import { repoPuppeteerConfig } from '../../repo';
 import { WindowSize } from './screen-box';

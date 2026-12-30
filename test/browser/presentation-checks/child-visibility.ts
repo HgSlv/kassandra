@@ -1,6 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { Page } from 'puppeteer';
-import { FRAME_SHAPE_SELECTOR } from '../../../src/adapters';
+import { FRAME_SHAPE_SELECTOR, Page } from '../../../src/adapters';
 import { CAMERA_SETTLE_MS } from './camera-framing';
 import { Failure } from './failure';
 

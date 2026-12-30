@@ -6,4 +6,5 @@ export * from './filesystem/fs-presentation-writer';
 export * from './parsing/cheerio-svg-parser';
 export * from './rendering/caching-renderer';
 export * from './rendering/mermaid-session';
+export * from './rendering/puppeteer-types';
 export * from './rendering/read-puppeteer-config';

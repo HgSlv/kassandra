@@ -1,7 +1,13 @@
 import { Diagram, DiagramNode } from '../diagram';
 import { ExplicitLinks, Link } from './link';
 
-export const normalizeName = (value: string): string => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+/** Unicode counts `ℹ` as a letter, and the invisible selector that ends emoji such as `⚙️` as a mark. */
+const EMOJI_PARTS = /[\p{Extended_Pictographic}\p{Variation_Selector}]/gu;
+const NOT_LETTER_OR_DIGIT = /[^\p{L}\p{Mn}\p{Mc}\p{Nd}]/gu;
+
+/** macOS can store an accented file name as separate characters; NFC joins them. */
+export const normalizeName = (value: string): string =>
+  value.normalize('NFC').toLowerCase().replace(EMOJI_PARTS, '').replace(NOT_LETTER_OR_DIGIT, '');
 
 export interface NodeLink {
   readonly childName: string;
@@ -28,7 +34,10 @@ export class LinkResolver {
       return label;
     }
 
-    const similarNames = this.namesByNormalizedName.get(normalizeName(label)) ?? [];
+    const normalizedLabel = normalizeName(label);
+    if (normalizedLabel === '') return null;
+
+    const similarNames = this.namesByNormalizedName.get(normalizedLabel) ?? [];
     return similarNames.find((similarName) => similarName !== currentDiagramName) ?? null;
   }
 
