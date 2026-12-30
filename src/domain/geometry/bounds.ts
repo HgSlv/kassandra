@@ -22,7 +22,7 @@ export interface ShapeReadingRules {
 }
 
 /** Used for content bounds and focus bounds. */
-export const STRICT_SHAPE_RULES: ShapeReadingRules = {
+const STRICT_SHAPE_RULES: ShapeReadingRules = {
   rectWidthDefault: '0',
   rectHeightDefault: '0',
   circleRadiusDefault: '0',
@@ -41,7 +41,7 @@ export const NODE_FRAME_SHAPE_RULES: ShapeReadingRules = {
   polygonNeedsFiniteExtent: false
 };
 
-export const DEFAULT_NODE_FRAME: Bounds = { x: -50, y: -25, width: 100, height: 50 };
+const DEFAULT_NODE_FRAME: Bounds = { x: -50, y: -25, width: 100, height: 50 };
 
 function polygonBounds(points: string | undefined, rules: ShapeReadingRules): Bounds | null {
   if (!points) return null;

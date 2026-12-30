@@ -11,11 +11,6 @@ export interface ManifestLink {
   readonly target: string;
 }
 
-/** The `kassandra.json` sidecar that declares links between diagrams explicitly. */
-export interface LinkManifest {
-  readonly links: readonly ManifestLink[];
-}
-
 /** Every problem found in a link manifest; the message lists one problem per line. */
 export class ManifestError extends Error {
   constructor(readonly problems: readonly string[]) {
@@ -24,8 +19,11 @@ export class ManifestError extends Error {
   }
 }
 
-/** Holds a skipped link's place, so problems name the others by their index in the file; JSON cannot contain it. */
-const SKIPPED_LINK = undefined;
+/** The links a manifest declares, and one note per link skipped because a diagram it names is unavailable. */
+export interface ResolvedManifest {
+  readonly links: ExplicitLinks;
+  readonly skipped: readonly string[];
+}
 
 const MANIFEST_KEYS = ['links'];
 const LINK_KEYS: readonly (keyof ManifestLink)[] = ['diagram', 'node', 'target'];
@@ -58,33 +56,14 @@ function readLink(entry: unknown, where: string, problems: string[]): ManifestLi
   return { diagram: String(entry.diagram), node: String(entry.node), target: String(entry.target) };
 }
 
-/**
- * Skips the links whose diagram or target is one of `unavailableNames`, leaving everything else for
- * validation untouched. Returns the manifest without them and one note per skipped link.
- */
-export function skipManifestLinksTo(
-  raw: unknown,
-  unavailableNames: ReadonlySet<string>
-): { manifest: unknown; skipped: string[] } {
-  if (!isRecord(raw) || !Array.isArray(raw.links) || unavailableNames.size === 0) {
-    return { manifest: raw, skipped: [] };
-  }
-
-  const skipped: string[] = [];
-  const links = raw.links.map((entry: unknown, entryIndex: number) => {
-    const names = isRecord(entry) ? [entry.diagram, entry.target] : [];
-    const unavailable = names.find((name): name is string => typeof name === 'string' && unavailableNames.has(name));
-    if (unavailable === undefined) return entry;
-    skipped.push(
-      `${LINK_MANIFEST_FILE} links[${entryIndex}] was skipped: diagram "${unavailable}" could not be rendered`
-    );
-    return SKIPPED_LINK;
-  });
-  return { manifest: { ...raw, links }, skipped };
+/** The first of the names in the entry, its diagram then its target, that is one of `unavailableNames`. */
+function findUnavailableName(entry: unknown, unavailableNames: ReadonlySet<string>): string | undefined {
+  const names = isRecord(entry) ? [entry.diagram, entry.target] : [];
+  return names.find((name): name is string => typeof name === 'string' && unavailableNames.has(name));
 }
 
 /** Nodes with a label equal to `nodeText`, else nodes whose label matches it by normalized name. */
-export function findManifestNodes(diagram: Diagram, nodeText: string): DiagramNode[] {
+function findManifestNodes(diagram: Diagram, nodeText: string): DiagramNode[] {
   const exact = diagram.nodes.filter((node) => node.labels.includes(nodeText));
   if (exact.length > 0) return exact;
 
@@ -164,18 +143,28 @@ function linkNodesToTarget(
 
 /**
  * Validates a parsed `kassandra.json` against the diagrams and resolves its links to nodes.
- * `undefined` (no manifest) declares no links. Throws a ManifestError listing every problem.
+ * `undefined` (no manifest) declares no links. Links from or to one of `unavailableNames`, the
+ * diagrams that could not be rendered, are skipped. Throws a ManifestError listing every problem.
  */
-export function resolveLinkManifest(raw: unknown, diagrams: readonly Diagram[]): ExplicitLinks {
-  if (raw === undefined) return new Map();
+export function resolveLinkManifest(
+  raw: unknown,
+  diagrams: readonly Diagram[],
+  unavailableNames: ReadonlySet<string> = new Set()
+): ResolvedManifest {
+  if (raw === undefined) return { links: new Map(), skipped: [] };
 
   const problems: string[] = [];
+  const skipped: string[] = [];
   const catalog = diagramCatalog(diagrams);
   const linkedNodesByDiagram = new Map<string, Map<number, LinkedNode>>();
 
   readEntries(raw, problems).forEach((entry, entryIndex) => {
-    if (entry === SKIPPED_LINK) return;
     const where = `${LINK_MANIFEST_FILE} links[${entryIndex}]`;
+    const unavailableName = findUnavailableName(entry, unavailableNames);
+    if (unavailableName !== undefined) {
+      skipped.push(`${where} was skipped: diagram "${unavailableName}" could not be rendered`);
+      return;
+    }
     const link = readLink(entry, where, problems);
     if (!link) return;
 
@@ -192,10 +181,11 @@ export function resolveLinkManifest(raw: unknown, diagrams: readonly Diagram[]):
   });
 
   if (problems.length > 0) throw new ManifestError(problems);
-  return new Map(
+  const links = new Map(
     Array.from(linkedNodesByDiagram, ([diagramName, linkedNodes]) => [
       diagramName,
       new Map(Array.from(linkedNodes, ([nodeIndex, { target }]) => [nodeIndex, target]))
     ])
   );
+  return { links, skipped };
 }

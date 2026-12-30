@@ -1,6 +1,13 @@
 import * as cheerio from 'cheerio';
 import { PresentationEmitter } from '../../application';
-import { ChildWrapperStep, ChildWrapperTransform, DESIGN_VIEWPORT, PlanStep, PresentationPlan } from '../../domain';
+import {
+  Bounds,
+  ChildWrapperStep,
+  ChildWrapperTransform,
+  DESIGN_VIEWPORT,
+  PlanStep,
+  PresentationPlan
+} from '../../domain';
 import { GROUND } from '../theme';
 import { escapeXml } from './escape-xml';
 import { navigationBarMarkup } from './navigation-bar';
@@ -62,20 +69,17 @@ export class SvgPresentationEmitter implements PresentationEmitter<CheerioParsed
    * the parent, with the whole node covered behind it.
    */
   private appendChildWrapper(step: ChildWrapperStep, parent: DiagramDocument, child: DiagramDocument): void {
-    const { backdrop, cover } = step;
     const childWrapper = parent.$(
       `<g id="${step.targetId}" class="child-diagram" transform="${formatWrapperTransform(step.transform)}"></g>`
     );
-    childWrapper.append(
-      parent.$(
-        `<rect class="child-diagram-cover" x="${cover.x}" y="${cover.y}" width="${cover.width}" height="${cover.height}" fill="${GROUND}"></rect>`
-      )
-    );
-    childWrapper.append(
-      parent.$(
-        `<rect class="child-diagram-backdrop" x="${backdrop.x}" y="${backdrop.y}" width="${backdrop.width}" height="${backdrop.height}" fill="${GROUND}"></rect>`
-      )
-    );
+    const appendGround = (className: string, { x, y, width, height }: Bounds) =>
+      childWrapper.append(
+        parent.$(
+          `<rect class="${className}" x="${x}" y="${y}" width="${width}" height="${height}" fill="${GROUND}"></rect>`
+        )
+      );
+    appendGround('child-diagram-cover', step.cover);
+    appendGround('child-diagram-backdrop', step.backdrop);
     childWrapper.append(child.root.contents().clone());
     parent.root.append(childWrapper);
   }

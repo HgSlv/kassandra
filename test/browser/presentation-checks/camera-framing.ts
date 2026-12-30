@@ -1,7 +1,7 @@
 import type { Page } from 'puppeteer';
 import { Bounds, CHILD_CAMERA_FIT_PADDING, DESIGN_VIEWPORT, NAV_BAND_HEIGHT } from '../../../src/domain';
 import { Failure } from './failure';
-import { CompiledPresentation } from './open-presentation';
+import { RecordedBuild } from '../../record-build';
 import {
   Box,
   EDGE_TOLERANCE_PX,
@@ -91,8 +91,8 @@ export async function evaluateTargetSurroundings(page: Page): Promise<Failure[]>
 }
 
 /** The bounds the camera frames for `targetId`, in the target diagram's own coordinates. */
-export function framedBoundsOf(compiled: CompiledPresentation, targetId: string): Bounds {
-  const rule = compiled.plan.cameraRules.find((cameraRule) => cameraRule.targetId === targetId);
+export function framedBoundsOf({ plan }: RecordedBuild, targetId: string): Bounds {
+  const rule = plan.cameraRules.find((cameraRule) => cameraRule.targetId === targetId);
   if (!rule) throw new Error(`no camera rule for ${targetId}`);
   return rule.framedBounds;
 }

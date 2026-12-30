@@ -7,11 +7,7 @@ export const DIAGRAM_EXTENSION = '.mmd';
 /** Presentation order of diagrams: their names by UTF-16 code units, as the default JavaScript string sort does. */
 const compareNames = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
-export function orderDiagramNames(names: readonly string[]): string[] {
-  return [...names].sort(compareNames);
-}
-
-/** Mermaid `.mmd` files of one directory, ordered by `orderDiagramNames`. */
+/** Mermaid `.mmd` files of one directory, in presentation order. */
 export class FsDiagramSource implements DiagramSource {
   constructor(private readonly inputDir: string) {}
 

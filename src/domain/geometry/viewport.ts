@@ -21,12 +21,13 @@ export const DESIGN_VIEWPORT: Viewport = { width: 1200, height: 800 };
  */
 export const NAV_BAND_HEIGHT = 68;
 
-/** The part of a viewport below the nav band: where the camera fits and centres every view. */
-export function fitArea(viewport: Viewport): Bounds {
-  return { x: 0, y: NAV_BAND_HEIGHT, width: viewport.width, height: viewport.height - NAV_BAND_HEIGHT };
-}
-
-export const DESIGN_FIT_AREA: Bounds = fitArea(DESIGN_VIEWPORT);
+/** The part of the design space below the nav band: where the camera fits and centres every view. */
+export const DESIGN_FIT_AREA: Bounds = {
+  x: 0,
+  y: NAV_BAND_HEIGHT,
+  width: DESIGN_VIEWPORT.width,
+  height: DESIGN_VIEWPORT.height - NAV_BAND_HEIGHT
+};
 
 export interface ViewBoxAttributes {
   readonly viewBox: string | undefined;

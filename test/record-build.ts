@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { BuildPresentation, DiagramRenderer } from '../src/application';
-import { PresentationPlan } from '../src/domain';
+import { Diagram, PresentationPlan } from '../src/domain';
 import {
   CheerioParsedDiagrams,
   CheerioSvgParser,
@@ -11,9 +11,11 @@ import {
 
 class PlanRecordingEmitter extends SvgPresentationEmitter {
   plan: PresentationPlan | undefined;
+  diagrams: readonly Diagram[] = [];
 
   emit(parsed: CheerioParsedDiagrams, plan: PresentationPlan): string {
     this.plan = plan;
+    this.diagrams = parsed.diagrams;
     return super.emit(parsed, plan);
   }
 }
@@ -21,6 +23,7 @@ class PlanRecordingEmitter extends SvgPresentationEmitter {
 export interface RecordedBuild {
   readonly svg: string;
   readonly plan: PresentationPlan;
+  readonly diagrams: readonly Diagram[];
   readonly warnings: readonly string[];
 }
 
@@ -46,5 +49,5 @@ export async function recordBuild(
     }
   }).execute({ rootName, outputPath: 'presentation.svg' });
   assert.ok(emitter.plan && writtenSvg !== undefined, 'nothing was written');
-  return { svg: writtenSvg, plan: emitter.plan, warnings };
+  return { svg: writtenSvg, plan: emitter.plan, diagrams: emitter.diagrams, warnings };
 }

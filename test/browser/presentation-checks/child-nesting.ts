@@ -1,7 +1,8 @@
 import type { Page } from 'puppeteer';
-import { Bounds } from '../../../src/domain';
+import { Bounds, diagramCatalog, nodeBounds } from '../../../src/domain';
+import { FRAME_SHAPE_SELECTOR } from '../../../src/infrastructure';
 import { Failure } from './failure';
-import { CompiledPresentation } from './open-presentation';
+import { RecordedBuild } from '../../record-build';
 import { Box, boxText, overhang } from './screen-box';
 
 /** Screen pixels a nested child's frame may exceed its node frame by. */
@@ -12,21 +13,15 @@ const NESTING_TOLERANCE_PX = 1;
  * `<parent target id> <child target id>` in node order: the order of the parent's anchors to that
  * child and of the wrappers the emitter appends for them.
  */
-export function linkNodeFrames(compiled: CompiledPresentation): Record<string, Bounds[]> {
-  const byName = new Map(compiled.diagrams.map((diagram) => [diagram.name, diagram]));
+export function linkNodeFrames({ diagrams, plan }: RecordedBuild): Record<string, Bounds[]> {
+  const catalog = diagramCatalog(diagrams);
   const frames: Record<string, Bounds[]> = {};
-  for (const link of compiled.plan.links) {
-    const parent = byName.get(link.parentName);
-    const child = byName.get(link.childName);
+  for (const link of plan.links) {
+    const parent = catalog.get(link.parentName);
+    const child = catalog.get(link.childName);
     if (!parent || !child) throw new Error(`Link ${link.parentName} -> ${link.childName} names an uncompiled diagram`);
-    const { frame, translate } = parent.nodes[link.nodeIndex];
     const key = `${parent.targetId} ${child.targetId}`;
-    (frames[key] ??= []).push({
-      x: translate.x + frame.x,
-      y: translate.y + frame.y,
-      width: frame.width,
-      height: frame.height
-    });
+    (frames[key] ??= []).push(nodeBounds(parent.nodes[link.nodeIndex]));
   }
   return frames;
 }
@@ -48,42 +43,46 @@ export interface NestedChild {
  * a parent diagram belongs to the k-th node of that parent linking to it (`linkNodeFrames`).
  */
 export async function nestedChildren(page: Page, nodeFrames: Record<string, Bounds[]>): Promise<NestedChild[]> {
-  return page.evaluate((framesByLink) => {
-    const mapped = (matrix: DOMMatrix, local: { x: number; y: number; width: number; height: number }) => {
-      const topLeft = new DOMPoint(local.x, local.y).matrixTransform(matrix);
-      const bottomRight = new DOMPoint(local.x + local.width, local.y + local.height).matrixTransform(matrix);
-      return { x: topLeft.x, y: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y };
-    };
-    return Array.from(document.querySelectorAll<SVGGElement>('g.child-diagram')).map((wrapper) => {
-      const parent = wrapper.parentElement as unknown as SVGGraphicsElement;
-      const siblings = Array.from(parent.children).filter((child) => child.id === wrapper.id);
-      const index = siblings.indexOf(wrapper);
-      const backdrop = wrapper.querySelector<SVGRectElement>(':scope > rect.child-diagram-backdrop');
-      const wrapperCtm = wrapper.getScreenCTM();
-      const parentCtm = parent.getScreenCTM();
-      if (!backdrop || !wrapperCtm || !parentCtm)
-        throw new Error(`Child wrapper #${wrapper.id} has no backdrop or CTM`);
-      const nodeFrame = framesByLink[`${parent.id} ${wrapper.id}`]?.[index];
-      const anchors = Array.from(parent.querySelectorAll(`a[href="#${wrapper.id}"]`)).filter(
-        (anchor) => anchor.closest('g.child-diagram, svg') === parent
-      );
-      const shape = anchors[index]?.querySelector('.label-container, .basic, rect, circle, polygon');
-      const drawn = shape?.getBoundingClientRect();
-      return {
-        id: wrapper.id,
-        parentId: parent.id,
-        opacity: getComputedStyle(wrapper).opacity,
-        frame: mapped(wrapperCtm, {
-          x: backdrop.x.baseVal.value,
-          y: backdrop.y.baseVal.value,
-          width: backdrop.width.baseVal.value,
-          height: backdrop.height.baseVal.value
-        }),
-        nodeFrame: nodeFrame ? mapped(parentCtm, nodeFrame) : null,
-        drawnNode: drawn ? { x: drawn.x, y: drawn.y, width: drawn.width, height: drawn.height } : null
+  return page.evaluate(
+    (framesByLink, frameShapeSelector) => {
+      const mapped = (matrix: DOMMatrix, local: { x: number; y: number; width: number; height: number }) => {
+        const topLeft = new DOMPoint(local.x, local.y).matrixTransform(matrix);
+        const bottomRight = new DOMPoint(local.x + local.width, local.y + local.height).matrixTransform(matrix);
+        return { x: topLeft.x, y: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y };
       };
-    });
-  }, nodeFrames);
+      return Array.from(document.querySelectorAll<SVGGElement>('g.child-diagram')).map((wrapper) => {
+        const parent = wrapper.parentElement as unknown as SVGGraphicsElement;
+        const siblings = Array.from(parent.children).filter((child) => child.id === wrapper.id);
+        const index = siblings.indexOf(wrapper);
+        const backdrop = wrapper.querySelector<SVGRectElement>(':scope > rect.child-diagram-backdrop');
+        const wrapperCtm = wrapper.getScreenCTM();
+        const parentCtm = parent.getScreenCTM();
+        if (!backdrop || !wrapperCtm || !parentCtm)
+          throw new Error(`Child wrapper #${wrapper.id} has no backdrop or CTM`);
+        const nodeFrame = framesByLink[`${parent.id} ${wrapper.id}`]?.[index];
+        const anchors = Array.from(parent.querySelectorAll(`a[href="#${wrapper.id}"]`)).filter(
+          (anchor) => anchor.closest('g.child-diagram, svg') === parent
+        );
+        const shape = anchors[index]?.querySelector(frameShapeSelector);
+        const drawn = shape?.getBoundingClientRect();
+        return {
+          id: wrapper.id,
+          parentId: parent.id,
+          opacity: getComputedStyle(wrapper).opacity,
+          frame: mapped(wrapperCtm, {
+            x: backdrop.x.baseVal.value,
+            y: backdrop.y.baseVal.value,
+            width: backdrop.width.baseVal.value,
+            height: backdrop.height.baseVal.value
+          }),
+          nodeFrame: nodeFrame ? mapped(parentCtm, nodeFrame) : null,
+          drawnNode: drawn ? { x: drawn.x, y: drawn.y, width: drawn.width, height: drawn.height } : null
+        };
+      });
+    },
+    nodeFrames,
+    FRAME_SHAPE_SELECTOR
+  );
 }
 
 /**

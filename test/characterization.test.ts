@@ -1,55 +1,22 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import path from 'node:path';
-import { DiagramEntry, DiagramRenderer, RenderResult } from '../src/application';
 import { NAV_BAND_HEIGHT, DESIGN_VIEWPORT, Link, MAX_ROOT_ZOOM, toDiagramTargetId } from '../src/domain';
-import { RecordedBuild, recordBuild } from './record-build';
-import { repoRoot } from './repo';
-
-interface DiagramSet {
-  root: string;
-  order: string[];
-}
-
-const fixturesDir = path.join(repoRoot, 'test', 'fixtures');
-const diagramSets = JSON.parse(fs.readFileSync(path.join(fixturesDir, 'sets.json'), 'utf8')) as Record<
-  string,
-  DiagramSet
->;
-const sourceDirs: Record<string, string> = {
-  'test-diagrams': path.join(repoRoot, 'test-diagrams'),
-  'c4-banking': path.join(repoRoot, 'test-diagrams-c4')
-};
-
-/** Stands in for mermaid-cli: returns the committed renders of each listed diagram, in listing order. */
-class CommittedRenders implements DiagramRenderer {
-  constructor(private readonly setName: string) {}
-
-  render(entries: readonly DiagramEntry[]): Promise<RenderResult> {
-    return Promise.resolve({
-      svgPaths: entries.map((entry) => path.join(fixturesDir, 'rendered', this.setName, `${entry.name}.svg`)),
-      failures: []
-    });
-  }
-}
-
-const build = (setName: string, { root }: DiagramSet): Promise<RecordedBuild> =>
-  recordBuild(sourceDirs[setName], root, new CommittedRenders(setName));
+import { buildFixtureSet, fixtureSets } from './fixture-sets';
 
 describe('presentation svg characterization', () => {
-  for (const [setName, diagramSet] of Object.entries(diagramSets)) {
+  for (const [setName, { expectedPath }] of Object.entries(fixtureSets)) {
     it(`compiles ${setName} identically to the committed oracle`, async () => {
-      const expectedSvg = fs.readFileSync(path.join(fixturesDir, 'expected', `${setName}.svg`), 'utf8');
-      assert.equal((await build(setName, diagramSet)).svg, expectedSvg);
+      const expectedSvg = fs.readFileSync(expectedPath, 'utf8');
+      assert.equal((await buildFixtureSet(setName)).svg, expectedSvg);
     });
   }
 });
 
 describe('presentation svg design space', () => {
-  for (const [setName, diagramSet] of Object.entries(diagramSets)) {
+  for (const setName of Object.keys(fixtureSets)) {
     it(`declares the design space as the viewBox of ${setName} and uses no window units`, async () => {
-      const { svg } = await build(setName, diagramSet);
+      const { svg } = await buildFixtureSet(setName);
       const rootTag = svg.slice(0, svg.indexOf('>') + 1);
       assert.match(rootTag, /id="master-svg"/);
       assert.match(rootTag, / viewBox="0 0 1200 800"/);
@@ -86,17 +53,17 @@ describe('presentation svg nesting and reset button', () => {
     return copies;
   };
 
-  for (const [setName, diagramSet] of Object.entries(diagramSets)) {
+  for (const [setName, { root, order }] of Object.entries(fixtureSets)) {
     it(`emits ${setName} without scripts, one wrapper per nested copy and one Reset View anchor`, async () => {
       const {
         svg,
         plan: { links }
-      } = await build(setName, diagramSet);
+      } = await buildFixtureSet(setName);
       assert.equal(occurrences(svg, '<script'), 0);
       assert.equal(occurrences(svg, '<a href="#">'), 1);
 
-      const copies = copiesPerDiagram(diagramSet.root, links);
-      for (const name of diagramSet.order.filter((diagram) => diagram !== diagramSet.root)) {
+      const copies = copiesPerDiagram(root, links);
+      for (const name of order.filter((diagram) => diagram !== root)) {
         const targetId = toDiagramTargetId(name);
         const expected = copies.get(name) ?? 0;
         assert.ok(expected > 0, `${name} is linked`);
@@ -108,9 +75,9 @@ describe('presentation svg nesting and reset button', () => {
 });
 
 describe('presentation svg nav band and navigation pill', () => {
-  for (const [setName, diagramSet] of Object.entries(diagramSets)) {
+  for (const [setName, { root }] of Object.entries(fixtureSets)) {
     it(`centres the pill of ${setName} in the band and fits the root view below it`, async () => {
-      const { svg } = await build(setName, diagramSet);
+      const { svg } = await buildFixtureSet(setName);
       const pill = svg.match(
         /<g class="nav-title nav-title-0[^"]*">(?:<title>[^<]*<\/title>)?<rect x="[\d.]+" y="([\d.]+)" width="[\d.]+" height="([\d.]+)"/
       );
@@ -118,7 +85,7 @@ describe('presentation svg nav band and navigation pill', () => {
       const [pillY, pillHeight] = [Number(pill[1]), Number(pill[2])];
       assert.equal(pillY + pillHeight + pillY, NAV_BAND_HEIGHT, 'the pill is centred in the nav band');
 
-      const rootId = toDiagramTargetId(diagramSet.root);
+      const rootId = toDiagramTargetId(root);
       const viewBox = svg.match(new RegExp(`<svg id="${rootId}"[^>]*? viewBox="([^"]+)"`));
       const camera = svg.match(/#camera \{[^}]*transform: translate\(([-\d.e]+)px, ([-\d.e]+)px\) scale\(([-\d.e]+)\)/);
       assert.ok(viewBox && camera, 'the root viewBox and the root camera are in the output');
@@ -137,7 +104,7 @@ describe('presentation svg nav band and navigation pill', () => {
   }
 
   it('draws the pill at least 44px high from 320px wide in windows no wider than tall', async () => {
-    const { svg } = await build('test-diagrams', diagramSets['test-diagrams']);
+    const { svg } = await buildFixtureSet('test-diagrams');
     const tiers = [
       ...svg.matchAll(
         /@media \(max-aspect-ratio: 1\/1\) and (?:\(min-width: (\d+)px\) and )?\(max-width: (\d+)px\) \{ [^{]*\{ transform: translateY\(([-\d.]+)px\) scale\(([\d.]+)\); \}/g
@@ -174,9 +141,9 @@ describe('presentation svg child reveal css', () => {
     return { css, rules };
   };
 
-  for (const [setName, diagramSet] of Object.entries(diagramSets)) {
+  for (const setName of Object.keys(fixtureSets)) {
     it(`hides ${setName} children until they hold the target, and keeps hidden links inert`, async () => {
-      const { svg } = await build(setName, diagramSet);
+      const { svg } = await buildFixtureSet(setName);
       const { css, rules } = masterRules(svg);
       const ruleFor = (selector: string) => rules.find((rule) => rule.selectors.includes(selector));
 

@@ -18,26 +18,16 @@ export const CRUMB_SEPARATOR = ' / ';
 
 /**
  * The diagrams from the root's child down to `targetId`, ending with the target itself. A diagram
- * linked from several places follows its first link, as the camera does.
+ * linked from several places follows the copy the camera zooms to.
  */
-export function buildTrail(
-  plan: Pick<PresentationPlan, 'rootName' | 'links' | 'cameraRules'>,
-  targetId: string
-): TrailEntry[] {
-  const targetIdOf = new Map(plan.cameraRules.map((rule) => [rule.diagramName, rule.targetId]));
-  const nameOf = new Map(plan.cameraRules.map((rule) => [rule.targetId, rule.diagramName]));
-  const parentOf = new Map<string, string>();
-  for (const { parentName, childName } of plan.links) {
-    if (!parentOf.has(childName)) parentOf.set(childName, parentName);
-  }
-
+export function buildTrail({ cameraRules }: Pick<PresentationPlan, 'cameraRules'>, targetId: string): TrailEntry[] {
+  const ruleByName = new Map(cameraRules.map((rule) => [rule.diagramName, rule]));
   const trail: TrailEntry[] = [];
-  const seen = new Set<string>();
-  let name = nameOf.get(targetId);
-  while (name !== undefined && name !== plan.rootName && !seen.has(name)) {
-    seen.add(name);
-    trail.unshift({ name, targetId: targetIdOf.get(name) ?? targetId });
-    name = parentOf.get(name);
+  // Ends at the root, which has no camera rule.
+  let rule = cameraRules.find((candidate) => candidate.targetId === targetId);
+  while (rule) {
+    trail.unshift({ name: rule.diagramName, targetId: rule.targetId });
+    rule = ruleByName.get(rule.parentName);
   }
   return trail;
 }

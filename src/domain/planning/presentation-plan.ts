@@ -1,5 +1,12 @@
 import { Bounds } from '../geometry/bounds';
-import { CameraPlanner, ChildWrapperTransform, WorldTransform } from './camera-planner';
+import {
+  ChildWrapperTransform,
+  frameRoot,
+  frameTarget,
+  placeChild,
+  rootWorldTransform,
+  WorldTransform
+} from './camera-planner';
 import { Diagram, diagramCatalog, diagramNames, DiagramNode } from '../diagram';
 import { CameraView } from './camera-view';
 import { ExplicitLinks, Link } from '../linking/link';
@@ -39,6 +46,8 @@ export interface CameraRule {
   readonly targetId: string;
   /** The diagram the camera zooms to, for the title shown while it is the target. */
   readonly diagramName: string;
+  /** The diagram holding that first copy. */
+  readonly parentName: string;
   readonly view: CameraView;
   /** The bounds the view fits, in the target diagram's own coordinates. */
   readonly framedBounds: Bounds;
@@ -65,8 +74,7 @@ class DiagramWalk {
   constructor(
     private readonly rootName: string,
     private readonly catalog: ReadonlyMap<string, Diagram>,
-    private readonly resolver: LinkResolver,
-    private readonly camera: CameraPlanner
+    private readonly resolver: LinkResolver
   ) {}
 
   visitDiagram(diagram: Diagram, world: WorldTransform): void {
@@ -106,7 +114,7 @@ class DiagramWalk {
     const ownsCameraRule = !this.claimedTargetIds.has(targetId);
     this.claimedTargetIds.add(targetId);
 
-    const { wrapper, childWorld, backdrop, cover } = this.camera.placeChild(node, child, parentWorld);
+    const { wrapper, childWorld, backdrop, cover } = placeChild(node, child, parentWorld);
     this.visitDiagram(child, childWorld);
 
     this.steps.push({
@@ -123,7 +131,8 @@ class DiagramWalk {
       this.cameraRules.push({
         targetId,
         diagramName: childName,
-        ...this.camera.targetView(child, childWorld, childHasChildren)
+        parentName: parent.name,
+        ...frameTarget(child, childWorld, childHasChildren)
       });
     }
   }
@@ -144,9 +153,8 @@ export function planPresentation(
     throw new Error(`Root diagram "${rootName}" not found.`);
   }
 
-  const camera = new CameraPlanner();
-  const walk = new DiagramWalk(rootName, catalog, new LinkResolver(catalog, explicitLinks), camera);
-  walk.visitDiagram(rootDiagram, camera.rootWorld(rootDiagram));
+  const walk = new DiagramWalk(rootName, catalog, new LinkResolver(catalog, explicitLinks));
+  walk.visitDiagram(rootDiagram, rootWorldTransform(rootDiagram));
 
   return {
     rootName,
@@ -154,7 +162,7 @@ export function planPresentation(
     links: walk.links,
     steps: walk.steps,
     cameraRules: walk.cameraRules,
-    rootCamera: camera.rootView(rootDiagram)
+    rootCamera: frameRoot(rootDiagram)
   };
 }
 

@@ -8,20 +8,17 @@ import {
   fitTrail,
   TrailEntry
 } from '../src/infrastructure/emitting/breadcrumb-trail';
-
-const placedAt = { frame: { x: 0, y: 0, width: 100, height: 50 }, translate: { x: 0, y: 0 } };
-const viewBox = { x: 0, y: 0, width: 400, height: 300 };
+import { diagram, node } from './domain/builders';
 
 /** The plan of diagrams given as name to the names their nodes link to, rooted at the first. */
 const planOf = (linksByName: Record<string, string[]>): PresentationPlan =>
   planPresentation(
-    Object.entries(linksByName).map(([name, linkedNames]) => ({
-      name,
-      targetId: `diagram-${name}`,
-      viewBox,
-      contentBounds: viewBox,
-      nodes: linkedNames.map((linkedName, index) => ({ index, labels: [linkedName], ...placedAt }))
-    })),
+    Object.entries(linksByName).map(([name, linkedNames]) =>
+      diagram(
+        name,
+        linkedNames.map((linkedName, index) => node(index, [linkedName]))
+      )
+    ),
     Object.keys(linksByName)[0]
   );
 

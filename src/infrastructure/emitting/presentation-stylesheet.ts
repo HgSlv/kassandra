@@ -1,9 +1,9 @@
-import { cameraTranslation, CameraRule, CameraView, DESIGN_FIT_AREA, PresentationPlan } from '../../domain';
+import { cameraTranslation, CameraRule, CameraView, PresentationPlan } from '../../domain';
 import { ACCENT, GROUND } from '../theme';
 import { navigationBarCss } from './navigation-bar-stylesheet';
 
 const formatCameraTransform = (view: CameraView): string => {
-  const translation = cameraTranslation(view, DESIGN_FIT_AREA);
+  const translation = cameraTranslation(view);
   return `translate(${translation.x}px, ${translation.y}px) scale(${view.scale})`;
 };
 
@@ -78,20 +78,19 @@ const zoomedPastDiagramCss = `.diagram-group > :not(.child-diagram),
       transition: opacity 0.5s ease 0.5s, visibility 0s linear 1s;
     }`;
 
-const nodeLinkCss = `a { cursor: pointer; }
-    a:hover > g > rect, a:hover > g > polygon, a:hover > g > circle,
-    a:hover > g > g.label-container > :is(path, rect, polygon, circle) {
-      stroke: ${ACCENT} !important;
-      stroke-width: 4px !important;
-      vector-effect: non-scaling-stroke;
-    }
-    a:focus-visible { outline: none; }
-    a:focus-visible > g > rect, a:focus-visible > g > polygon, a:focus-visible > g > circle,
-    a:focus-visible > g > g.label-container > :is(path, rect, polygon, circle) {
+/** Outlines the shape of a node that links to a child while its link is in the given state. */
+const nodeOutlineCss = (state: 'hover' | 'focus-visible'): string =>
+  `a:${state} > g > rect, a:${state} > g > polygon, a:${state} > g > circle,
+    a:${state} > g > g.label-container > :is(path, rect, polygon, circle) {
       stroke: ${ACCENT} !important;
       stroke-width: 4px !important;
       vector-effect: non-scaling-stroke;
     }`;
+
+const nodeLinkCss = `a { cursor: pointer; }
+    ${nodeOutlineCss('hover')}
+    a:focus-visible { outline: none; }
+    ${nodeOutlineCss('focus-visible')}`;
 
 const reducedMotionCss = `@media (prefers-reduced-motion: reduce) {
       #camera,

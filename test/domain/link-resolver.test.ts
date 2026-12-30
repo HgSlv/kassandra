@@ -1,28 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  Diagram,
-  DiagramNode,
-  findRepeatedLinks,
-  findUnlinkedDiagrams,
-  LinkResolver,
-  planPresentation
-} from '../../src/domain';
-
-const node = (index: number, labels: string[]): DiagramNode => ({
-  index,
-  labels,
-  frame: { x: 0, y: 0, width: 100, height: 50 },
-  translate: { x: 0, y: 0 }
-});
-
-const diagram = (name: string, nodes: DiagramNode[] = [], size = 100): Diagram => ({
-  name,
-  targetId: `diagram-${name}`,
-  viewBox: { x: 0, y: 0, width: size, height: size },
-  contentBounds: { x: 0, y: 0, width: size, height: size },
-  nodes
-});
+import { Diagram, findRepeatedLinks, findUnlinkedDiagrams, LinkResolver, planPresentation } from '../../src/domain';
+import { diagram, node } from './builders';
 
 const catalogOf = (...diagrams: Diagram[]) => new Map(diagrams.map((entry) => [entry.name, entry]));
 

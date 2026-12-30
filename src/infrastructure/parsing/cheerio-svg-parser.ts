@@ -31,7 +31,8 @@ export interface CheerioParsedDiagrams extends ParsedDiagrams {
   readonly documents: ReadonlyMap<string, DiagramDocument>;
 }
 
-const FRAME_SHAPE_SELECTOR = '.label-container, .basic, rect, circle, polygon';
+/** The shape that draws a node's frame: the first match inside the node. */
+export const FRAME_SHAPE_SELECTOR = '.label-container, .basic, rect, circle, polygon';
 const LABEL_SELECTOR = 'text tspan, text, foreignObject';
 
 const CONTENT_SHAPE_TAGS = ['rect', 'circle', 'ellipse', 'polygon'];
@@ -54,7 +55,7 @@ function transformInto(element: Element, container: Element): Matrix {
 }
 
 /** The shape's tag and attributes; with `container`, also how its coordinates map into that container's. */
-export function toShapeData(element: Cheerio<Element>, container?: Element): ShapeData {
+function toShapeData(element: Cheerio<Element>, container?: Element): ShapeData {
   const attributes: Record<string, string> = {};
   const raw = element.attr();
   if (raw) Object.assign(attributes, raw);

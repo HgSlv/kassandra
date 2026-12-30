@@ -6,14 +6,12 @@ import path from 'node:path';
 import { toDiagramTargetId } from '../src/domain';
 import { MermaidSession } from '../src/infrastructure';
 import { recordBuild } from './record-build';
-import { repoPuppeteerConfig } from './repo';
-
-const runE2e = process.env.KASSANDRA_E2E === '1';
+import { repoPuppeteerConfig, skipE2e } from './repo';
 
 describe('generated overview end to end (real headless Chrome)', () => {
   it(
     'links diagrams with long names and with ampersands, quotes and brackets in their names',
-    { skip: !runE2e && 'set KASSANDRA_E2E=1 to run' },
+    { skip: skipE2e },
     async () => {
       const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-overview-e2e-'));
       const session = await MermaidSession.open(path.join(workDir, 'rendered'), {

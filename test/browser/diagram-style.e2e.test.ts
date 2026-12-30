@@ -11,9 +11,8 @@ import { DESIGN_VIEWPORT } from '../../src/domain';
 import { ACCENT_TINT } from '../../src/infrastructure/theme';
 import { rootNodeStyles } from './presentation-checks/node-appearance';
 import { launchBrowser, openSvg } from './presentation-checks/open-presentation';
-import { repoRoot } from '../repo';
+import { repoRoot, skipE2e } from '../repo';
 
-const runE2e = process.env.KASSANDRA_E2E === '1';
 /** A `#RRGGBB` colour as `getComputedStyle` reports it. */
 const computedColour = (hexColour: string): string => {
   const channels = (hexColour.match(/[0-9a-f]{2}/gi) ?? []).map((channel) => parseInt(channel, 16));
@@ -23,8 +22,8 @@ const BLACK = 'rgb(0, 0, 0)';
 const svgPath = path.join(repoRoot, 'test', 'fixtures', 'expected', 'test-diagrams.svg');
 
 describe('diagram styling in a real browser', () => {
-  if (!runE2e) {
-    it('keeps the Mermaid node styles', { skip: 'set KASSANDRA_E2E=1 to run' }, () => {});
+  if (skipE2e) {
+    it('keeps the Mermaid node styles', { skip: skipE2e }, () => {});
     return;
   }
 

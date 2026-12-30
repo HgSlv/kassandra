@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DiagramEntry, DiagramRenderer, RenderResult } from '../src/application';
+import { escapeXml } from '../src/infrastructure/emitting/escape-xml';
 import { RecordedBuild, recordBuild } from './record-build';
 
 const ENTITIES: Record<string, string> = {
@@ -12,11 +13,13 @@ const ENTITIES: Record<string, string> = {
   '#gt;': '>',
   '#96;': '`'
 };
-const xmlEscape = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
 /** A box with a label, the shape a node or a sequence-diagram participant gives the parser: a group holding a rect and text. */
 export const labelledBox = (label: string, x: number, y: number): string =>
-  `<g><rect x="${x}" y="${y}" width="150" height="65"/><text x="${x + 75}" y="${y + 32}"><tspan>${xmlEscape(label)}</tspan></text></g>`;
+  `<g><rect x="${x}" y="${y}" width="150" height="65"/><text x="${x + 75}" y="${y + 32}"><tspan>${escapeXml(label)}</tspan></text></g>`;
+
+/** A diagram render drawn from (0, 0) to (`width`, `height`). */
+export const svgOf = (width: number, height: number, body: string): string =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}">${body}</svg>`;
 
 /** What mermaid would draw for a generated overview: one box per `dN["label"]` line, in a row. */
 function overviewSvg(definition: string): string {
@@ -24,7 +27,7 @@ function overviewSvg(definition: string): string {
     match[1].replace(/#\w+;/g, (entity) => ENTITIES[entity] ?? entity)
   );
   const boxes = labels.map((label, index) => labelledBox(label, index * 200, 0)).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${labels.length * 200} 100">${boxes}</svg>`;
+  return svgOf(labels.length * 200, 100, boxes);
 }
 
 /**

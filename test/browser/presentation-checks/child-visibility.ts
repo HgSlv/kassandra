@@ -1,4 +1,6 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { Page } from 'puppeteer';
+import { FRAME_SHAPE_SELECTOR } from '../../../src/infrastructure';
 import { CAMERA_SETTLE_MS } from './camera-framing';
 import { Failure } from './failure';
 
@@ -13,16 +15,17 @@ export async function linkNodeCentre(
   targetId: string
 ): Promise<{ x: number; y: number } | null> {
   return page.evaluate(
-    (instanceId, linkedId) => {
+    (instanceId, linkedId, frameShapeSelector) => {
       const instance = instanceId ? document.getElementById(instanceId) : document.querySelector('#camera > svg');
       const anchor = Array.from(document.querySelectorAll(`a[href="#${linkedId}"]`)).find(
         (candidate) => candidate.closest('g.child-diagram, svg') === instance
       );
-      const rect = anchor?.querySelector('.label-container, .basic, rect, circle, polygon')?.getBoundingClientRect();
+      const rect = anchor?.querySelector(frameShapeSelector)?.getBoundingClientRect();
       return rect ? { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 } : null;
     },
     activeId,
-    targetId
+    targetId,
+    FRAME_SHAPE_SELECTOR
   );
 }
 
@@ -208,7 +211,7 @@ export async function clickAndSample(
     SAMPLE_SPAN_MS
   );
   await page.mouse.click(point.x, point.y);
-  await new Promise((resolve) => setTimeout(resolve, SAMPLE_SPAN_MS + 4 * SAMPLE_STEP_MS));
+  await sleep(SAMPLE_SPAN_MS + 4 * SAMPLE_STEP_MS);
   return page.evaluate(() => (window as unknown as { revealSamples: RevealSample[] }).revealSamples);
 }
 

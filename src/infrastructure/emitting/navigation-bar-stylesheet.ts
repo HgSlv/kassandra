@@ -10,7 +10,7 @@ import {
   NAV_TEXT,
   NAV_TEXT_MUTED
 } from '../theme';
-import { NARROW_WINDOW_MAX, NAV_BAR, NAV_FONT_SIZE, NAV_HEIGHT, pillClass } from './navigation-bar';
+import { NARROW_WINDOW_MAX, NAV_BAR, NAV_FONT_SIZE, pillClass } from './navigation-bar';
 
 /** The smallest height, in screen pixels, the pill and its back button are drawn at. */
 const MIN_NAV_SCREEN_HEIGHT = 44;
@@ -40,7 +40,7 @@ function portraitNavCss(): string {
   while (tierMaxWidth > NARROWEST_WINDOW) {
     const tierMinWidth = Math.max(NARROWEST_WINDOW, Math.floor(tierMaxWidth / NAV_TIER_RATIO));
     const portraitScale = roundUpToTwentieth(
-      (MIN_NAV_SCREEN_HEIGHT * DESIGN_VIEWPORT.width) / (NAV_HEIGHT * tierMinWidth)
+      (MIN_NAV_SCREEN_HEIGHT * DESIGN_VIEWPORT.width) / (NAV_BAR.height * tierMinWidth)
     );
     const widths =
       tierMinWidth > NARROWEST_WINDOW

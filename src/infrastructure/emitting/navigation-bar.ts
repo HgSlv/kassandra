@@ -9,7 +9,7 @@ export const NAV_FONT_SIZE = 15;
  * the cameras keep clear, holding a back button and the title. The design space stays at the top of
  * the window except on tall windows.
  */
-export const NAV_HEIGHT = 40;
+const NAV_HEIGHT = 40;
 const NAV_MARGIN = (NAV_BAND_HEIGHT - NAV_HEIGHT) / 2;
 export const NAV_BAR = {
   x: NAV_MARGIN,

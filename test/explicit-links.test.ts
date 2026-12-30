@@ -1,12 +1,14 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildFromRenders, labelledBox } from './hand-written-renders';
-
-const SVG_NS = 'xmlns="http://www.w3.org/2000/svg"';
+import { buildFromRenders, labelledBox, svgOf } from './hand-written-renders';
 
 const renders: Record<string, string> = {
-  main: `<svg ${SVG_NS} viewBox="0 0 400 300">${labelledBox('User', 0, 0)}${labelledBox('Server', 200, 0)}<line x1="75" y1="65" x2="75" y2="235"/>${labelledBox('User', 0, 235)}${labelledBox('Server', 200, 235)}</svg>`,
-  login: `<svg ${SVG_NS} viewBox="0 0 200 100">${labelledBox('Session', 0, 0)}</svg>`
+  main: svgOf(
+    400,
+    300,
+    `${labelledBox('User', 0, 0)}${labelledBox('Server', 200, 0)}<line x1="75" y1="65" x2="75" y2="235"/>${labelledBox('User', 0, 235)}${labelledBox('Server', 200, 235)}`
+  ),
+  login: svgOf(200, 100, labelledBox('Session', 0, 0))
 };
 
 const anchorsTo = (svg: string, targetId: string): number => svg.split(`<a href="#${targetId}">`).length - 1;

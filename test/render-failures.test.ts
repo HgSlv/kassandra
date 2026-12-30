@@ -1,13 +1,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildFromRenders, labelledBox } from './hand-written-renders';
-
-const SVG_NS = 'xmlns="http://www.w3.org/2000/svg"';
+import { buildFromRenders, labelledBox, svgOf } from './hand-written-renders';
 
 const renders: Record<string, string> = {
-  main: `<svg ${SVG_NS} viewBox="0 0 400 100">${labelledBox('Login', 0, 0)}${labelledBox('Pay', 200, 0)}</svg>`,
-  login: `<svg ${SVG_NS} viewBox="0 0 200 100">${labelledBox('Session', 0, 0)}</svg>`,
-  pay: `<svg ${SVG_NS} viewBox="0 0 200 100">${labelledBox('Card', 0, 0)}</svg>`
+  main: svgOf(400, 100, `${labelledBox('Login', 0, 0)}${labelledBox('Pay', 200, 0)}`),
+  login: svgOf(200, 100, labelledBox('Session', 0, 0)),
+  pay: svgOf(200, 100, labelledBox('Card', 0, 0))
 };
 
 const build = (failing: Record<string, string>, manifest?: object) => buildFromRenders(renders, { failing, manifest });

@@ -9,8 +9,7 @@ import {
   PresentationPlan,
   RepeatedLink,
   resolveLinkManifest,
-  selectOverviewMembers,
-  skipManifestLinksTo
+  selectOverviewMembers
 } from '../domain';
 import {
   BuildProgress,
@@ -68,16 +67,15 @@ export class BuildPresentation<TParsed extends ParsedDiagrams> {
     if (rootFailure) {
       throw new Error(`Root diagram "${rootFailure.name}" could not be rendered: ${firstLine(rootFailure.message)}`);
     }
-    const { manifest, skipped: skippedManifestLinks } = skipManifestLinksTo(
-      rawManifest,
-      new Set(failures.map((failure) => failure.name))
-    );
-
     report('Parsing SVGs...');
     const firstParsed = await parser.parse(svgPaths);
 
     report(`Compiling fractal SVG starting from root: ${request.rootName}...`);
-    const explicitLinks = resolveLinkManifest(manifest, firstParsed.diagrams);
+    const { links: explicitLinks, skipped: skippedManifestLinks } = resolveLinkManifest(
+      rawManifest,
+      firstParsed.diagrams,
+      new Set(failures.map((failure) => failure.name))
+    );
     const firstPlan = planPresentation(firstParsed.diagrams, request.rootName, explicitLinks);
     const {
       parsed,

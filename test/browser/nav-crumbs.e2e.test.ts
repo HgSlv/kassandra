@@ -9,12 +9,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { Browser } from 'puppeteer';
 import { CAMERA_SETTLE_MS } from './presentation-checks/camera-framing';
 import { buildFromSources, launchBrowser, openSvg } from './presentation-checks/open-presentation';
-import { repoRoot } from '../repo';
+import { repoRoot, skipE2e } from '../repo';
 
-const runE2e = process.env.KASSANDRA_E2E === '1';
 const PHONE = { width: 390, height: 844 };
 const MIN_TAP_PX = 44;
 
@@ -42,8 +42,8 @@ interface TapReport {
 }
 
 describe('breadcrumb pill in a real browser', () => {
-  if (!runE2e) {
-    it('gives every crumb a 44px tap target', { skip: 'set KASSANDRA_E2E=1 to run' }, () => {});
+  if (skipE2e) {
+    it('gives every crumb a 44px tap target', { skip: skipE2e }, () => {});
     return;
   }
 
@@ -70,7 +70,7 @@ describe('breadcrumb pill in a real browser', () => {
       await page.evaluate((target) => {
         location.hash = target;
       }, hash);
-      await new Promise((resolve) => setTimeout(resolve, CAMERA_SETTLE_MS));
+      await sleep(CAMERA_SETTLE_MS);
       return await page.evaluate(() => {
         const isShown = (element: Element): boolean => {
           for (let ancestor: Element | null = element; ancestor; ancestor = ancestor.parentElement) {

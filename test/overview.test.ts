@@ -10,7 +10,7 @@ import {
   selectOverviewMembers,
   toDiagramTargetId
 } from '../src/domain';
-import { buildFromRenders, HandWrittenBuildOptions, labelledBox } from './hand-written-renders';
+import { buildFromRenders, HandWrittenBuildOptions, labelledBox, svgOf } from './hand-written-renders';
 
 /** A diagram whose nodes are labelled `nodeLabels`; the label of a diagram's name makes it a link. */
 const diagram = (name: string, ...nodeLabels: string[]): Diagram =>
@@ -103,11 +103,9 @@ describe('selectOverviewMembers', () => {
   });
 });
 
-const SVG_NS = 'xmlns="http://www.w3.org/2000/svg"';
-
 /** A diagram render whose boxes carry `labels`; a box labelled with another diagram's name links to it. */
 const render = (...labels: string[]): string =>
-  `<svg ${SVG_NS} viewBox="0 0 400 300">${labels.map((label, index) => labelledBox(label, 0, index * 100)).join('')}</svg>`;
+  svgOf(400, 300, labels.map((label, index) => labelledBox(label, 0, index * 100)).join(''));
 
 /** Builds `diagrams` (name to the labels of its boxes) rooted at `main`. */
 async function build(diagrams: Record<string, string[]>, options?: HandWrittenBuildOptions) {
