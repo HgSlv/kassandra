@@ -12,7 +12,7 @@ import {
 } from '../src/domain';
 import { buildFromRenders, HandWrittenBuildOptions, labelledBox, svgOf } from './hand-written-renders';
 
-/** A diagram whose nodes are labelled `nodeLabels`; the label of a diagram's name makes it a link. */
+/** A node labelled with another diagram's name links to it. */
 const diagram = (name: string, ...nodeLabels: string[]): Diagram =>
   createDiagram({
     name,
@@ -23,7 +23,7 @@ const diagram = (name: string, ...nodeLabels: string[]): Diagram =>
       labelTexts: [label],
       frameShape: { tag: 'rect', attributes: { x: '0', y: '0', width: '10', height: '10' } },
       foreignObject: null,
-      transform: { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }
+      nodeToDiagram: { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }
     }))
   });
 
@@ -103,11 +103,11 @@ describe('selectOverviewMembers', () => {
   });
 });
 
-/** A diagram render whose boxes carry `labels`; a box labelled with another diagram's name links to it. */
+/** A box labelled with another diagram's name links to it. */
 const render = (...labels: string[]): string =>
   svgOf(400, 300, labels.map((label, index) => labelledBox(label, 0, index * 100)).join(''));
 
-/** Builds `diagrams` (name to the labels of its boxes) rooted at `main`. */
+/** `diagrams` gives the labels of each diagram's boxes; the root is `main`. */
 async function build(diagrams: Record<string, string[]>, options?: HandWrittenBuildOptions) {
   const renders = Object.fromEntries(Object.entries(diagrams).map(([name, labels]) => [name, render(...labels)]));
   const { rendered, ...built } = await buildFromRenders(renders, options);
@@ -140,7 +140,7 @@ describe('BuildPresentation with unlinked diagrams', () => {
     assert.equal(overviewCalls[0].length, 1);
     assert.equal(overviewCalls[0][0].name, 'kassandra-overview');
     assert.deepEqual(
-      Array.from(overviewCalls[0][0].definition?.matchAll(/\["(.*)"\]/g) ?? [], (match) => match[1]),
+      Array.from(overviewCalls[0][0].mermaidSource?.matchAll(/\["(.*)"\]/g) ?? [], (match) => match[1]),
       ['main', 'orphan1', 'orphan2']
     );
     assert.deepEqual(cameraTargets(plan), ['a', 'main', 'orphan1', 'orphan2'].map(toDiagramTargetId).sort());
@@ -156,7 +156,7 @@ describe('BuildPresentation with unlinked diagrams', () => {
     });
 
     assert.deepEqual(
-      Array.from(overviewCalls[0][0].definition?.matchAll(/\["(.*)"\]/g) ?? [], (match) => match[1]),
+      Array.from(overviewCalls[0][0].mermaidSource?.matchAll(/\["(.*)"\]/g) ?? [], (match) => match[1]),
       ['main', 'z-entry']
     );
     assert.deepEqual(cameraTargets(plan), ['a', 'b-child', 'main', 'z-entry'].map(toDiagramTargetId).sort());

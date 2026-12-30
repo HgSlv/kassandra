@@ -24,7 +24,7 @@ export interface AnchorStep {
   readonly targetName: string;
 }
 
-/** Append a copy of the child diagram, as it stands at this step, to the parent diagram. */
+/** Copies the child as it stands at this step into the parent. */
 export interface ChildWrapperStep {
   readonly kind: 'child-wrapper';
   readonly parentName: string;
@@ -35,27 +35,23 @@ export interface ChildWrapperStep {
   readonly cover: Bounds;
 }
 
-/** Diagram edits in the exact order they must be applied; later copies include earlier edits. */
+/** Must be applied in order: later copies include earlier edits. */
 export type PlanStep = AnchorStep | ChildWrapperStep;
 
-/**
- * The camera view to use while the diagram with `targetId` is the URL target. It frames the
- * diagram's first copy in document order, the element `:target` matches.
- */
+/** The view while `targetId` is the URL target, framing its first copy in document order, which `:target` matches. */
 export interface CameraRule {
   readonly targetId: string;
-  /** The diagram the camera zooms to, for the title shown while it is the target. */
   readonly diagramName: string;
   /** The diagram holding that first copy. */
   readonly parentName: string;
   readonly view: CameraView;
-  /** The bounds the view fits, in the target diagram's own coordinates. */
+  /** In the target diagram's own coordinates. */
   readonly framedBounds: Bounds;
 }
 
 export interface PresentationPlan {
   readonly rootName: string;
-  /** The name shown as the document title; the root's, unless a generated overview stands in front of it. */
+  /** The root's name, even when a generated overview stands in front of it. */
   readonly title: string;
   readonly links: readonly Link[];
   readonly steps: readonly PlanStep[];
@@ -63,8 +59,7 @@ export interface PresentationPlan {
   readonly rootCamera: CameraView;
 }
 
-/** One depth-first walk of the diagrams from the root, collecting the links, steps and camera rules of the plan. */
-class DiagramWalk {
+class DepthFirstWalk {
   readonly links: Link[] = [];
   readonly steps: PlanStep[] = [];
   readonly cameraRules: CameraRule[] = [];
@@ -109,8 +104,7 @@ class DiagramWalk {
     this.links.push({ parentName: parent.name, nodeIndex: node.index, childName, via });
     this.addAnchor(parent, node, targetId, childName);
 
-    // The first placement entered owns the target's camera rule, even though the rule is pushed
-    // after the recursion: a link back up a cycle would otherwise finish, and claim it, first.
+    // Claimed before the recursion: a link back up a cycle would otherwise finish, and claim it, first.
     const ownsCameraRule = !this.claimedTargetIds.has(targetId);
     this.claimedTargetIds.add(targetId);
 
@@ -138,10 +132,7 @@ class DiagramWalk {
   }
 }
 
-/**
- * Walks the diagrams depth-first from the root, linking nodes to child diagrams and
- * planning the camera. Diagram order is the catalog order and decides tie-breaks.
- */
+/** The order of `diagrams` decides ties between names that match equally well. */
 export function planPresentation(
   diagrams: readonly Diagram[],
   rootName: string,
@@ -153,7 +144,7 @@ export function planPresentation(
     throw new Error(`Root diagram "${rootName}" not found.`);
   }
 
-  const walk = new DiagramWalk(rootName, catalog, new LinkResolver(catalog, explicitLinks));
+  const walk = new DepthFirstWalk(rootName, catalog, new LinkResolver(catalog, explicitLinks));
   walk.visitDiagram(rootDiagram, rootWorldTransform(rootDiagram));
 
   return {
@@ -166,36 +157,30 @@ export function planPresentation(
   };
 }
 
-/** Diagrams other than the root that no node of the plan links to, in catalog order. */
 export function findUnlinkedDiagrams(diagrams: readonly Diagram[], plan: PresentationPlan): string[] {
   const linkedNames = new Set(plan.links.map((link) => link.childName));
   return diagramNames(diagrams).filter((name) => name !== plan.rootName && !linkedNames.has(name));
 }
 
-/** A node that places a child diagram: its parent diagram and its first label. */
 export interface LinkPlacement {
   readonly parentName: string;
   readonly nodeLabel: string;
 }
 
-/** A child diagram placed in more than one node; the camera zooms to the first placement. */
 export interface RepeatedLink {
   readonly childName: string;
   readonly placements: readonly LinkPlacement[];
 }
 
-/**
- * Child diagrams the plan links from more than one distinct (parent diagram, node label)
- * placement, in the order of their first link. Nodes of one parent sharing a label count once:
- * a sequence diagram draws each participant twice, and both copies are the same placement.
- */
+/** A sequence diagram draws each participant twice, so nodes of one parent sharing a label are one placement. */
 export function findRepeatedLinks(diagrams: readonly Diagram[], plan: PresentationPlan): RepeatedLink[] {
   const catalog = diagramCatalog(diagrams);
   const placementsByChild = new Map<string, Map<string, LinkPlacement>>();
   for (const { parentName, nodeIndex, childName } of plan.links) {
     const nodeLabel = catalog.get(parentName)?.nodes[nodeIndex]?.labels[0] ?? `node ${nodeIndex}`;
     const placements = placementsByChild.get(childName) ?? new Map<string, LinkPlacement>();
-    placements.set(JSON.stringify([parentName, nodeLabel]), { parentName, nodeLabel });
+    const placementKey = JSON.stringify([parentName, nodeLabel]);
+    placements.set(placementKey, { parentName, nodeLabel });
     placementsByChild.set(childName, placements);
   }
   return Array.from(placementsByChild, ([childName, placements]) => ({

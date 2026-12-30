@@ -3,13 +3,13 @@ import path from 'node:path';
 import { RecordedBuild, recordBuild } from './record-build';
 import { repoRoot } from './repo';
 
-/** A diagram folder of the repository whose Mermaid renders, and the presentation built from them, are committed. */
+/** Its Mermaid renders and the presentation built from them are committed. */
 export interface FixtureSet {
   readonly root: string;
-  /** Names of the diagrams, in presentation order. */
+  /** In presentation order. */
   readonly order: readonly string[];
   readonly sourceDir: string;
-  /** The committed presentation the set must build to, byte for byte. */
+  /** Must be matched byte for byte. */
   readonly expectedPath: string;
 }
 
@@ -35,7 +35,7 @@ export const fixtureSets: Record<string, FixtureSet> = Object.fromEntries(
   ])
 );
 
-/** Builds a fixture set from its committed renders, which stand in for mermaid-cli. */
+/** The committed renders stand in for mermaid-cli. */
 export function buildFixtureSet(setName: string): Promise<RecordedBuild> {
   const { sourceDir, root } = fixtureSets[setName];
   return recordBuild(sourceDir, root, {

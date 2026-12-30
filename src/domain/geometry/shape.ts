@@ -1,13 +1,10 @@
 import type { Matrix } from './transform';
 
-/** Plain snapshot of one SVG shape element: lowercase tag name plus raw attribute strings. */
 export interface ShapeData {
+  /** In lower case. */
   readonly tag: string | undefined;
   readonly attributes: Readonly<Record<string, string | undefined>>;
-  /**
-   * Maps the shape's attribute coordinates into the coordinate system it is read in (its own
-   * and its ancestors' transforms, composed); absent when that is the identity.
-   */
+  /** From the shape's own coordinates to those it is read in; absent when they are the same. */
   readonly transform?: Matrix;
 }
 

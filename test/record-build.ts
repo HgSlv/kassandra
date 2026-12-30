@@ -27,7 +27,7 @@ export interface RecordedBuild {
   readonly warnings: readonly string[];
 }
 
-/** Builds the diagrams of `inputDir` as the CLI does, but with `renderer` and keeping the result in memory. */
+/** Builds as the CLI does, but keeps the result in memory. */
 export async function recordBuild(
   inputDir: string,
   rootName: string,

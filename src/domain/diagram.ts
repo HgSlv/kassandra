@@ -1,13 +1,13 @@
 import { Bounds } from './geometry/bounds';
 import { ShapeData } from './geometry/shape';
-import { linearPart, Matrix, Point } from './geometry/transform';
+import { Matrix, Point, withoutTranslation } from './geometry/transform';
 import { ViewBox } from './geometry/viewport';
 
-/** A node that may link to a child diagram; `index` is its position in the diagram's node list. */
 export interface DiagramNode {
+  /** The position in the diagram's node list. */
   readonly index: number;
   readonly labels: readonly string[];
-  /** The node's frame in diagram units, relative to `translate`. */
+  /** Relative to `translate`. */
   readonly frame: Bounds;
   /** Where the node's own origin lies in the diagram's coordinate system. */
   readonly translate: Point;
@@ -31,11 +31,10 @@ export interface Diagram {
 
 export interface NodeSnapshot {
   readonly labelTexts: readonly string[];
-  /** First of `.label-container, .basic, rect, circle, polygon`, read in the node's own coordinates. */
+  /** In the node's own coordinates. */
   readonly frameShape: ShapeData | null;
   readonly foreignObject: ShapeData | null;
-  /** Maps the node's own coordinates into the diagram's (its own and its ancestors' transforms). */
-  readonly transform: Matrix;
+  readonly nodeToDiagram: Matrix;
 }
 
 /** Plain data extracted from a rendered diagram, before any domain interpretation. */
@@ -43,12 +42,11 @@ export interface DiagramSnapshot {
   readonly name: string;
   readonly targetId: string;
   readonly viewBox: ViewBox;
-  /** Every drawn rect, circle, ellipse and polygon, read in the diagram's coordinates. */
+  /** In the diagram's coordinates. */
   readonly contentShapes: readonly ShapeData[];
   readonly nodes: readonly NodeSnapshot[];
 }
 
-/** The diagrams by name, in the order given. */
 export const diagramCatalog = (diagrams: readonly Diagram[]): Map<string, Diagram> =>
   new Map(diagrams.map((diagram) => [diagram.name, diagram]));
 
@@ -62,40 +60,37 @@ export const toDiagramTargetId = (name: string): string => {
   return `diagram-${slug || 'root'}`;
 };
 
-/**
- * One unique target id per name, in the order given. The first holder of a slug keeps it; later
- * names whose slug is taken (`foo-bar` and `foo_bar`, or names with no ASCII letters) get `-2`, `-3`
- * and so on until the id is unused, including by a name whose own slug ends that way.
- */
+/** Different names can share a slug: `foo-bar` and `foo_bar`, or any two without ASCII letters. The first keeps it. */
 export function assignTargetIds(names: readonly string[]): Map<string, string> {
-  const used = new Set<string>();
-  const ids = new Map<string, string>();
+  const usedIds = new Set<string>();
+  const idByName = new Map<string, string>();
   for (const name of names) {
-    const slug = toDiagramTargetId(name);
-    let id = slug;
-    for (let suffix = 2; used.has(id); suffix += 1) id = `${slug}-${suffix}`;
-    used.add(id);
-    ids.set(name, id);
+    const slugId = toDiagramTargetId(name);
+    let targetId = slugId;
+    for (let suffix = 2; usedIds.has(targetId); suffix += 1) targetId = `${slugId}-${suffix}`;
+    usedIds.add(targetId);
+    idByName.set(name, targetId);
   }
-  return ids;
+  return idByName;
 }
 
-/** Distinct, whitespace-collapsed label texts, ignoring empty ones and `<<stereotype>>` markers. */
-function toLabelCandidates(texts: readonly string[]): string[] {
-  const candidates = texts
-    .map((value) => value.trim())
-    .map((value) => value.replace(/\s+/g, ' ').trim())
-    .filter((value) => value.length > 0)
-    .filter((value) => !/^<<.*>>$/.test(value));
-  return Array.from(new Set(candidates));
+const collapseWhitespace = (text: string): string => text.replace(/\s+/g, ' ').trim();
+const isStereotypeMarker = (text: string): boolean => /^<<.*>>$/.test(text);
+
+function distinctLabels(texts: readonly string[]): string[] {
+  const labels = texts.map(collapseWhitespace).filter((text) => text.length > 0 && !isStereotypeMarker(text));
+  return Array.from(new Set(labels));
 }
 
 export function createDiagram(snapshot: DiagramSnapshot): Diagram {
   const nodes = snapshot.nodes.map((node, index): DiagramNode => ({
     index,
-    labels: toLabelCandidates(node.labelTexts),
-    frame: Bounds.transformed(Bounds.ofNodeFrame(node.frameShape, node.foreignObject), linearPart(node.transform)),
-    translate: { x: node.transform.e, y: node.transform.f }
+    labels: distinctLabels(node.labelTexts),
+    frame: Bounds.transformed(
+      Bounds.ofNodeFrame(node.frameShape, node.foreignObject),
+      withoutTranslation(node.nodeToDiagram)
+    ),
+    translate: { x: node.nodeToDiagram.e, y: node.nodeToDiagram.f }
   }));
 
   return {

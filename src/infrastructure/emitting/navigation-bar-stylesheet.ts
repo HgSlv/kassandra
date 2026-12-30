@@ -12,38 +12,31 @@ import {
 } from '../theme';
 import { NARROW_WINDOW_MAX, NAV_BAR, NAV_FONT_SIZE, pillClass } from './navigation-bar';
 
-/** The smallest height, in screen pixels, the pill and its back button are drawn at. */
-const MIN_NAV_SCREEN_HEIGHT = 44;
-/** Narrowest window the pill is sized for; narrower ones draw it a little smaller. */
-const NARROWEST_WINDOW = 320;
-/** Width ratio of consecutive window-width tiers: within one, the pill stays between 44 and 53px. */
-const NAV_TIER_RATIO = 1.2;
+const MIN_PILL_SCREEN_PX = 44;
+/** Narrower windows draw the pill a little smaller than the minimum. */
+const NARROWEST_WINDOW_PX = 320;
+/** Within a tier the pill stays between 44 and 53px high. */
+const TIER_WIDTH_RATIO = 1.2;
 
-/** Design units between the lifted pill and the design space, before the pill is scaled. */
-const PORTRAIT_NAV_GAP = 8;
-/** How far a pill scaled from the origin moves up to sit PORTRAIT_NAV_GAP above the design space. */
-const NAV_PORTRAIT_LIFT = NAV_BAR.y + NAV_BAR.height + PORTRAIT_NAV_GAP;
+const GAP_ABOVE_DESIGN_SPACE = 8;
+/** Scaling is from the origin, so the lift grows with the scale. */
+const LIFT_ABOVE_DESIGN_SPACE = NAV_BAR.y + NAV_BAR.height + GAP_ABOVE_DESIGN_SPACE;
 
 const roundUpToTwentieth = (scale: number): number => Math.ceil(scale / 0.05) / 20;
 
-/**
- * Tall windows scale the design space down to their width, which would draw the pill about 13px high
- * on a phone. So in windows no wider than they are tall, the pill is drawn `portraitScale` times
- * larger, in the empty space above the design space, where the cameras need not keep clear of it.
- * Square windows narrower than about 380px clip a few pixels of it.
- */
+/** Tall windows shrink the design space until a phone would draw the pill 13px high, so it is enlarged above it. */
 function portraitNavCss(): string {
   const liftAndScale = (portraitScale: number): string =>
-    `.nav-title, #master-svg > a[href="#"] { transform: translateY(${-NAV_PORTRAIT_LIFT * portraitScale}px) scale(${portraitScale}); }`;
+    `.nav-title, #master-svg > a[href="#"] { transform: translateY(${-LIFT_ABOVE_DESIGN_SPACE * portraitScale}px) scale(${portraitScale}); }`;
   const rules = [`@media (max-aspect-ratio: 1/1) { ${liftAndScale(1)} }`];
   let tierMaxWidth = DESIGN_VIEWPORT.width;
-  while (tierMaxWidth > NARROWEST_WINDOW) {
-    const tierMinWidth = Math.max(NARROWEST_WINDOW, Math.floor(tierMaxWidth / NAV_TIER_RATIO));
+  while (tierMaxWidth > NARROWEST_WINDOW_PX) {
+    const tierMinWidth = Math.max(NARROWEST_WINDOW_PX, Math.floor(tierMaxWidth / TIER_WIDTH_RATIO));
     const portraitScale = roundUpToTwentieth(
-      (MIN_NAV_SCREEN_HEIGHT * DESIGN_VIEWPORT.width) / (NAV_BAR.height * tierMinWidth)
+      (MIN_PILL_SCREEN_PX * DESIGN_VIEWPORT.width) / (NAV_BAR.height * tierMinWidth)
     );
     const widths =
-      tierMinWidth > NARROWEST_WINDOW
+      tierMinWidth > NARROWEST_WINDOW_PX
         ? `(min-width: ${tierMinWidth}px) and (max-width: ${tierMaxWidth - 1}px)`
         : `(max-width: ${tierMaxWidth - 1}px)`;
     rules.push(`@media (max-aspect-ratio: 1/1) and ${widths} { ${liftAndScale(portraitScale)} }`);
@@ -53,7 +46,7 @@ function portraitNavCss(): string {
 }
 
 const NARROW_WINDOW = `(max-aspect-ratio: 1/1) and (max-width: ${NARROW_WINDOW_MAX}px)`;
-/** Hides a pill variant from paint, focus and pointer even where a target rule shows its pill. */
+/** `!important` outranks the target rule that shows the pill. */
 const HIDDEN_VARIANT = 'visibility: hidden !important; pointer-events: none !important;';
 
 const showPillForTargetCss = ({ targetId }: CameraRule, index: number): string =>
@@ -126,7 +119,6 @@ const breadcrumbPillCss = `.nav-title > rect {
       text-underline-offset: 3px;
     }`;
 
-/** The CSS of the navigation pill and its back button, as rules to place in the presentation's stylesheet. */
 export const navigationBarCss = (plan: PresentationPlan): string => `${hiddenUntilTargetedCss}
     ${resetButtonCss}
     ${breadcrumbPillCss}

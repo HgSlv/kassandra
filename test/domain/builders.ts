@@ -1,6 +1,6 @@
 import { Diagram, DiagramNode } from '../../src/domain';
 
-/** A node of a fixed size at the origin, for tests where only its labels matter. */
+/** For tests where only the labels matter. */
 export const node = (index: number, labels: string[]): DiagramNode => ({
   index,
   labels,
@@ -8,7 +8,7 @@ export const node = (index: number, labels: string[]): DiagramNode => ({
   translate: { x: 0, y: 0 }
 });
 
-/** A square diagram, for tests where only its name and nodes matter. */
+/** For tests where only the name and nodes matter. */
 export const diagram = (name: string, nodes: DiagramNode[] = [], size = 100): Diagram => ({
   name,
   targetId: `diagram-${name}`,

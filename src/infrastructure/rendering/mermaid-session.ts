@@ -4,25 +4,22 @@ import type { Browser, LaunchOptions } from 'puppeteer';
 import { DiagramEntry, DiagramRenderer, RenderFailure, RenderResult } from '../../application';
 import { MERMAID_CONFIG } from '../theme';
 import { errorMessage } from '../error-message';
-import { readDefinition } from './read-definition';
+import { readMermaidSource } from './read-mermaid-source';
 
 export interface MermaidSessionOptions {
-  /** Puppeteer launch options, merged over mermaid-cli's own default of `headless: 'shell'`. */
+  /** Merged over mermaid-cli's own default of `headless: 'shell'`. */
   readonly puppeteerConfig?: LaunchOptions;
 }
 
-/**
- * Mermaid's C4 layout wraps rows at `screen.availWidth`, which headless Chrome sets to 800px unless
- * `--window-size` says otherwise; a wide window lets C4 shapes sit side by side.
- */
+/** Mermaid's C4 layout wraps rows at `screen.availWidth`, which headless Chrome otherwise sets to 800px. */
 const RENDER_WINDOW_SIZE = '--window-size=1600,1067';
 
-/** Diagrams rendered at once, each in its own page; more gains little time and costs memory. */
+/** More gains little time and costs memory: each renders in its own page. */
 const PARALLEL_RENDERS = 4;
 
 type RenderOutcome = { readonly svgPath: string } | { readonly failure: RenderFailure };
 
-/** One open headless browser that renders diagrams with mermaid-cli into `outputDir/<name>.svg` until closed. */
+/** One warm headless browser, open until closed. */
 export class MermaidSession implements DiagramRenderer {
   private constructor(
     private readonly browser: Browser,
@@ -51,11 +48,11 @@ export class MermaidSession implements DiagramRenderer {
   }
 
   private async renderEntry(entry: DiagramEntry): Promise<RenderOutcome> {
-    // mermaid-cli is ESM-only; with module Node16 tsc emits a real import() here, not a require().
+    // mermaid-cli is ESM-only, and tsc keeps this a real import() under module Node16.
     const { renderMermaid } = await import('@mermaid-js/mermaid-cli');
     try {
-      const definition = await readDefinition(entry);
-      const { data } = await renderMermaid(this.browser, definition, 'svg', {
+      const mermaidSource = await readMermaidSource(entry);
+      const { data } = await renderMermaid(this.browser, mermaidSource, 'svg', {
         backgroundColor: 'transparent',
         mermaidConfig: MERMAID_CONFIG
       });

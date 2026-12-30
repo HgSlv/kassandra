@@ -4,10 +4,8 @@ import { DiagramEntry, DiagramSource } from '../../application';
 
 export const DIAGRAM_EXTENSION = '.mmd';
 
-/** Presentation order of diagrams: their names by UTF-16 code units, as the default JavaScript string sort does. */
-const compareNames = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+const byCodeUnits = (left: string, right: string): number => (left < right ? -1 : left > right ? 1 : 0);
 
-/** Mermaid `.mmd` files of one directory, in presentation order. */
 export class FsDiagramSource implements DiagramSource {
   constructor(private readonly inputDir: string) {}
 
@@ -21,6 +19,6 @@ export class FsDiagramSource implements DiagramSource {
 
     return diagramFiles
       .map((file) => ({ name: file.replace(DIAGRAM_EXTENSION, ''), path: path.join(this.inputDir, file) }))
-      .sort((a, b) => compareNames(a.name, b.name));
+      .sort((left, right) => byCodeUnits(left.name, right.name));
   }
 }

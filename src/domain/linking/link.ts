@@ -1,4 +1,3 @@
-/** A node of a parent diagram that links to a child diagram. */
 export interface Link {
   readonly parentName: string;
   readonly nodeIndex: number;

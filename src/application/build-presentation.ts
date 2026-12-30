@@ -38,7 +38,6 @@ export interface BuildPresentationRequest {
 }
 
 export interface BuildPresentationResult {
-  /** Non-fatal problems: diagrams that failed to render, diagrams no node links to, and diagrams linked from several nodes. */
   readonly warnings: readonly string[];
 }
 
@@ -49,7 +48,6 @@ const repeatedLinkWarning = ({ childName, placements }: RepeatedLink): string =>
     .map(({ parentName, nodeLabel }) => `${parentName}/${nodeLabel}`)
     .join(', ')}); zooming goes to the first placement`;
 
-/** Renders every diagram, links them into one zoomable presentation and writes it out. */
 export class BuildPresentation<TParsed extends ParsedDiagrams> {
   constructor(private readonly dependencies: BuildPresentationDependencies<TParsed>) {}
 
@@ -71,7 +69,7 @@ export class BuildPresentation<TParsed extends ParsedDiagrams> {
     const firstParsed = await parser.parse(svgPaths);
 
     report(`Compiling fractal SVG starting from root: ${request.rootName}...`);
-    const { links: explicitLinks, skipped: skippedManifestLinks } = resolveLinkManifest(
+    const { links: explicitLinks, skippedLinkNotes } = resolveLinkManifest(
       rawManifest,
       firstParsed.diagrams,
       new Set(failures.map((failure) => failure.name))
@@ -90,7 +88,7 @@ export class BuildPresentation<TParsed extends ParsedDiagrams> {
       ...failures.map(
         ({ name, message }) => `diagram "${name}" could not be rendered and was skipped: ${firstLine(message)}`
       ),
-      ...skippedManifestLinks,
+      ...skippedLinkNotes,
       ...overviewWarnings,
       ...findUnlinkedDiagrams(parsed.diagrams, plan).map(
         (name) => `diagram "${name}" is not linked from any node and will not be reachable`
@@ -100,11 +98,7 @@ export class BuildPresentation<TParsed extends ParsedDiagrams> {
     return { warnings };
   }
 
-  /**
-   * When diagrams exist that the root cannot reach, renders a generated overview of them and plans
-   * again with the overview in front; the tab title stays the root's. Otherwise, or when the overview
-   * cannot be rendered, the presentation is returned as it is.
-   */
+  /** Puts a generated overview in front when the root cannot reach every diagram; the title stays the root's. */
   private async withOverview(
     presentation: { parsed: TParsed; plan: PresentationPlan },
     svgPaths: readonly string[],
@@ -119,7 +113,7 @@ export class BuildPresentation<TParsed extends ParsedDiagrams> {
     const members = selectOverviewMembers(parsed.diagrams, rootName, explicitLinks);
     const overviewName = overviewDiagramName(diagramNames(parsed.diagrams));
     progress?.report(`Rendering overview of ${members.length} diagrams...`);
-    const overview = await renderer.render([{ name: overviewName, definition: buildOverviewSource(members) }]);
+    const overview = await renderer.render([{ name: overviewName, mermaidSource: buildOverviewSource(members) }]);
     if (overview.failures.length > 0) {
       const reason = firstLine(overview.failures[0].message);
       return {

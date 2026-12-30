@@ -3,8 +3,8 @@ import { ExplicitLinks } from './link';
 import { LinkResolver, normalizeName } from './link-resolver';
 
 const OVERVIEW_BASE_NAME = 'kassandra-overview';
+const GRID_ASPECT_RATIO = 3 / 2;
 
-/** `kassandra-overview`, or that name with a number when a diagram already has it (exactly or by normalized name). */
 export function overviewDiagramName(takenNames: readonly string[]): string {
   const taken = new Set(takenNames.map(normalizeName));
   let candidate = OVERVIEW_BASE_NAME;
@@ -14,12 +14,7 @@ export function overviewDiagramName(takenNames: readonly string[]): string {
   return candidate;
 }
 
-/**
- * The diagrams the overview shows a card for: the root, then entry points of whatever the root
- * cannot reach. Each pick is a diagram no other still-unreachable diagram links to (else the first
- * one, for a cycle), and everything it reaches counts as covered, so a diagram linked only from
- * another orphan is not a card of its own.
- */
+/** The root, then one entry point into each group of diagrams it cannot reach; the rest are reached through those. */
 export function selectOverviewMembers(
   diagrams: readonly Diagram[],
   rootName: string,
@@ -50,16 +45,16 @@ export function selectOverviewMembers(
   for (;;) {
     const uncovered = diagramNames(diagrams).filter((name) => !covered.has(name));
     if (uncovered.length === 0) return members;
-    const entryPoint =
-      uncovered.find((name) => !uncovered.some((other) => other !== name && reachFrom(other).has(name))) ??
-      uncovered[0];
+    const isEntryPoint = (name: string): boolean =>
+      !uncovered.some((other) => other !== name && reachFrom(other).has(name));
+    const [firstOfCycle] = uncovered;
+    const entryPoint = uncovered.find(isEntryPoint) ?? firstOfCycle;
     members.push(entryPoint);
     reachFrom(entryPoint).forEach((name) => covered.add(name));
   }
 }
 
-/** Mermaid entity codes for the characters a quoted flowchart label would otherwise interpret. */
-const escapeLabel = (text: string): string =>
+const escapeQuotedLabel = (text: string): string =>
   text
     .replace(/#/g, '#35;')
     .replace(/"/g, '#quot;')
@@ -68,26 +63,21 @@ const escapeLabel = (text: string): string =>
     .replace(/>/g, '#gt;')
     .replace(/`/g, '#96;');
 
-/** Columns of about 3:2 that leave the fewest empty cells in the last row; ties go to fewer columns. */
 export function overviewColumns(count: number): number {
-  const base = Math.ceil(Math.sqrt(count * 1.5));
-  const emptyCells = (columns: number): number => (columns - (count % columns)) % columns;
-  return [base, base + 1, base + 2].reduce((best, columns) =>
-    emptyCells(columns) < emptyCells(best) ? columns : best
+  const fewestColumns = Math.ceil(Math.sqrt(count * GRID_ASPECT_RATIO));
+  const emptyCellsInLastRow = (columns: number): number => (columns - (count % columns)) % columns;
+  return [fewestColumns, fewestColumns + 1, fewestColumns + 2].reduce((best, columns) =>
+    emptyCellsInLastRow(columns) < emptyCellsInLastRow(best) ? columns : best
   );
 }
 
-/**
- * Mermaid flowchart with one node per name, labelled with the name so that name matching links each
- * node to its diagram. Invisible links (`a ~~~ b`) from each node to the one a column below lay the
- * nodes out as a grid of about 3:2 (see overviewColumns).
- */
+/** Each node is labelled with a diagram's name so that name matching links it to that diagram. */
 export function buildOverviewSource(names: readonly string[]): string {
   const columns = overviewColumns(names.length);
-  const ids = names.map((_name, index) => `d${index}`);
-  const nodes = names.map((name, index) => `  ${ids[index]}["${escapeLabel(name)}"]`);
-  const grid = ids.flatMap((id, index) =>
-    index + columns < ids.length ? [`  ${id} ~~~ ${ids[index + columns]}`] : []
+  const nodeIds = names.map((_name, index) => `d${index}`);
+  const nodes = names.map((name, index) => `  ${nodeIds[index]}["${escapeQuotedLabel(name)}"]`);
+  const invisibleLinksDownColumns = nodeIds.flatMap((nodeId, index) =>
+    index + columns < nodeIds.length ? [`  ${nodeId} ~~~ ${nodeIds[index + columns]}`] : []
   );
-  return ['flowchart TD', ...nodes, ...grid, ''].join('\n');
+  return ['flowchart TD', ...nodes, ...invisibleLinksDownColumns, ''].join('\n');
 }

@@ -35,7 +35,7 @@ describe('presentation svg design space', () => {
 describe('presentation svg nesting and reset button', () => {
   const occurrences = (text: string, needle: string): number => text.split(needle).length - 1;
 
-  /** How many copies of each diagram the output holds: one of the root, and per link, one per copy of its parent. */
+  /** The root once, and each linked diagram once per copy of its parent. */
   const copiesPerDiagram = (root: string, links: readonly Link[]): Map<string, number> => {
     const copies = new Map<string, number>([[root, 1]]);
     const copiesOf = (name: string): number => {
@@ -105,20 +105,29 @@ describe('presentation svg nav band and navigation pill', () => {
 
   it('draws the pill at least 44px high from 320px wide in windows no wider than tall', async () => {
     const { svg } = await buildFixtureSet('test-diagrams');
+    const NARROWEST_WINDOW_PX = 320;
+    const PILL = { height: 40, fontSize: 15, bottom: 54 };
     const tiers = [
       ...svg.matchAll(
         /@media \(max-aspect-ratio: 1\/1\) and (?:\(min-width: (\d+)px\) and )?\(max-width: (\d+)px\) \{ [^{]*\{ transform: translateY\(([-\d.]+)px\) scale\(([\d.]+)\); \}/g
       )
-    ].map(([, min, max, lift, k]) => ({ min: Number(min ?? 320), max: Number(max), lift: Number(lift), k: Number(k) }));
+    ].map(([, minWidth, maxWidth, lift, portraitScale]) => ({
+      minWidth: Number(minWidth ?? NARROWEST_WINDOW_PX),
+      maxWidth: Number(maxWidth),
+      lift: Number(lift),
+      portraitScale: Number(portraitScale)
+    }));
     assert.ok(tiers.length > 0, 'the stylesheet has width tiers');
-    for (const { min, max, lift, k } of tiers) {
-      const pillHeight = (40 * k * min) / DESIGN_VIEWPORT.width;
-      assert.ok(pillHeight >= 44, `${min}px wide: pill ${pillHeight}px high`);
-      assert.ok((15 * k * min) / DESIGN_VIEWPORT.width >= 14, `${min}px wide: text under 14px`);
-      assert.ok(lift < 0 && Math.abs(lift) > 54 * k, `${max}px wide: the pill is lifted above the design space`);
+    for (const { minWidth, maxWidth, lift, portraitScale } of tiers) {
+      const screenPxPerPillUnit = (portraitScale * minWidth) / DESIGN_VIEWPORT.width;
+      const pillHeight = PILL.height * screenPxPerPillUnit;
+      assert.ok(pillHeight >= 44, `${minWidth}px wide: pill ${pillHeight}px high`);
+      assert.ok(PILL.fontSize * screenPxPerPillUnit >= 14, `${minWidth}px wide: text under 14px`);
+      assert.ok(lift < -PILL.bottom * portraitScale, `${maxWidth}px wide: the pill is lifted above the design space`);
     }
-    const phone = tiers.find(({ min, max }) => min <= 390 && 390 <= max);
-    assert.ok(phone, 'a tier covers 390px');
+    const phoneWidth = 390;
+    const coversPhone = tiers.some(({ minWidth, maxWidth }) => minWidth <= phoneWidth && phoneWidth <= maxWidth);
+    assert.ok(coversPhone, `a tier covers ${phoneWidth}px`);
   });
 });
 
@@ -128,8 +137,8 @@ describe('presentation svg child reveal css', () => {
     declarations: string;
   }
 
-  /** The master stylesheet, the first `<style>` of the output (diagram styles follow inside the camera), as flat rules. */
-  const masterRules = (svg: string): { css: string; rules: CssRule[] } => {
+  /** The first `<style>` is the presentation's own; those of the diagrams follow inside the camera. */
+  const presentationRules = (svg: string): { css: string; rules: CssRule[] } => {
     const css = svg
       .slice(svg.indexOf('<style>') + '<style>'.length, svg.indexOf('</style>'))
       .replaceAll('&gt;', '>')
@@ -144,7 +153,7 @@ describe('presentation svg child reveal css', () => {
   for (const setName of Object.keys(fixtureSets)) {
     it(`hides ${setName} children until they hold the target, and keeps hidden links inert`, async () => {
       const { svg } = await buildFixtureSet(setName);
-      const { css, rules } = masterRules(svg);
+      const { css, rules } = presentationRules(svg);
       const ruleFor = (selector: string) => rules.find((rule) => rule.selectors.includes(selector));
 
       assert.match(ruleFor('.child-diagram')?.declarations ?? '', /opacity: 0;/, 'children are hidden by default');

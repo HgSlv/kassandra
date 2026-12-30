@@ -1,9 +1,3 @@
-/**
- * Real-browser check of the CSS camera and of the nested children, hidden until clicked: each
- * fixture set and a three-level chain, in several window sizes. The criteria are documented on the
- * checks in presentation-checks/.
- * Set KASSANDRA_E2E_SHOTS=<dir> to save a PNG per case as <set>-<WxH>-<target>.png.
- */
 import { after, before, describe, it } from 'node:test';
 import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
@@ -54,12 +48,13 @@ import {
   launchBrowser,
   openSvg
 } from './presentation-checks/open-presentation';
-import { Box, WindowSize, overhang, rootBox, screenBoxIn } from './presentation-checks/screen-box';
+import { Box, WindowSize, overhangPx, rootBox, screenBoxIn } from './presentation-checks/screen-box';
 import { skipE2e } from '../repo';
 
+/** When set, each case saves a screenshot there as `<set>-<WxH>-<target>.png`. */
 const shotsDir = process.env.KASSANDRA_E2E_SHOTS;
 const PORTRAIT: WindowSize = { width: 800, height: 1200 };
-/** The click-through tests frame every target in these windows, so only the others open targets by direct link. */
+/** These also frame every target, so only the other sizes open targets by direct link. */
 const clickThroughSizes: WindowSize[] = [DESIGN_VIEWPORT, PORTRAIT];
 const directLinkSizes: WindowSize[] = [
   { width: 1920, height: 1080 },
@@ -76,14 +71,14 @@ const threeLevelSources: Record<string, string> = {
   leaf: 'graph TD\n L1[x] --> L2[y]'
 };
 
-/** Label text of a root node linking to a child, which the zoomed-out view must show. */
+/** Each is the label of a root node that links to a child. */
 const rootLinkLabels: Record<string, string> = {
   'test-diagrams': 'auth',
   'c4-banking': 'Internet Banking System',
   [THREE_LEVEL]: 'mid'
 };
 
-/** Targets per presentation, known when the tests are declared: the fixture oracles' links, and the chain's. */
+/** Read from the expected SVGs because the tests are declared before anything is built. */
 const targetsOf: Record<string, string[]> = {
   ...Object.fromEntries(
     Object.entries(fixtureSets).map(([setName, { expectedPath }]) => [
@@ -175,11 +170,6 @@ describe('presentation camera in a real browser', () => {
     ];
   };
 
-  /**
-   * The view of `activeId` at rest: only the active diagram's wrapper and the
-   * wrappers enclosing it are drawn, its linking nodes show their labels and, where filled, their
-   * own fill over their hidden child, and nothing inside a hidden child takes the pointer.
-   */
   const hiddenChildFailures = async (
     t: TestContext,
     page: Page,
@@ -190,7 +180,7 @@ describe('presentation camera in a real browser', () => {
     const labels = await linkLabels(page, activeId);
     for (const label of labels) {
       t.diagnostic(
-        `${activeId ?? 'root'} ${size.width}x${size.height} node "${label.text}": fill ${label.fill}, ${label.probes.length} fill probes`
+        `${activeId ?? 'root'} ${size.width}x${size.height} node "${label.text}": fill ${label.fill}, ${label.fillProbes.length} fill probes`
       );
     }
     const canSampleFill =
@@ -216,7 +206,7 @@ describe('presentation camera in a real browser', () => {
         await withPage(name, size, caseName, async (page) => {
           const children = await nestedChildren(page, linkNodeFrames(presentation(name).build));
           for (const child of children) {
-            const drawn = child.drawnNode ? `${overhang(child.drawnNode, child.frame).toFixed(2)} px` : 'n/a';
+            const drawn = child.drawnNode ? `${overhangPx(child.drawnNode, child.frame).toFixed(2)} px` : 'n/a';
             // Reported, not asserted: rounded nodes are paths, so their node frame is estimated from the label.
             t.diagnostic(
               `${caseName} ${child.parentId} > ${child.id}: outside drawn node shape by ${drawn} (reported only)`
@@ -297,8 +287,8 @@ describe('presentation camera in a real browser', () => {
 
             const samples = await clickAndSample(page, point, next);
             const timings = [100, 500, 1000, CAMERA_SETTLE_MS]
-              .map((ms) => sampleAt(samples, ms))
-              .map((sample) => (sample ? `${sample.msSinceClick.toFixed(0)} ms: ${sample.target}` : 'none'));
+              .map((msSinceClick) => sampleAt(samples, msSinceClick))
+              .map((sample) => (sample ? `${sample.msSinceClick.toFixed(0)} ms: ${sample.targetOpacity}` : 'none'));
             t.diagnostic(`${caseName} ${next} opacity ${timings.join(', ')}`);
             assert.equal(await page.evaluate(() => location.hash), `#${next}`);
             assert.deepEqual(evaluateReveal(samples), [], `${next} fades in while the camera stays opaque`);
@@ -358,8 +348,8 @@ describe('presentation camera in a real browser', () => {
       for (const outline of outlines) {
         assert.equal(outline.vectorEffect, 'non-scaling-stroke', `${outline.element} outline scales with the camera`);
         assert.ok(
-          outline.screenPx <= MAX_HOVER_OUTLINE_PX,
-          `${outline.element} outline is ${outline.screenPx.toFixed(1)} px wide`
+          outline.drawnWidthPx <= MAX_HOVER_OUTLINE_PX,
+          `${outline.element} outline is ${outline.drawnWidthPx.toFixed(1)} px wide`
         );
       }
     });

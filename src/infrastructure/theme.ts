@@ -1,14 +1,10 @@
 export const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
 
-/** The one accent colour of the presentation chrome and of flowchart node borders. */
 export const ACCENT = '#0B5CAD';
 export const ACCENT_TINT = '#E3EEF9';
 export const GROUND = '#f4f4f4';
 
-/**
- * Neutral greys of the navigation pill, whose fill is white at 94% over the ground (#F0F0F0 at
- * worst). Text is at least 4.5:1 on it; the icon and the hairlines are non-text elements.
- */
+/** Pill text is at least 4.5:1 on this fill over the ground; the icon and hairlines are not text. */
 export const NAV_FILL = 'rgba(255, 255, 255, 0.94)';
 export const NAV_BORDER = '#D6D6D6';
 export const NAV_ICON = '#6B6B6B';
@@ -21,7 +17,7 @@ interface C4Colours {
   readonly stroke: string;
 }
 
-/** Every fill carries white text (mermaid hardcodes it) at WCAG AA or better. */
+/** Mermaid hardcodes white text, so every fill must carry it at WCAG AA or better. */
 const C4_PALETTE: Readonly<Record<string, C4Colours>> = {
   person: { fill: '#08427B', stroke: '#052C52' },
   system: { fill: '#1168BD', stroke: '#0C4A8A' },
@@ -43,7 +39,7 @@ function c4Config(): Record<string, string | number> {
   };
   for (const [type, colours] of Object.entries(C4_PALETTE)) {
     for (const suffix of C4_VARIANT_SUFFIXES) {
-      // Plain `person` has no db/queue variant in mermaid; unknown keys are ignored.
+      // Mermaid has no db or queue variant of `person` and ignores unknown keys.
       config[`${type}${suffix}_bg_color`] = colours.fill;
       config[`${type}${suffix}_border_color`] = colours.stroke;
       config[`${type}${suffix}FontFamily`] = FONT;

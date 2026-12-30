@@ -2,7 +2,7 @@ import * as path from 'path';
 import { LINK_MANIFEST_FILE } from '../../domain';
 import { DIAGRAM_EXTENSION } from '../../infrastructure';
 
-/** Whether a change to this watched file should trigger a rebuild; an unknown name (null) does. */
+/** `null` is a change the platform reports without naming the file, which could be any of them. */
 export function isWatchedFile(filename: string | null): boolean {
   if (filename === null) {
     return true;
@@ -11,10 +11,7 @@ export function isWatchedFile(filename: string | null): boolean {
   return basename.endsWith(DIAGRAM_EXTENSION) || basename === LINK_MANIFEST_FILE;
 }
 
-/**
- * Debounces rebuild requests and runs one build at a time: requests arriving during a build
- * queue exactly one follow-up build.
- */
+/** Requests arriving during a build queue exactly one follow-up build. */
 export class RebuildScheduler {
   private timer: NodeJS.Timeout | undefined;
   private running: Promise<void> | undefined;
@@ -34,14 +31,12 @@ export class RebuildScheduler {
     this.timer = setTimeout(() => this.start(), this.debounceMs);
   }
 
-  /** Resolves once no build is running or queued. */
   async idle(): Promise<void> {
     while (this.running) {
       await this.running;
     }
   }
 
-  /** Drops pending requests and waits for the running build to finish. */
   async close(): Promise<void> {
     this.closed = true;
     clearTimeout(this.timer);

@@ -11,7 +11,6 @@ export interface ManifestLink {
   readonly target: string;
 }
 
-/** Every problem found in a link manifest; the message lists one problem per line. */
 export class ManifestError extends Error {
   constructor(readonly problems: readonly string[]) {
     super(problems.join('\n'));
@@ -19,10 +18,9 @@ export class ManifestError extends Error {
   }
 }
 
-/** The links a manifest declares, and one note per link skipped because a diagram it names is unavailable. */
 export interface ResolvedManifest {
   readonly links: ExplicitLinks;
-  readonly skipped: readonly string[];
+  readonly skippedLinkNotes: readonly string[];
 }
 
 const MANIFEST_KEYS = ['links'];
@@ -34,20 +32,19 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const unknownKeys = (record: Record<string, unknown>, allowed: readonly string[]): string[] =>
   Object.keys(record).filter((key) => !allowed.includes(key));
 
-/** Shape-checks one `links[]` entry, returning it when well formed. */
-function readLink(entry: unknown, where: string, problems: string[]): ManifestLink | null {
+function readLink(entry: unknown, location: string, problems: string[]): ManifestLink | null {
   if (!isRecord(entry)) {
-    problems.push(`${where}: expected an object with "diagram", "node" and "target"`);
+    problems.push(`${location}: expected an object with "diagram", "node" and "target"`);
     return null;
   }
 
-  const entryProblems = unknownKeys(entry, LINK_KEYS).map((key) => `${where}: unknown key "${key}"`);
+  const entryProblems = unknownKeys(entry, LINK_KEYS).map((key) => `${location}: unknown key "${key}"`);
   for (const key of LINK_KEYS) {
     const value = entry[key];
     if (value === undefined) {
-      entryProblems.push(`${where}: "${key}" is missing`);
+      entryProblems.push(`${location}: "${key}" is missing`);
     } else if (typeof value !== 'string' || value.length === 0) {
-      entryProblems.push(`${where}: "${key}" must be a non-empty string`);
+      entryProblems.push(`${location}: "${key}" must be a non-empty string`);
     }
   }
 
@@ -56,43 +53,39 @@ function readLink(entry: unknown, where: string, problems: string[]): ManifestLi
   return { diagram: String(entry.diagram), node: String(entry.node), target: String(entry.target) };
 }
 
-/** The first of the names in the entry, its diagram then its target, that is one of `unavailableNames`. */
-function findUnavailableName(entry: unknown, unavailableNames: ReadonlySet<string>): string | undefined {
+function findUnrenderedName(entry: unknown, unrenderedNames: ReadonlySet<string>): string | undefined {
   const names = isRecord(entry) ? [entry.diagram, entry.target] : [];
-  return names.find((name): name is string => typeof name === 'string' && unavailableNames.has(name));
+  return names.find((name): name is string => typeof name === 'string' && unrenderedNames.has(name));
 }
 
-/** Nodes with a label equal to `nodeText`, else nodes whose label matches it by normalized name. */
-function findManifestNodes(diagram: Diagram, nodeText: string): DiagramNode[] {
-  const exact = diagram.nodes.filter((node) => node.labels.includes(nodeText));
-  if (exact.length > 0) return exact;
+function findNodesLabelled(label: string, diagram: Diagram): DiagramNode[] {
+  const exactMatches = diagram.nodes.filter((node) => node.labels.includes(label));
+  if (exactMatches.length > 0) return exactMatches;
 
-  const normalized = normalizeName(nodeText);
-  if (normalized.length === 0) return [];
-  return diagram.nodes.filter((node) => node.labels.some((label) => normalizeName(label) === normalized));
+  const normalizedLabel = normalizeName(label);
+  if (normalizedLabel.length === 0) return [];
+  return diagram.nodes.filter((node) => node.labels.some((nodeLabel) => normalizeName(nodeLabel) === normalizedLabel));
 }
 
-const nodeNames = (diagram: Diagram): string =>
+const listFirstLabels = (diagram: Diagram): string =>
   Array.from(new Set(diagram.nodes.flatMap((node) => node.labels.slice(0, 1)))).join(', ');
 
-/** The manifest's `links` entries, unchecked; reports what is wrong with the manifest around them. */
-function readEntries(raw: unknown, problems: string[]): readonly unknown[] {
-  if (!isRecord(raw)) {
+function readLinkEntries(rawManifest: unknown, problems: string[]): readonly unknown[] {
+  if (!isRecord(rawManifest)) {
     problems.push(`${LINK_MANIFEST_FILE}: expected an object with a "links" array`);
     return [];
   }
-  for (const key of unknownKeys(raw, MANIFEST_KEYS)) {
+  for (const key of unknownKeys(rawManifest, MANIFEST_KEYS)) {
     problems.push(`${LINK_MANIFEST_FILE}: unknown key "${key}"`);
   }
-  if (raw.links === undefined) {
+  if (rawManifest.links === undefined) {
     problems.push(`${LINK_MANIFEST_FILE}: "links" is missing`);
-  } else if (!Array.isArray(raw.links)) {
+  } else if (!Array.isArray(rawManifest.links)) {
     problems.push(`${LINK_MANIFEST_FILE}: "links" must be an array`);
   }
-  return Array.isArray(raw.links) ? raw.links : [];
+  return Array.isArray(rawManifest.links) ? rawManifest.links : [];
 }
 
-/** The names in the link that match nothing, and a link from a diagram to itself. */
 function findNameProblems(
   link: ManifestLink,
   matchingNodes: readonly DiagramNode[],
@@ -111,73 +104,69 @@ function findNameProblems(
     problems.push(`diagram "${link.diagram}" cannot link to itself`);
   }
   if (diagram && matchingNodes.length === 0) {
-    problems.push(`node "${link.node}" not found in diagram "${link.diagram}" (nodes: ${nodeNames(diagram)})`);
+    problems.push(`node "${link.node}" not found in diagram "${link.diagram}" (nodes: ${listFirstLabels(diagram)})`);
   }
   return problems;
 }
 
-/** Where a node links to, and the index of the manifest entry that first said so. */
 interface LinkedNode {
   readonly target: string;
-  readonly entryIndex: number;
+  readonly firstEntryIndex: number;
 }
 
-/** Links the nodes, or none of them and returns the problem when one already links elsewhere. */
-function linkNodesToTarget(
+function linkNodesUnlessConflicting(
   link: ManifestLink,
   entryIndex: number,
   nodes: readonly DiagramNode[],
   linkedNodes: Map<number, LinkedNode>
 ): string | null {
-  for (const node of nodes) {
-    const existing = linkedNodes.get(node.index);
-    if (existing && existing.target !== link.target) {
-      return `node "${link.node}" in diagram "${link.diagram}" is already linked to "${existing.target}" by links[${existing.entryIndex}]`;
-    }
+  const conflicting = nodes
+    .map((node) => linkedNodes.get(node.index))
+    .find((linked) => linked !== undefined && linked.target !== link.target);
+  if (conflicting) {
+    return `node "${link.node}" in diagram "${link.diagram}" is already linked to "${conflicting.target}" by links[${conflicting.firstEntryIndex}]`;
   }
   for (const node of nodes) {
-    if (!linkedNodes.has(node.index)) linkedNodes.set(node.index, { target: link.target, entryIndex });
+    if (!linkedNodes.has(node.index)) {
+      linkedNodes.set(node.index, { target: link.target, firstEntryIndex: entryIndex });
+    }
   }
   return null;
 }
 
-/**
- * Validates a parsed `kassandra.json` against the diagrams and resolves its links to nodes.
- * `undefined` (no manifest) declares no links. Links from or to one of `unavailableNames`, the
- * diagrams that could not be rendered, are skipped. Throws a ManifestError listing every problem.
- */
+/** Throws a ManifestError listing every problem; links that name an unrendered diagram are skipped instead. */
 export function resolveLinkManifest(
-  raw: unknown,
+  rawManifest: unknown,
   diagrams: readonly Diagram[],
-  unavailableNames: ReadonlySet<string> = new Set()
+  unrenderedNames: ReadonlySet<string> = new Set()
 ): ResolvedManifest {
-  if (raw === undefined) return { links: new Map(), skipped: [] };
+  if (rawManifest === undefined) return { links: new Map(), skippedLinkNotes: [] };
 
   const problems: string[] = [];
-  const skipped: string[] = [];
+  const skippedLinkNotes: string[] = [];
   const catalog = diagramCatalog(diagrams);
   const linkedNodesByDiagram = new Map<string, Map<number, LinkedNode>>();
 
-  readEntries(raw, problems).forEach((entry, entryIndex) => {
-    const where = `${LINK_MANIFEST_FILE} links[${entryIndex}]`;
-    const unavailableName = findUnavailableName(entry, unavailableNames);
-    if (unavailableName !== undefined) {
-      skipped.push(`${where} was skipped: diagram "${unavailableName}" could not be rendered`);
+  readLinkEntries(rawManifest, problems).forEach((entry, entryIndex) => {
+    const location = `${LINK_MANIFEST_FILE} links[${entryIndex}]`;
+    const unrenderedName = findUnrenderedName(entry, unrenderedNames);
+    if (unrenderedName !== undefined) {
+      skippedLinkNotes.push(`${location} was skipped: diagram "${unrenderedName}" could not be rendered`);
       return;
     }
-    const link = readLink(entry, where, problems);
+    const link = readLink(entry, location, problems);
     if (!link) return;
 
     const diagram = catalog.get(link.diagram);
-    const matchingNodes = diagram ? findManifestNodes(diagram, link.node) : [];
+    const matchingNodes = diagram ? findNodesLabelled(link.node, diagram) : [];
     const nameProblems = findNameProblems(link, matchingNodes, catalog);
-    problems.push(...nameProblems.map((problem) => `${where}: ${problem}`));
+    problems.push(...nameProblems.map((problem) => `${location}: ${problem}`));
     if (nameProblems.length > 0) return;
 
     const linkedNodes = linkedNodesByDiagram.get(link.diagram) ?? new Map<number, LinkedNode>();
     linkedNodesByDiagram.set(link.diagram, linkedNodes);
-    const conflict = linkNodesToTarget(link, entryIndex, matchingNodes, linkedNodes);
-    if (conflict) problems.push(`${where}: ${conflict}`);
+    const conflict = linkNodesUnlessConflicting(link, entryIndex, matchingNodes, linkedNodes);
+    if (conflict) problems.push(`${location}: ${conflict}`);
   });
 
   if (problems.length > 0) throw new ManifestError(problems);
@@ -187,5 +176,5 @@ export function resolveLinkManifest(
       new Map(Array.from(linkedNodes, ([nodeIndex, { target }]) => [nodeIndex, target]))
     ])
   );
-  return { links, skipped };
+  return { links, skippedLinkNotes };
 }

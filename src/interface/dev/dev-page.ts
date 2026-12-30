@@ -1,6 +1,6 @@
 import { FONT, GROUND } from '../../infrastructure/theme';
 
-/** The dev page: the live presentation plus the reload client. The presentation SVG itself stays script-free. */
+/** The reload client lives here so that the presentation SVG stays script-free. */
 export const devPageHtml = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -38,7 +38,8 @@ export const devPageHtml = `<!DOCTYPE html>
       banner.hidden = true;
     });
     events.addEventListener('error', (event) => {
-      if (!event.data) return; // connection errors carry no data; EventSource reconnects by itself
+      const isConnectionError = !event.data;
+      if (isConnectionError) return; // EventSource reconnects by itself.
       bannerMessage.textContent = JSON.parse(event.data).message;
       banner.hidden = false;
     });

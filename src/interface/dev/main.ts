@@ -7,6 +7,8 @@ import { startDevServer } from './dev-server';
 const usage =
   'Usage: tsx src/interface/dev/main.ts <input-dir> [-r root] [-p puppeteer-config.json] [--port 3000] [-o output.svg]';
 
+const exitCodeFor = (signal: NodeJS.Signals): number => 128 + os.constants.signals[signal];
+
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
@@ -31,7 +33,7 @@ async function main(): Promise<void> {
     rootName: values.root,
     port,
     puppeteerConfig,
-    outputPath: values.output
+    mirrorPath: values.output
   });
   console.log(`Kassandra dev: http://localhost:${server.port}  (watching ${path.resolve(inputDir)})`);
 
@@ -43,7 +45,7 @@ async function main(): Promise<void> {
     }
     stopping = true;
     server.close().then(
-      () => process.exit(128 + os.constants.signals[signal]),
+      () => process.exit(exitCodeFor(signal)),
       (error: unknown) => {
         console.error(error);
         process.exit(1);

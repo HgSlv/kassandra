@@ -4,7 +4,7 @@ import { LinkManifestSource } from '../../application';
 import { LINK_MANIFEST_FILE } from '../../domain';
 import { errorMessage } from '../error-message';
 
-/** Reads `kassandra.json` from the diagram directory; a missing file means no manifest. */
+/** The manifest is optional: a missing file means none. */
 export class FsLinkManifestSource implements LinkManifestSource {
   constructor(private readonly inputDir: string) {}
 

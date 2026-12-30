@@ -1,6 +1,5 @@
 import { Bounds } from './bounds';
 
-/** A diagram's own coordinate window, as declared by its SVG viewBox. */
 export type ViewBox = Bounds;
 
 export interface Viewport {
@@ -8,26 +7,21 @@ export interface Viewport {
   readonly height: number;
 }
 
-/**
- * The design space: the camera fits diagrams into this window, and the presentation SVG
- * declares it as its viewBox so the browser scales it uniformly to any real window.
- */
+/** The design space: the camera fits diagrams into it, and the browser scales it to the real window. */
 export const DESIGN_VIEWPORT: Viewport = { width: 1200, height: 800 };
 
-/**
- * Height of the strip along the top of the design space that belongs to the navigation bar (the
- * back button and title pill). Cameras never fit a diagram into it, and the emitter centres the
- * pill in it, so it does not overlap the diagram.
- */
+/** The strip along the top of the design space kept clear of diagrams for the navigation bar. */
 export const NAV_BAND_HEIGHT = 68;
 
-/** The part of the design space below the nav band: where the camera fits and centres every view. */
+/** Where the camera fits and centres every view. */
 export const DESIGN_FIT_AREA: Bounds = {
   x: 0,
   y: NAV_BAND_HEIGHT,
   width: DESIGN_VIEWPORT.width,
   height: DESIGN_VIEWPORT.height - NAV_BAND_HEIGHT
 };
+
+const FALLBACK_SIZE = 1000;
 
 export interface ViewBoxAttributes {
   readonly viewBox: string | undefined;
@@ -37,13 +31,12 @@ export interface ViewBoxAttributes {
 
 export function parseViewBox(attributes: ViewBoxAttributes): ViewBox {
   if (attributes.viewBox) {
-    const parts = attributes.viewBox.split(' ').map(Number);
-    if (parts.length === 4) {
-      return { x: parts[0], y: parts[1], width: parts[2], height: parts[3] };
-    }
-    return { x: 0, y: 0, width: 1000, height: 1000 };
+    const numbers = attributes.viewBox.split(' ').map(Number);
+    if (numbers.length !== 4) return { x: 0, y: 0, width: FALLBACK_SIZE, height: FALLBACK_SIZE };
+    const [x, y, width, height] = numbers;
+    return { x, y, width, height };
   }
-  const width = parseFloat(attributes.width || '1000');
-  const height = parseFloat(attributes.height || '1000');
+  const width = attributes.width ? parseFloat(attributes.width) : FALLBACK_SIZE;
+  const height = attributes.height ? parseFloat(attributes.height) : FALLBACK_SIZE;
   return { x: 0, y: 0, width, height };
 }

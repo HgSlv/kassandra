@@ -12,10 +12,9 @@ const diagrams = [
 const toObject = ({ links }: ResolvedManifest) =>
   Object.fromEntries([...links].map(([name, targets]) => [name, Object.fromEntries(targets)]));
 
-/** The problems reported for `raw`, failing when it is accepted. */
-const problemsOf = (raw: unknown): readonly string[] => {
+const problemsOf = (rawManifest: unknown): readonly string[] => {
   try {
-    resolveLinkManifest(raw, diagrams);
+    resolveLinkManifest(rawManifest, diagrams);
   } catch (error) {
     assert.ok(error instanceof ManifestError, `expected a ManifestError, got ${String(error)}`);
     assert.equal(error.message, error.problems.join('\n'));

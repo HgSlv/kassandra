@@ -10,7 +10,7 @@ import {
 } from '../src/infrastructure/emitting/breadcrumb-trail';
 import { diagram, node } from './domain/builders';
 
-/** The plan of diagrams given as name to the names their nodes link to, rooted at the first. */
+/** The first name is the root. */
 const planOf = (linksByName: Record<string, string[]>): PresentationPlan =>
   planPresentation(
     Object.entries(linksByName).map(([name, linkedNames]) =>
@@ -58,8 +58,8 @@ describe('fitTrail', () => {
   it('links every crumb but the last up to its diagram', () => {
     const crumbs = fitTrail([entry('a'), entry('b'), entry('c')], 1000, monospace, SEPARATOR_WIDTH);
     assert.deepEqual(crumbs, [
-      { label: 'a', targetId: 'diagram-a', backTo: 'a' },
-      { label: 'b', targetId: 'diagram-b', backTo: 'b' },
+      { label: 'a', link: { targetId: 'diagram-a', diagramName: 'a' } },
+      { label: 'b', link: { targetId: 'diagram-b', diagramName: 'b' } },
       { label: 'c' }
     ]);
   });
@@ -69,9 +69,8 @@ describe('fitTrail', () => {
     // 5 crumbs take 25 chars + 4 separators of 3 = 370; "… / fourth / fifth" takes 180.
     const crumbs = fitTrail(trail, 200, monospace, SEPARATOR_WIDTH);
     assert.equal(labels(crumbs), `${ELLIPSIS} / fourth / fifth`);
-    assert.equal(crumbs[0].targetId, 'diagram-third');
-    assert.equal(crumbs[0].backTo, 'third');
-    assert.equal(crumbs[2].targetId, undefined);
+    assert.deepEqual(crumbs[0].link, { targetId: 'diagram-third', diagramName: 'third' });
+    assert.equal(crumbs[2].link, undefined);
   });
 
   it('truncates a single over-long crumb with an ellipsis', () => {
@@ -83,12 +82,12 @@ describe('fitTrail', () => {
   it('fits a 5-level trail of long names, whatever the width', () => {
     const names = ['Customer relationship management', 'Order fulfilment pipeline', 'Warehouse stock adapter'];
     const trail = [...names, 'Inventory reconciliation worker', 'Nightly batch synchronisation job'].map(entry);
-    for (const max of [120, 180, 260, 400, 700]) {
-      const crumbs = fitTrail(trail, max, monospace, SEPARATOR_WIDTH);
+    for (const maxWidth of [120, 180, 260, 400, 700]) {
+      const crumbs = fitTrail(trail, maxWidth, monospace, SEPARATOR_WIDTH);
       const width = monospace(labels(crumbs));
-      assert.ok(width <= max, `${max}: "${labels(crumbs)}" is ${width} wide`);
+      assert.ok(width <= maxWidth, `${maxWidth}: "${labels(crumbs)}" is ${width} wide`);
       assert.ok(crumbs.length <= 3, 'at most "…" and the last two');
-      assert.equal(crumbs.at(-1)?.targetId, undefined, 'the last crumb is the current one');
+      assert.equal(crumbs.at(-1)?.link, undefined, 'the last crumb is the current one');
     }
     assert.equal(labels(fitTrail(trail, 400, monospace, SEPARATOR_WIDTH)).startsWith(ELLIPSIS), true);
   });

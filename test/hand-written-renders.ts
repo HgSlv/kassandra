@@ -13,27 +13,22 @@ const ENTITIES: Record<string, string> = {
   '#gt;': '>',
   '#96;': '`'
 };
-/** A box with a label, the shape a node or a sequence-diagram participant gives the parser: a group holding a rect and text. */
+/** The parser takes a group holding a rect and text for a node. */
 export const labelledBox = (label: string, x: number, y: number): string =>
   `<g><rect x="${x}" y="${y}" width="150" height="65"/><text x="${x + 75}" y="${y + 32}"><tspan>${escapeXml(label)}</tspan></text></g>`;
 
-/** A diagram render drawn from (0, 0) to (`width`, `height`). */
 export const svgOf = (width: number, height: number, body: string): string =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}">${body}</svg>`;
 
-/** What mermaid would draw for a generated overview: one box per `dN["label"]` line, in a row. */
-function overviewSvg(definition: string): string {
-  const labels = Array.from(definition.matchAll(/^ {2}d\d+\["(.*)"\]$/gm), (match) =>
+function overviewSvg(mermaidSource: string): string {
+  const labels = Array.from(mermaidSource.matchAll(/^ {2}d\d+\["(.*)"\]$/gm), (match) =>
     match[1].replace(/#\w+;/g, (entity) => ENTITIES[entity] ?? entity)
   );
   const boxes = labels.map((label, index) => labelledBox(label, index * 200, 0)).join('');
   return svgOf(labels.length * 200, 100, boxes);
 }
 
-/**
- * Stands in for mermaid-cli: file entries return the hand-written render of that name from
- * `renderedDir`; inline entries get an overview SVG written there. Entries named in `failing` fail.
- */
+/** Stands in for mermaid-cli; a generated entry gets an overview SVG drawn from its source. */
 class HandWrittenRenders implements DiagramRenderer {
   readonly rendered: DiagramEntry[][] = [];
 
@@ -53,7 +48,8 @@ class HandWrittenRenders implements DiagramRenderer {
         continue;
       }
       const svgPath = path.join(this.renderedDir, `${entry.name}.svg`);
-      if (entry.definition !== undefined) fs.writeFileSync(svgPath, this.alterOverview(overviewSvg(entry.definition)));
+      if (entry.mermaidSource !== undefined)
+        fs.writeFileSync(svgPath, this.alterOverview(overviewSvg(entry.mermaidSource)));
       svgPaths.push(svgPath);
     }
     return Promise.resolve({ svgPaths, failures });
@@ -67,9 +63,9 @@ export interface HandWrittenBuildOptions {
   readonly alterOverview?: (svg: string) => string;
 }
 
-/** Builds hand-written renders (SVG by diagram name) rooted at `main`, with the entries of each render call. */
+/** The root is `main`; `rendered` lists the entries of each render call. */
 export async function buildFromRenders(
-  renders: Record<string, string>,
+  svgByName: Record<string, string>,
   { manifest, failing, alterOverview }: HandWrittenBuildOptions = {}
 ): Promise<RecordedBuild & { rendered: DiagramEntry[][] }> {
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-renders-'));
@@ -78,7 +74,7 @@ export async function buildFromRenders(
     const renderedDir = path.join(workDir, 'rendered');
     fs.mkdirSync(inputDir);
     fs.mkdirSync(renderedDir);
-    for (const [name, svg] of Object.entries(renders)) {
+    for (const [name, svg] of Object.entries(svgByName)) {
       fs.writeFileSync(path.join(inputDir, `${name}.mmd`), 'graph TD\n');
       fs.writeFileSync(path.join(renderedDir, `${name}.svg`), svg);
     }

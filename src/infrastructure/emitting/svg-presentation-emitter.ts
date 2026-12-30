@@ -17,7 +17,6 @@ import { CheerioParsedDiagrams, DiagramDocument } from '../parsing/cheerio-svg-p
 const formatWrapperTransform = ({ translate, scale, contentOffset }: ChildWrapperTransform): string =>
   `translate(${translate.x}, ${translate.y}) scale(${scale}) translate(${contentOffset.x}, ${contentOffset.y})`;
 
-/** Applies a presentation plan to the parsed diagram documents and serializes the master SVG. */
 export class SvgPresentationEmitter implements PresentationEmitter<CheerioParsedDiagrams> {
   emit(parsed: CheerioParsedDiagrams, plan: PresentationPlan): string {
     const documentOf = (name: string): DiagramDocument => {
@@ -64,22 +63,18 @@ export class SvgPresentationEmitter implements PresentationEmitter<CheerioParsed
     this.appendChildWrapper(step, documentOf(step.parentName), documentOf(step.childName));
   }
 
-  /**
-   * Copies the child diagram, as it stands now, over its own backdrop into a positioned wrapper inside
-   * the parent, with the whole node covered behind it.
-   */
   private appendChildWrapper(step: ChildWrapperStep, parent: DiagramDocument, child: DiagramDocument): void {
     const childWrapper = parent.$(
       `<g id="${step.targetId}" class="child-diagram" transform="${formatWrapperTransform(step.transform)}"></g>`
     );
-    const appendGround = (className: string, { x, y, width, height }: Bounds) =>
+    const appendGroundRect = (className: string, { x, y, width, height }: Bounds) =>
       childWrapper.append(
         parent.$(
           `<rect class="${className}" x="${x}" y="${y}" width="${width}" height="${height}" fill="${GROUND}"></rect>`
         )
       );
-    appendGround('child-diagram-cover', step.cover);
-    appendGround('child-diagram-backdrop', step.backdrop);
+    appendGroundRect('child-diagram-cover', step.cover);
+    appendGroundRect('child-diagram-backdrop', step.backdrop);
     childWrapper.append(child.root.contents().clone());
     parent.root.append(childWrapper);
   }

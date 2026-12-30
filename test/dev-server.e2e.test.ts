@@ -15,7 +15,7 @@ interface ServerSentEvent {
   readonly data: string;
 }
 
-/** Minimal SSE client: collects events and lets the test wait for the next one with a given name. */
+/** A minimal client for server-sent events. */
 class EventStream {
   private readonly events: ServerSentEvent[] = [];
   private readonly waiters: Array<() => void> = [];
