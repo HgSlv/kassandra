@@ -17,6 +17,11 @@ export interface MermaidSessionOptions {
  */
 const RENDER_WINDOW_SIZE = '--window-size=1600,1067';
 
+/** Diagrams rendered at once, each in its own page; more gains little time and costs memory. */
+const PARALLEL_RENDERS = 4;
+
+type RenderOutcome = { readonly svgPath: string } | { readonly failure: RenderFailure };
+
 /** One open headless browser that renders diagrams with mermaid-cli into `outputDir/<name>.svg` until closed. */
 export class MermaidSession implements DiagramRenderer {
   private constructor(
@@ -34,26 +39,32 @@ export class MermaidSession implements DiagramRenderer {
 
   async render(entries: readonly DiagramEntry[]): Promise<RenderResult> {
     await fs.ensureDir(this.outputDir);
+    const outcomes: RenderOutcome[] = [];
+    for (let start = 0; start < entries.length; start += PARALLEL_RENDERS) {
+      const batch = entries.slice(start, start + PARALLEL_RENDERS);
+      outcomes.push(...(await Promise.all(batch.map((entry) => this.renderEntry(entry)))));
+    }
+    return {
+      svgPaths: outcomes.flatMap((outcome) => ('svgPath' in outcome ? [outcome.svgPath] : [])),
+      failures: outcomes.flatMap((outcome) => ('failure' in outcome ? [outcome.failure] : []))
+    };
+  }
+
+  private async renderEntry(entry: DiagramEntry): Promise<RenderOutcome> {
     // mermaid-cli is ESM-only; with module Node16 tsc emits a real import() here, not a require().
     const { renderMermaid } = await import('@mermaid-js/mermaid-cli');
-
-    const svgPaths: string[] = [];
-    const failures: RenderFailure[] = [];
-    for (const entry of entries) {
-      try {
-        const definition = await readDefinition(entry);
-        const { data } = await renderMermaid(this.browser, definition, 'svg', {
-          backgroundColor: 'transparent',
-          mermaidConfig: MERMAID_CONFIG
-        });
-        const outputPath = path.join(this.outputDir, `${entry.name}.svg`);
-        await fs.writeFile(outputPath, Buffer.from(data));
-        svgPaths.push(outputPath);
-      } catch (error) {
-        failures.push({ name: entry.name, message: errorMessage(error) });
-      }
+    try {
+      const definition = await readDefinition(entry);
+      const { data } = await renderMermaid(this.browser, definition, 'svg', {
+        backgroundColor: 'transparent',
+        mermaidConfig: MERMAID_CONFIG
+      });
+      const svgPath = path.join(this.outputDir, `${entry.name}.svg`);
+      await fs.writeFile(svgPath, Buffer.from(data));
+      return { svgPath };
+    } catch (error) {
+      return { failure: { name: entry.name, message: errorMessage(error) } };
     }
-    return { svgPaths, failures };
   }
 
   async close(): Promise<void> {
