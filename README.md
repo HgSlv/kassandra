@@ -36,52 +36,61 @@ npm run build
 
 ## Installation
 
+You need [Node.js](https://nodejs.org) 22.12 or newer. The install also downloads its own copy of Chrome, which draws the diagrams while you build; on Linux that needs `unzip`.
+
 ```bash
-# Clone the repository
-git clone https://github.com/HgSlv/kassandra.git
-cd kassandra
-
-
-# Install dependencies
-npm install
-
-# Build the CLI
-npm run build
-
-# (Optional) Link globally to use the `kassandra` command anywhere
-npm link
+npm install -g kassandra
 ```
 
-## Usage (Current Example)
+## Quick start
 
-Use the existing diagrams in `./test-diagrams`:
+Make a folder called `diagrams` with two files. `main.mmd` is the first screen:
 
-From the project root, run:
+```mermaid
+flowchart TD
+    Client --> Auth
+    Auth --> Database
+```
+
+`auth.mmd` is what you see after clicking the `Auth` box, because their names match:
+
+```mermaid
+sequenceDiagram
+    User->>Server: Log in
+    Server-->>User: Token
+```
+
+Build them into one file and open it in your browser:
 
 ```bash
+kassandra build ./diagrams -o presentation.svg
+```
+
+If your first diagram isn't called `main`, name it with `-r`. `kassandra build --help` lists every option.
+
+### If Chrome says "No usable sandbox"
+
+Some Linux systems, including recent Ubuntu, stop Chrome from starting its sandbox. Save this as `puppeteer-config.json`:
+
+```json
+{ "args": ["--no-sandbox"] }
+```
+
+Then add `-p puppeteer-config.json` to the command. This turns off one of Chrome's protections, so only do it for diagrams you trust.
+
+## Building from source
+
+```bash
+git clone https://github.com/HgSlv/kassandra.git
+cd kassandra
 npm install
 npm run build
 ./bin/run.js build ./test-diagrams -o final.svg -r main
 ```
 
-This generates `final.svg` in the root of the project.
+This builds the diagrams in `./test-diagrams` into `final.svg`. If Chrome cannot start its sandbox, add `-p puppeteer-config.json`; the file is already in the repository. Run `npm link` to use your copy as the `kassandra` command.
 
-On restricted Linux hosts (including recent Ubuntu) where Chrome cannot start its sandbox, pass Puppeteer launch options with `-p`:
-
-```bash
-./bin/run.js build ./test-diagrams -o final.svg -r main -p puppeteer-config.json
-```
-
-To preview it in a local server on port 3000:
-
-```bash
-npx --yes serve -l 3000 .
-```
-
-Then open:
-
-- `http://localhost:3000/final.svg` (generated presentation)
-- `http://localhost:3000/` (root files, including `index.html`)
+To see it embedded in a web page, run `npx --yes serve -l 3000 .` and open `http://localhost:3000/`.
 
 ## Linking diagrams
 
