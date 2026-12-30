@@ -79,12 +79,12 @@ function c4Name($: CheerioAPI, element: Cheerio<Element>): string {
   return boxNameRows.length > 0 ? textsOf($, boxNameRows).join(' ') : element.children('text').first().text();
 }
 
-/** Nodes come before subgraphs so that a node wins a label they share. */
+/** Boxes come before the groups around them so that a box wins a label they share. */
 function findDiagramNodes($: CheerioAPI, root: Cheerio<Element>): Element[] {
-  const flowchartNodes = root.find('.node');
-  const subgraphs = isC4(root) ? c4Boundaries(root) : root.find('.cluster');
-  if (flowchartNodes.length + subgraphs.length > 0) {
-    return [...flowchartNodes.toArray(), ...subgraphs.toArray()];
+  const boxes = root.find('.node');
+  const groups = isC4(root) ? c4Boundaries(root) : root.find('.cluster');
+  if (boxes.length + groups.length > 0) {
+    return [...boxes.toArray(), ...groups.toArray()];
   }
 
   const holdsTextAndShape = (group: Element): boolean =>

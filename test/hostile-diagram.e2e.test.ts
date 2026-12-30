@@ -27,13 +27,17 @@ flowchart TD
     A->>A: ${HOSTILE_HTML}`
 };
 
+const EXECUTABLE_ELEMENT = /^(script|iframe|object|embed)$/i;
+const EVENT_HANDLER_NAME = /^on/i;
+const EXECUTABLE_URL = /^\s*(javascript|data:text\/html)/i;
+
 function findExecutableContent(svg: string): string[] {
   const $ = cheerio.load(svg, { xmlMode: true });
   const elements = $('*').toArray().filter(isTag);
   return elements.flatMap((element) => [
-    ...(/^(script|iframe|object|embed)$/i.test(element.name) ? [`<${element.name}>`] : []),
+    ...(EXECUTABLE_ELEMENT.test(element.name) ? [`<${element.name}>`] : []),
     ...Object.entries(element.attribs)
-      .filter(([name, value]) => /^on/i.test(name) || /^\s*(javascript|data:text\/html)/i.test(value))
+      .filter(([name, value]) => EVENT_HANDLER_NAME.test(name) || EXECUTABLE_URL.test(value))
       .map(([name, value]) => `${name}="${value}"`)
   ]);
 }

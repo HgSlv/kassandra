@@ -76,7 +76,7 @@ const SCREENSHOT_SCALE = 4;
 /** Of the active diagram itself, not of its nested children. */
 export async function linkLabels(page: Page, activeId: string | null): Promise<LinkLabel[]> {
   return page.evaluate(
-    ({ instanceId, screenshotPixel }) => {
+    ({ instanceId, screenshotPixelSize }) => {
       const instance = instanceId ? document.getElementById(instanceId) : document.querySelector('#camera > svg');
       if (!instance) return [];
 
@@ -141,7 +141,7 @@ export async function linkLabels(page: Page, activeId: string | null): Promise<L
         const bottomRight = new DOMPoint(x + width, y + height).matrixTransform(wrapperCtm);
 
         // The shape's stroke grows with the camera zoom, and so does its inner half.
-        const strokeClearance = 3 * Math.max(screenshotPixel, Math.hypot(shapeCtm.a, shapeCtm.b));
+        const strokeClearance = 3 * Math.max(screenshotPixelSize, Math.hypot(shapeCtm.a, shapeCtm.b));
         const textRects = Array.from(anchor.querySelectorAll('text, foreignObject')).map((text) =>
           text.getBoundingClientRect()
         );
@@ -199,7 +199,7 @@ export async function linkLabels(page: Page, activeId: string | null): Promise<L
         };
       });
     },
-    { instanceId: activeId, screenshotPixel: 1 / SCREENSHOT_SCALE }
+    { instanceId: activeId, screenshotPixelSize: 1 / SCREENSHOT_SCALE }
   );
 }
 
@@ -231,9 +231,9 @@ const MIN_FILL_PROBES = 3;
 async function coloursAt(page: Page, points: LinkLabel['fillProbes']): Promise<[number, number, number][]> {
   const left = Math.floor(Math.min(...points.map(({ x }) => x)));
   const top = Math.floor(Math.min(...points.map(({ y }) => y)));
-  const width = Math.ceil(Math.max(...points.map(({ x }) => x))) + 1 - left;
-  const height = Math.ceil(Math.max(...points.map(({ y }) => y))) + 1 - top;
-  const clip = { x: left, y: top, width, height, scale: SCREENSHOT_SCALE };
+  const right = Math.ceil(Math.max(...points.map(({ x }) => x))) + 1;
+  const bottom = Math.ceil(Math.max(...points.map(({ y }) => y))) + 1;
+  const clip = { x: left, y: top, width: right - left, height: bottom - top, scale: SCREENSHOT_SCALE };
   const screenshot = decodePng(Buffer.from(await page.screenshot({ type: 'png', encoding: 'binary', clip })));
   return points.map(({ x, y }) => screenshot.pixel((x - left) * SCREENSHOT_SCALE, (y - top) * SCREENSHOT_SCALE));
 }
