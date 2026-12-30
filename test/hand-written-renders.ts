@@ -57,16 +57,17 @@ class HandWrittenRenders implements DiagramRenderer {
 }
 
 export interface HandWrittenBuildOptions {
+  readonly rootName?: string;
   readonly manifest?: object;
   /** Error message by the name of each diagram that fails to render. */
   readonly failing?: Record<string, string>;
   readonly alterOverview?: (svg: string) => string;
 }
 
-/** The root is `main`; `rendered` lists the entries of each render call. */
+/** The root is `main` unless named; `rendered` lists the entries of each render call. */
 export async function buildFromRenders(
   svgByName: Record<string, string>,
-  { manifest, failing, alterOverview }: HandWrittenBuildOptions = {}
+  { rootName = 'main', manifest, failing, alterOverview }: HandWrittenBuildOptions = {}
 ): Promise<RecordedBuild & { rendered: DiagramEntry[][] }> {
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-renders-'));
   try {
@@ -81,7 +82,7 @@ export async function buildFromRenders(
     if (manifest) fs.writeFileSync(path.join(inputDir, 'kassandra.json'), JSON.stringify(manifest));
 
     const renderer = new HandWrittenRenders(renderedDir, failing, alterOverview);
-    return { ...(await recordBuild(inputDir, 'main', renderer)), rendered: renderer.rendered };
+    return { ...(await recordBuild(inputDir, rootName, renderer)), rendered: renderer.rendered };
   } finally {
     fs.rmSync(workDir, { recursive: true, force: true });
   }

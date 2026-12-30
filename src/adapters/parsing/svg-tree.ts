@@ -8,7 +8,7 @@ import { Parser } from 'htmlparser2';
 /** Every call needs it: in HTML mode, text inside a `<style>` is written unescaped and `foreignObject` is not found. */
 const XML = { xmlMode: true };
 
-/** Browsers and this parser disagree on where some comments end, so markup hidden in one could come alive. */
+/** Nothing needs them, and a browser may end a written comment earlier than this parser did. */
 class CommentDroppingHandler extends DomHandler {
   oncomment(): void {}
   onprocessinginstruction(): void {}
