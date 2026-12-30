@@ -49,6 +49,8 @@ function c4Config(): Record<string, string | number> {
 }
 
 export const MERMAID_CONFIG = {
+  // Already Mermaid's default, but it is what keeps scripts out of the SVG.
+  securityLevel: 'strict',
   theme: 'base',
   fontFamily: FONT,
   themeVariables: {
