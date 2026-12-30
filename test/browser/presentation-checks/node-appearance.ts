@@ -1,5 +1,5 @@
-import type { Page } from 'puppeteer';
-import { Png, decodePng } from '../decode-png';
+import type { Page } from 'puppeteer' with { 'resolution-mode': 'import' };
+import { decodePng } from '../decode-png';
 import { Failure } from './failure';
 import { Box, WindowSize, boxText, isInside } from './screen-box';
 
@@ -70,131 +70,137 @@ export interface LinkLabel {
   readonly fillProbes: readonly { readonly x: number; readonly y: number }[];
 }
 
+/** The free space around the text of a small node can be thinner than one CSS pixel. */
+const SCREENSHOT_SCALE = 4;
+
 /** Of the active diagram itself, not of its nested children. */
 export async function linkLabels(page: Page, activeId: string | null): Promise<LinkLabel[]> {
-  return page.evaluate((instanceId) => {
-    const instance = instanceId ? document.getElementById(instanceId) : document.querySelector('#camera > svg');
-    if (!instance) return [];
+  return page.evaluate(
+    ({ instanceId, screenshotPixel }) => {
+      const instance = instanceId ? document.getElementById(instanceId) : document.querySelector('#camera > svg');
+      if (!instance) return [];
 
-    const labelElementsOf = (anchor: Element): Element[] => {
-      const htmlLabels = Array.from(anchor.querySelectorAll('.nodeLabel'));
-      return htmlLabels.length > 0 ? htmlLabels : Array.from(anchor.querySelectorAll('text'));
-    };
-
-    const unionBoxOf = (elements: Element[]) => {
-      const rects = elements
-        .map((element) => element.getBoundingClientRect())
-        .filter((rect) => rect.width > 0 && rect.height > 0);
-      if (rects.length === 0) return null;
-      const x = Math.min(...rects.map((rect) => rect.left));
-      const y = Math.min(...rects.map((rect) => rect.top));
-      return {
-        x,
-        y,
-        width: Math.max(...rects.map((rect) => rect.right)) - x,
-        height: Math.max(...rects.map((rect) => rect.bottom)) - y
+      const labelElementsOf = (anchor: Element): Element[] => {
+        const htmlLabels = Array.from(anchor.querySelectorAll('.nodeLabel'));
+        return htmlLabels.length > 0 ? htmlLabels : Array.from(anchor.querySelectorAll('text'));
       };
-    };
 
-    const translucentHolders = (elements: Element[]): string[] => {
-      const names = new Set<string>();
-      for (const element of elements) {
-        for (let current: Element | null = element; current; current = current.parentElement) {
-          const opacity = getComputedStyle(current).opacity;
-          if (opacity === '1') continue;
-          const id = current.id ? `#${current.id}` : '';
-          names.add(`${current.tagName}${id}.${current.getAttribute('class') ?? ''} opacity ${opacity}`);
+      const unionBoxOf = (elements: Element[]) => {
+        const rects = elements
+          .map((element) => element.getBoundingClientRect())
+          .filter((rect) => rect.width > 0 && rect.height > 0);
+        if (rects.length === 0) return null;
+        const x = Math.min(...rects.map((rect) => rect.left));
+        const y = Math.min(...rects.map((rect) => rect.top));
+        return {
+          x,
+          y,
+          width: Math.max(...rects.map((rect) => rect.right)) - x,
+          height: Math.max(...rects.map((rect) => rect.bottom)) - y
+        };
+      };
+
+      const translucentHolders = (elements: Element[]): string[] => {
+        const names = new Set<string>();
+        for (const element of elements) {
+          for (let current: Element | null = element; current; current = current.parentElement) {
+            const opacity = getComputedStyle(current).opacity;
+            if (opacity === '1') continue;
+            const id = current.id ? `#${current.id}` : '';
+            names.add(`${current.tagName}${id}.${current.getAttribute('class') ?? ''} opacity ${opacity}`);
+          }
         }
-      }
-      return Array.from(names);
-    };
+        return Array.from(names);
+      };
 
-    const isFilled = (shape: Element): boolean =>
-      !['none', 'transparent', 'rgba(0, 0, 0, 0)'].includes(getComputedStyle(shape).fill);
+      const isFilled = (shape: Element): boolean =>
+        !['none', 'transparent', 'rgba(0, 0, 0, 0)'].includes(getComputedStyle(shape).fill);
 
-    const gridOver = (topLeft: DOMPoint, bottomRight: DOMPoint, inset: number): { x: number; y: number }[] => {
-      const GRID_STEPS = 8;
-      const points: { x: number; y: number }[] = [];
-      for (let row = 0; row <= GRID_STEPS; row++) {
-        for (let column = 0; column <= GRID_STEPS; column++) {
-          points.push({
-            x: topLeft.x + inset + ((bottomRight.x - topLeft.x - 2 * inset) * column) / GRID_STEPS,
-            y: topLeft.y + inset + ((bottomRight.y - topLeft.y - 2 * inset) * row) / GRID_STEPS
-          });
+      const gridOver = (topLeft: DOMPoint, bottomRight: DOMPoint, inset: number): { x: number; y: number }[] => {
+        const GRID_STEPS = 8;
+        const points: { x: number; y: number }[] = [];
+        for (let row = 0; row <= GRID_STEPS; row++) {
+          for (let column = 0; column <= GRID_STEPS; column++) {
+            points.push({
+              x: topLeft.x + inset + ((bottomRight.x - topLeft.x - 2 * inset) * column) / GRID_STEPS,
+              y: topLeft.y + inset + ((bottomRight.y - topLeft.y - 2 * inset) * row) / GRID_STEPS
+            });
+          }
         }
-      }
-      return points;
-    };
+        return points;
+      };
 
-    const fillProbesOf = (anchor: Element, shape: SVGGeometryElement, wrapper: SVGGElement) => {
-      const backdrop = wrapper.querySelector<SVGRectElement>(':scope > rect.child-diagram-backdrop');
-      const wrapperCtm = wrapper.getScreenCTM();
-      const shapeCtm = shape.getScreenCTM();
-      if (!backdrop || !wrapperCtm || !shapeCtm) return [];
-      const [x, y] = [backdrop.x.baseVal.value, backdrop.y.baseVal.value];
-      const [width, height] = [backdrop.width.baseVal.value, backdrop.height.baseVal.value];
-      const topLeft = new DOMPoint(x, y).matrixTransform(wrapperCtm);
-      const bottomRight = new DOMPoint(x + width, y + height).matrixTransform(wrapperCtm);
+      const fillProbesOf = (anchor: Element, shape: SVGGeometryElement, wrapper: SVGGElement) => {
+        const backdrop = wrapper.querySelector<SVGRectElement>(':scope > rect.child-diagram-backdrop');
+        const wrapperCtm = wrapper.getScreenCTM();
+        const shapeCtm = shape.getScreenCTM();
+        if (!backdrop || !wrapperCtm || !shapeCtm) return [];
+        const [x, y] = [backdrop.x.baseVal.value, backdrop.y.baseVal.value];
+        const [width, height] = [backdrop.width.baseVal.value, backdrop.height.baseVal.value];
+        const topLeft = new DOMPoint(x, y).matrixTransform(wrapperCtm);
+        const bottomRight = new DOMPoint(x + width, y + height).matrixTransform(wrapperCtm);
 
-      // The shape's stroke grows with the camera zoom, and so does its inner half.
-      const strokeClearance = 3 * Math.max(1, Math.hypot(shapeCtm.a, shapeCtm.b));
-      const textRects = Array.from(anchor.querySelectorAll('text, foreignObject')).map((text) =>
-        text.getBoundingClientRect()
-      );
-      const isInWindow = (point: { x: number; y: number }): boolean =>
-        point.x >= 0 && point.y >= 0 && point.x < window.innerWidth && point.y < window.innerHeight;
-      const isOnText = (point: { x: number; y: number }): boolean =>
-        textRects.some(
-          (rect) =>
-            point.x >= rect.left - strokeClearance &&
-            point.x <= rect.right + strokeClearance &&
-            point.y >= rect.top - strokeClearance &&
-            point.y <= rect.bottom + strokeClearance
+        // The shape's stroke grows with the camera zoom, and so does its inner half.
+        const strokeClearance = 3 * Math.max(screenshotPixel, Math.hypot(shapeCtm.a, shapeCtm.b));
+        const textRects = Array.from(anchor.querySelectorAll('text, foreignObject')).map((text) =>
+          text.getBoundingClientRect()
         );
-      const screenToShape = shapeCtm.inverse();
-      const isInShapeFill = (point: { x: number; y: number }): boolean => {
-        const local = new DOMPoint(point.x, point.y).matrixTransform(screenToShape);
-        const svgPoint = (document.documentElement as unknown as SVGSVGElement).createSVGPoint();
-        svgPoint.x = local.x;
-        svgPoint.y = local.y;
-        return shape.isPointInFill(svgPoint);
+        const isInWindow = (point: { x: number; y: number }): boolean =>
+          point.x >= 0 && point.y >= 0 && point.x < window.innerWidth && point.y < window.innerHeight;
+        const isOnText = (point: { x: number; y: number }): boolean =>
+          textRects.some(
+            (rect) =>
+              point.x >= rect.left - strokeClearance &&
+              point.x <= rect.right + strokeClearance &&
+              point.y >= rect.top - strokeClearance &&
+              point.y <= rect.bottom + strokeClearance
+          );
+        const screenToShape = shapeCtm.inverse();
+        const isInShapeFill = (point: { x: number; y: number }): boolean => {
+          const local = new DOMPoint(point.x, point.y).matrixTransform(screenToShape);
+          const svgPoint = (document.documentElement as unknown as SVGSVGElement).createSVGPoint();
+          svgPoint.x = local.x;
+          svgPoint.y = local.y;
+          return shape.isPointInFill(svgPoint);
+        };
+        return gridOver(topLeft, bottomRight, strokeClearance).filter(
+          (point) => isInWindow(point) && !isOnText(point) && isInShapeFill(point)
+        );
       };
-      return gridOver(topLeft, bottomRight, strokeClearance).filter(
-        (point) => isInWindow(point) && !isOnText(point) && isInShapeFill(point)
+
+      const anchors = Array.from(instance.querySelectorAll('a[href^="#diagram-"]')).filter(
+        (anchor) => anchor.closest('g.child-diagram, svg') === instance
       );
-    };
+      const linksSeenTo = new Map<string, number>();
+      return anchors.map((anchor) => {
+        const href = anchor.getAttribute('href');
+        if (href === null) throw new Error('Anchor has no href');
+        const copyIndex = linksSeenTo.get(href) ?? 0;
+        linksSeenTo.set(href, copyIndex + 1);
+        const wrapper = Array.from(instance.children).filter(
+          (child) => child.id === href.slice(1) && child.matches('g.child-diagram')
+        )[copyIndex] as SVGGElement | undefined;
 
-    const anchors = Array.from(instance.querySelectorAll('a[href^="#diagram-"]')).filter(
-      (anchor) => anchor.closest('g.child-diagram, svg') === instance
-    );
-    const linksSeenTo = new Map<string, number>();
-    return anchors.map((anchor) => {
-      const href = anchor.getAttribute('href');
-      if (href === null) throw new Error('Anchor has no href');
-      const copyIndex = linksSeenTo.get(href) ?? 0;
-      linksSeenTo.set(href, copyIndex + 1);
-      const wrapper = Array.from(instance.children).filter(
-        (child) => child.id === href.slice(1) && child.matches('g.child-diagram')
-      )[copyIndex] as SVGGElement | undefined;
-
-      const labels = labelElementsOf(anchor);
-      const shape = Array.from(
-        anchor.querySelectorAll<SVGGeometryElement>('rect, path, polygon, circle, ellipse')
-      ).find(isFilled);
-      return {
-        href,
-        text: labels
-          .map((label) => label.textContent ?? '')
-          .join(' ')
-          .replace(/\s+/g, ' ')
-          .trim(),
-        box: unionBoxOf(labels),
-        translucentElements: translucentHolders(labels),
-        fill: shape ? getComputedStyle(shape).fill : null,
-        fillProbes: shape && wrapper ? fillProbesOf(anchor, shape, wrapper) : []
-      };
-    });
-  }, activeId);
+        const labels = labelElementsOf(anchor);
+        const shape = Array.from(
+          anchor.querySelectorAll<SVGGeometryElement>('rect, path, polygon, circle, ellipse')
+        ).find(isFilled);
+        return {
+          href,
+          text: labels
+            .map((label) => label.textContent ?? '')
+            .join(' ')
+            .replace(/\s+/g, ' ')
+            .trim(),
+          box: unionBoxOf(labels),
+          translucentElements: translucentHolders(labels),
+          fill: shape ? getComputedStyle(shape).fill : null,
+          fillProbes: shape && wrapper ? fillProbesOf(anchor, shape, wrapper) : []
+        };
+      });
+    },
+    { instanceId: activeId, screenshotPixel: 1 / SCREENSHOT_SCALE }
+  );
 }
 
 export function evaluateLinkLabels(labels: readonly LinkLabel[], size: WindowSize): Failure[] {
@@ -221,8 +227,19 @@ const CHANNEL_TOLERANCE = 12;
 
 const MIN_FILL_PROBES = 3;
 
+/** Only their surroundings, because a sharp screenshot of the whole window delays the animations timed after it. */
+async function coloursAt(page: Page, points: LinkLabel['fillProbes']): Promise<[number, number, number][]> {
+  const left = Math.floor(Math.min(...points.map(({ x }) => x)));
+  const top = Math.floor(Math.min(...points.map(({ y }) => y)));
+  const width = Math.ceil(Math.max(...points.map(({ x }) => x))) + 1 - left;
+  const height = Math.ceil(Math.max(...points.map(({ y }) => y))) + 1 - top;
+  const clip = { x: left, y: top, width, height, scale: SCREENSHOT_SCALE };
+  const screenshot = decodePng(Buffer.from(await page.screenshot({ type: 'png', encoding: 'binary', clip })));
+  return points.map(({ x, y }) => screenshot.pixel((x - left) * SCREENSHOT_SCALE, (y - top) * SCREENSHOT_SCALE));
+}
+
 /** A visible child would draw its white backdrop over the probes; unfilled nodes, such as C4 boundaries, are skipped. */
-export function evaluateNodeFill(labels: readonly LinkLabel[], screenshot: Png): Failure[] {
+export async function evaluateNodeFill(page: Page, labels: readonly LinkLabel[]): Promise<Failure[]> {
   const failures: Failure[] = [];
   for (const label of labels) {
     if (!label.fill) continue;
@@ -235,8 +252,9 @@ export function evaluateNodeFill(labels: readonly LinkLabel[], screenshot: Png):
       continue;
     }
     const expected = (label.fill.match(/\d+(\.\d+)?/g) ?? []).slice(0, 3).map(Number);
+    const colours = await coloursAt(page, label.fillProbes);
     const offColourProbes = label.fillProbes
-      .map((probe) => ({ probe, actual: screenshot.pixel(probe.x, probe.y) }))
+      .map((probe, index) => ({ probe, actual: colours[index] }))
       .filter(({ actual }) => actual.some((channel, index) => Math.abs(channel - expected[index]) > CHANNEL_TOLERANCE));
     if (offColourProbes.length > 0) {
       const { probe, actual } = offColourProbes[0];
@@ -247,8 +265,4 @@ export function evaluateNodeFill(labels: readonly LinkLabel[], screenshot: Png):
     }
   }
   return failures;
-}
-
-export async function screenshotPng(page: Page): Promise<Png> {
-  return decodePng(Buffer.from(await page.screenshot({ type: 'png', encoding: 'binary' })));
 }

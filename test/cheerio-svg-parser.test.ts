@@ -169,3 +169,47 @@ describe('CheerioSvgParser flowchart subgraphs', () => {
     );
   });
 });
+
+/** Mermaid marks C4 boxes with `node` and their name with `c4-name`; a boundary is a bare group. */
+const C4_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" aria-roledescription="c4">
+  <g>
+    <g class="node c4-shape c4-container" transform="translate(100, 100)">
+      <rect class="basic label-container" x="-50" y="-30" width="100" height="60"/>
+      <g class="label">
+        <g class="c4-name"><g><rect class="background"/><text>
+          <tspan class="text-outer-tspan"><tspan>Web</tspan><tspan> Store</tspan></tspan><tspan class="text-outer-tspan"><tspan>Front</tspan></tspan>
+        </text></g></g>
+        <g class="c4-type"><g><rect class="background"/><text><tspan class="text-outer-tspan">[Container]</tspan></text></g></g>
+        <g class="c4-descr"><g><rect class="background"/><text><tspan class="text-outer-tspan">Takes orders for the</tspan><tspan class="text-outer-tspan">Payment System</tspan></text></g></g>
+      </g>
+    </g>
+  </g>
+  <g><rect x="10" y="20" width="300" height="200"/><text>Shop</text><text>[SYSTEM]</text></g>
+</svg>`;
+
+describe('CheerioSvgParser C4 diagrams', () => {
+  let workDir: string;
+  let diagram: Diagram;
+
+  before(async () => {
+    workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-parser-c4-'));
+    const svgPath = path.join(workDir, 'context.svg');
+    fs.writeFileSync(svgPath, C4_SVG);
+    const parsed = await new CheerioSvgParser().parse([svgPath]);
+    diagram = parsed.diagrams[0];
+  });
+
+  after(() => {
+    if (workDir) fs.rmSync(workDir, { recursive: true, force: true });
+  });
+
+  it('labels a box with its whole name only, so that a line of its description cannot link', () => {
+    assert.deepEqual(diagram.nodes[0].labels, ['Web Store Front']);
+  });
+
+  it('reads a boundary as a node, labelled with its name only', () => {
+    assert.equal(diagram.nodes.length, 2);
+    assert.deepEqual(diagram.nodes[1].labels, ['Shop']);
+    assert.deepEqual(diagram.nodes[1].frame, { x: 10, y: 20, width: 300, height: 200 });
+  });
+});

@@ -3,7 +3,7 @@ import * as http from 'http';
 import { AddressInfo } from 'net';
 import * as os from 'os';
 import * as path from 'path';
-import type { LaunchOptions } from 'puppeteer';
+import type { LaunchOptions } from 'puppeteer' with { 'resolution-mode': 'import' };
 import { errorMessage, MermaidSession } from '../../adapters';
 import { devPageHtml } from './dev-page';
 import { LivePresentation } from './live-presentation';

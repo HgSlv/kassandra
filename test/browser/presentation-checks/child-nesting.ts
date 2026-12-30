@@ -1,4 +1,4 @@
-import type { Page } from 'puppeteer';
+import type { Page } from 'puppeteer' with { 'resolution-mode': 'import' };
 import { Bounds, diagramCatalog, nodeBounds } from '../../../src/domain';
 import { FRAME_SHAPE_SELECTOR } from '../../../src/adapters';
 import { Failure } from './failure';

@@ -87,7 +87,7 @@ Then open:
 
 Each `.mmd` file is one diagram, named after its file (`auth.mmd` is the diagram `auth`). The root diagram (`-r`, default `main`) is shown first; clicking a node that links to another diagram zooms into it. A node links to a child diagram in one of two ways.
 
-**Name match (convention).** A node whose label names another diagram links to it: an exact match first, else a match ignoring case and every character other than `a-z` and `0-9` (so `Auth Service`, `auth-service` and `AUTHSERVICE` all match `auth-service.mmd`). A node never links to its own diagram this way. In `./test-diagrams`, the `auth` node of `main` links to `auth.mmd` this way; its `kassandra.json` declares no links (`{ "links": [] }`).
+**Name match (convention).** A node whose label names another diagram links to it: an exact match first, else a match ignoring case and every character other than `a-z` and `0-9` (so `Auth Service`, `auth-service` and `AUTHSERVICE` all match `auth-service.mmd`). A node never links to its own diagram this way. A C4 box or boundary links by its name only, never by its type or description. In `./test-diagrams`, the `auth` node of `main` links to `auth.mmd` this way; its `kassandra.json` declares no links (`{ "links": [] }`).
 
 **Manifest (explicit).** A `kassandra.json` next to the `.mmd` files declares links for any diagram type, including C4 and sequence diagrams whose labels do not name a diagram. The C4 example in `./test-diagrams-c4` uses one: its `system-context` node `Internet Banking System` links to the `Internet Banking System` diagram by name, and the manifest links that diagram's container boundary, labelled `Internet Banking`, to the `component` diagram:
 

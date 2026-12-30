@@ -1,6 +1,6 @@
 import * as path from 'path';
 import * as fs from 'fs-extra';
-import type { Browser, LaunchOptions } from 'puppeteer';
+import type { Browser, LaunchOptions } from 'puppeteer' with { 'resolution-mode': 'import' };
 import { DiagramEntry, DiagramRenderer, RenderFailure, RenderResult } from '../../ports';
 import { MERMAID_CONFIG } from '../theme';
 import { errorMessage } from '../error-message';

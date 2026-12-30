@@ -2,7 +2,7 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import type { Browser } from 'puppeteer';
+import type { Browser } from 'puppeteer' with { 'resolution-mode': 'import' };
 import { DESIGN_VIEWPORT } from '../../src/domain';
 import { ACCENT_TINT } from '../../src/adapters/theme';
 import { rootNodeStyles } from './presentation-checks/node-appearance';

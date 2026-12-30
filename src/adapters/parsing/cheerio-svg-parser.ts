@@ -64,17 +64,28 @@ function firstShape(element: Cheerio<Element>, selector: string, readIn?: Elemen
   return shape.length > 0 ? toShapeData(shape, readIn) : null;
 }
 
-function labelTexts($: CheerioAPI, element: Cheerio<Element>): string[] {
-  return element
-    .find(LABEL_SELECTOR)
-    .toArray()
-    .map((label) => $(label).text());
+const textsOf = ($: CheerioAPI, elements: Cheerio<Element>): string[] =>
+  elements.toArray().map((element) => $(element).text());
+
+const isC4 = (root: Cheerio<Element>): boolean => root.is('[aria-roledescription="c4"]');
+
+/** Mermaid gives C4 boundaries no class of their own. */
+const c4Boundaries = ($: CheerioAPI, root: Cheerio<Element>): Cheerio<Element> =>
+  root
+    .find('g')
+    .not('.node, .node *')
+    .filter((_, group) => $(group).children('rect').length > 0 && $(group).children('text').length > 0);
+
+/** C4 boxes and boundaries also show a type and a description, which must not link. */
+function c4Name($: CheerioAPI, element: Cheerio<Element>): string {
+  const boxNameRows = element.find('.c4-name .text-outer-tspan');
+  return boxNameRows.length > 0 ? textsOf($, boxNameRows).join(' ') : element.children('text').first().text();
 }
 
 /** Nodes come before subgraphs so that a node wins a label they share. */
 function findDiagramNodes($: CheerioAPI, root: Cheerio<Element>): Element[] {
   const flowchartNodes = root.find('.node');
-  const subgraphs = root.find('.cluster');
+  const subgraphs = isC4(root) ? c4Boundaries($, root) : root.find('.cluster');
   if (flowchartNodes.length + subgraphs.length > 0) {
     return [...flowchartNodes.toArray(), ...subgraphs.toArray()];
   }
@@ -88,7 +99,7 @@ function findDiagramNodes($: CheerioAPI, root: Cheerio<Element>): Element[] {
 function snapshotNode($: CheerioAPI, root: Cheerio<Element>, element: Element): NodeSnapshot {
   const node = $(element);
   return {
-    labelTexts: labelTexts($, node),
+    labelTexts: isC4(root) ? [c4Name($, node)] : textsOf($, node.find(LABEL_SELECTOR)),
     frameShape: firstShape(node, FRAME_SHAPE_SELECTOR, element),
     foreignObject: firstShape(node, 'foreignObject'),
     nodeToDiagram: transformInto(element, root[0])
