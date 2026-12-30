@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { Browser, Page } from 'puppeteer' with { 'resolution-mode': 'import' };
+import type { Browser, Page } from '../../src/adapters';
 import { DESIGN_VIEWPORT } from '../../src/domain';
 import { buildFixtureSet, fixtureSets } from '../fixture-sets';
 import { RecordedBuild } from '../record-build';

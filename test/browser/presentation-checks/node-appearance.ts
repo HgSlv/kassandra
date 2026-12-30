@@ -1,4 +1,4 @@
-import type { Page } from 'puppeteer' with { 'resolution-mode': 'import' };
+import type { Page } from '../../../src/adapters';
 import { decodePng } from '../decode-png';
 import { Failure } from './failure';
 import { Box, WindowSize, boxText, isInside } from './screen-box';

@@ -1,4 +1,4 @@
-import type { Page } from 'puppeteer' with { 'resolution-mode': 'import' };
+import type { Page } from '../../../src/adapters';
 import { Bounds, DESIGN_VIEWPORT, NAV_BAND_HEIGHT, Viewport } from '../../../src/domain';
 
 export type WindowSize = Viewport;

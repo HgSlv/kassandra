@@ -1,4 +1,4 @@
-import type { Page } from 'puppeteer' with { 'resolution-mode': 'import' };
+import type { Page } from '../../../src/adapters';
 import { Bounds, CHILD_CAMERA_FIT_PADDING, DESIGN_VIEWPORT, NAV_BAND_HEIGHT } from '../../../src/domain';
 import { Failure } from './failure';
 import { RecordedBuild } from '../../record-build';

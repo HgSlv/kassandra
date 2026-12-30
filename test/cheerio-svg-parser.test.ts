@@ -1,10 +1,24 @@
-import { after, before, describe, it } from 'node:test';
+import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Diagram, planPresentation } from '../src/domain';
-import { CheerioSvgParser } from '../src/adapters';
+import { CheerioParsedDiagrams, CheerioSvgParser } from '../src/adapters';
+
+async function parseSvgs(svgByName: Record<string, string>): Promise<CheerioParsedDiagrams> {
+  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-parser-'));
+  try {
+    const svgPaths = Object.entries(svgByName).map(([name, svg]) => {
+      const svgPath = path.join(workDir, `${name}.svg`);
+      fs.writeFileSync(svgPath, svg);
+      return svgPath;
+    });
+    return await new CheerioSvgParser().parse(svgPaths);
+  } finally {
+    fs.rmSync(workDir, { recursive: true, force: true });
+  }
+}
 
 /**
  * Nested transforms around a node and a plain rect, plus a marker circle that must not count:
@@ -25,19 +39,11 @@ const NESTED_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300
 </svg>`;
 
 describe('CheerioSvgParser geometry', () => {
-  let workDir: string;
   let diagram: Diagram;
 
   before(async () => {
-    workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-parser-'));
-    const svgPath = path.join(workDir, 'nested.svg');
-    fs.writeFileSync(svgPath, NESTED_SVG);
-    const parsed = await new CheerioSvgParser().parse([svgPath]);
-    diagram = parsed.diagrams[0];
-  });
-
-  after(() => {
-    if (workDir) fs.rmSync(workDir, { recursive: true, force: true });
+    const parsed = await parseSvgs({ nested: NESTED_SVG });
+    [diagram] = parsed.diagrams;
   });
 
   it('reads content bounds in the diagram coordinates, leaving out marker shapes', () => {
@@ -64,21 +70,13 @@ const SCOPED_SVG = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://
 </svg>`;
 
 describe('CheerioSvgParser diagram id', () => {
-  let workDir: string;
   let html: string;
 
   before(async () => {
-    workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-parser-ids-'));
-    const svgPath = path.join(workDir, 'Auth Service.svg');
-    fs.writeFileSync(svgPath, SCOPED_SVG);
-    const parsed = await new CheerioSvgParser().parse([svgPath]);
+    const parsed = await parseSvgs({ 'Auth Service': SCOPED_SVG });
     const document = parsed.documents.get('Auth Service');
     assert.ok(document, 'Auth Service was not parsed');
     html = document.$.html(document.root);
-  });
-
-  after(() => {
-    if (workDir) fs.rmSync(workDir, { recursive: true, force: true });
   });
 
   it('renames the root id and every id derived from it to the diagram target id', () => {
@@ -129,31 +127,16 @@ const flowchartWithSubgraph = (
 </svg>`;
 
 describe('CheerioSvgParser flowchart subgraphs', () => {
-  let workDir: string;
   let diagrams: readonly Diagram[];
 
   before(async () => {
-    workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-parser-cluster-'));
-    const svgPaths = [
-      ['main', flowchartWithSubgraph('Storage layer')],
-      [
-        'Storage layer',
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g class="node"><rect width="10" height="10"/><text>Disk</text></g></svg>'
-      ],
-      [
-        'Api',
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g class="node"><rect width="10" height="10"/><text>Handler</text></g></svg>'
-      ]
-    ].map(([name, svg]) => {
-      const svgPath = path.join(workDir, `${name}.svg`);
-      fs.writeFileSync(svgPath, svg);
-      return svgPath;
+    const parsed = await parseSvgs({
+      main: flowchartWithSubgraph('Storage layer'),
+      'Storage layer':
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g class="node"><rect width="10" height="10"/><text>Disk</text></g></svg>',
+      Api: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g class="node"><rect width="10" height="10"/><text>Handler</text></g></svg>'
     });
-    diagrams = (await new CheerioSvgParser().parse(svgPaths)).diagrams;
-  });
-
-  after(() => {
-    if (workDir) fs.rmSync(workDir, { recursive: true, force: true });
+    diagrams = parsed.diagrams;
   });
 
   it('reads the subgraph as a node labelled with its title, after the nodes so that a node wins a shared label', () => {
@@ -195,19 +178,11 @@ const C4_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" ar
 </svg>`;
 
 describe('CheerioSvgParser C4 diagrams', () => {
-  let workDir: string;
   let diagram: Diagram;
 
   before(async () => {
-    workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-parser-c4-'));
-    const svgPath = path.join(workDir, 'context.svg');
-    fs.writeFileSync(svgPath, C4_SVG);
-    const parsed = await new CheerioSvgParser().parse([svgPath]);
-    diagram = parsed.diagrams[0];
-  });
-
-  after(() => {
-    if (workDir) fs.rmSync(workDir, { recursive: true, force: true });
+    const parsed = await parseSvgs({ context: C4_SVG });
+    [diagram] = parsed.diagrams;
   });
 
   it('labels a box with its whole name only, so that a line of its description cannot link', () => {

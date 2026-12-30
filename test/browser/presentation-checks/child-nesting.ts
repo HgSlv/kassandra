@@ -1,6 +1,5 @@
-import type { Page } from 'puppeteer' with { 'resolution-mode': 'import' };
 import { Bounds, diagramCatalog, nodeBounds } from '../../../src/domain';
-import { FRAME_SHAPE_SELECTOR } from '../../../src/adapters';
+import { FRAME_SHAPE_SELECTOR, Page } from '../../../src/adapters';
 import { Failure } from './failure';
 import { RecordedBuild } from '../../record-build';
 import { Box, boxText, overhangPx } from './screen-box';

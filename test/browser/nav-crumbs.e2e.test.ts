@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { Browser } from 'puppeteer' with { 'resolution-mode': 'import' };
+import type { Browser } from '../../src/adapters';
 import { CAMERA_SETTLE_MS } from './presentation-checks/camera-framing';
 import { buildFromSources, launchBrowser, openSvg } from './presentation-checks/open-presentation';
 import { repoRoot, skipE2e } from '../repo';
