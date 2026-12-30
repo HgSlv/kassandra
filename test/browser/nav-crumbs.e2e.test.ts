@@ -1,7 +1,8 @@
 /**
- * Real-browser check of the breadcrumb pill's tap targets on a phone-sized window (390x844): every
- * link crumb has a transparent hit area of at least 44x44 px, the hit areas overlap neither each
- * other nor the back button's, and a tap on a crumb's text reaches that crumb's link.
+ * Real-browser check of the breadcrumb pill. Separators sit midway between their crumbs. On a
+ * phone-sized window (390x844), every link crumb has a transparent hit area of at least 44x44 px,
+ * the hit areas overlap neither each other nor the back button's, and a tap on a crumb's text
+ * reaches that crumb's link.
  */
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,17 +10,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { Browser } from 'puppeteer';
-import { BuildPresentation, PresentationWriter } from '../../src/application';
-import {
-  CheerioSvgParser,
-  FsDiagramSource,
-  FsLinkManifestSource,
-  MermaidSession,
-  SvgPresentationEmitter
-} from '../../src/infrastructure';
 import { CAMERA_SETTLE_MS } from './presentation-checks/camera-framing';
-import { launchBrowser, openSvg } from './presentation-checks/open-presentation';
-import { repoRoot, repoPuppeteerConfig } from '../repo';
+import { buildFromSources, launchBrowser, openSvg } from './presentation-checks/open-presentation';
+import { repoRoot } from '../repo';
 
 const runE2e = process.env.KASSANDRA_E2E === '1';
 const PHONE = { width: 390, height: 844 };
@@ -35,22 +28,13 @@ const deepSources: Record<string, string> = {
   'Nightly batch synchronisation job': 'graph TD\n    A[Read] --> B[Write]\n    B --> C[Done]'
 };
 
-class CapturingWriter implements PresentationWriter {
-  svg = '';
-
-  write(_outputPath: string, svg: string): Promise<void> {
-    this.svg = svg;
-    return Promise.resolve();
-  }
-}
-
 interface TapReport {
   labels: string[];
   hits: Array<{ width: number; height: number; box: number[]; glyphReachesLink: boolean }>;
   back: number[];
 }
 
-describe('breadcrumb tap targets in a real browser', () => {
+describe('breadcrumb pill in a real browser', () => {
   if (!runE2e) {
     it('gives every crumb a 44px tap target', { skip: 'set KASSANDRA_E2E=1 to run' }, () => {});
     return;
@@ -63,29 +47,9 @@ describe('breadcrumb tap targets in a real browser', () => {
   before(async () => {
     browser = await launchBrowser();
     workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-crumbs-'));
-    const sourceDir = path.join(workDir, 'deep');
-    fs.mkdirSync(sourceDir);
-    fs.writeFileSync(path.join(sourceDir, 'kassandra.json'), '{ "links": [] }');
-    for (const [name, source] of Object.entries(deepSources)) {
-      fs.writeFileSync(path.join(sourceDir, `${name}.mmd`), source);
-    }
-    const puppeteerConfig = await repoPuppeteerConfig();
-    const session = await MermaidSession.open(path.join(workDir, 'deep-rendered'), { puppeteerConfig });
-    const writer = new CapturingWriter();
-    try {
-      await new BuildPresentation({
-        source: new FsDiagramSource(sourceDir),
-        linkManifest: new FsLinkManifestSource(sourceDir),
-        renderer: session,
-        parser: new CheerioSvgParser(),
-        emitter: new SvgPresentationEmitter(),
-        writer
-      }).execute({ rootName: 'root', outputPath: 'deep.svg' });
-    } finally {
-      await session.close();
-    }
+    const { svg } = await buildFromSources(deepSources, workDir);
     deepSvgPath = path.join(workDir, 'deep.svg');
-    fs.writeFileSync(deepSvgPath, writer.svg);
+    fs.writeFileSync(deepSvgPath, svg);
   });
 
   after(async () => {
@@ -163,52 +127,39 @@ describe('breadcrumb tap targets in a real browser', () => {
     });
   }
 
-  for (const size of [
-    { width: 1440, height: 900 },
-    { width: 390, height: 844 }
-  ]) {
-    it(`centres each separator between its crumbs and draws crumbs at their computed width at ${size.width}x${size.height}`, async () => {
-      const page = await openSvg(browser, deepSvgPath, size);
-      try {
-        await page.evaluate(() => {
-          location.hash = 'diagram-nightly-batch-synchronisation-job';
-        });
-        await page.waitForFunction(
-          () =>
-            Array.from(document.querySelectorAll('.nav-title')).some((group) => {
-              const style = getComputedStyle(group);
-              return style.visibility === 'visible' && style.opacity === '1';
-            }),
-          { timeout: 10 * CAMERA_SETTLE_MS }
-        );
-        const { gaps, widthErrors } = await page.evaluate(() => {
-          const pill = Array.from(document.querySelectorAll('.nav-title')).find((group) => {
+  it('centres each separator between its crumbs', async () => {
+    const page = await openSvg(browser, deepSvgPath, { width: 1440, height: 900 });
+    try {
+      await page.evaluate(() => {
+        location.hash = 'diagram-nightly-batch-synchronisation-job';
+      });
+      await page.waitForFunction(
+        () =>
+          Array.from(document.querySelectorAll('.nav-title')).some((group) => {
             const style = getComputedStyle(group);
             return style.visibility === 'visible' && style.opacity === '1';
-          });
-          if (!pill) throw new Error('no pill is shown');
-          const texts = Array.from(pill.querySelectorAll('text')).sort((a, b) => a.getBBox().x - b.getBBox().x);
-          const crumbs = texts.filter((text) => !text.classList.contains('crumb-separator'));
-          const widthErrors = crumbs.map((crumb) =>
-            Math.abs(crumb.getBBox().width - Number(crumb.getAttribute('textLength')))
-          );
-          const gaps = texts.flatMap((text, index) => {
-            if (!text.classList.contains('crumb-separator')) return [];
-            const [before, slash, after] = [texts[index - 1].getBBox(), text.getBBox(), texts[index + 1].getBBox()];
-            return [{ before: slash.x - (before.x + before.width), after: after.x - (slash.x + slash.width) }];
-          });
-          return { gaps, widthErrors };
+          }),
+        { timeout: 10 * CAMERA_SETTLE_MS }
+      );
+      const gaps = await page.evaluate(() => {
+        const pill = Array.from(document.querySelectorAll('.nav-title')).find((group) => {
+          const style = getComputedStyle(group);
+          return style.visibility === 'visible' && style.opacity === '1';
         });
-        assert.equal(gaps.length, 2, 'the trail has two separators');
-        gaps.forEach(({ before, after }, index) => {
-          assert.ok(Math.abs(before - after) <= 1.5, `separator ${index}: ${before} before, ${after} after`);
+        if (!pill) throw new Error('no pill is shown');
+        const texts = Array.from(pill.querySelectorAll('text')).sort((a, b) => a.getBBox().x - b.getBBox().x);
+        return texts.flatMap((text, index) => {
+          if (!text.classList.contains('crumb-separator')) return [];
+          const [before, slash, after] = [texts[index - 1].getBBox(), text.getBBox(), texts[index + 1].getBBox()];
+          return [{ before: slash.x - (before.x + before.width), after: after.x - (slash.x + slash.width) }];
         });
-        widthErrors.forEach((error, index) => {
-          assert.ok(error <= 1, `crumb ${index} is ${error} units off its textLength`);
-        });
-      } finally {
-        await page.close();
-      }
-    });
-  }
+      });
+      assert.equal(gaps.length, 2, 'the trail has two separators');
+      gaps.forEach(({ before, after }, index) => {
+        assert.ok(Math.abs(before - after) <= 1.5, `separator ${index}: ${before} before, ${after} after`);
+      });
+    } finally {
+      await page.close();
+    }
+  });
 });

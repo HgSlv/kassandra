@@ -5,17 +5,19 @@
  */
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import type { Browser } from 'puppeteer';
 import { DESIGN_VIEWPORT } from '../../src/domain';
+import { ACCENT_TINT } from '../../src/infrastructure/theme';
 import { rootNodeStyles } from './presentation-checks/node-appearance';
 import { launchBrowser, openSvg } from './presentation-checks/open-presentation';
 import { repoRoot } from '../repo';
 
 const runE2e = process.env.KASSANDRA_E2E === '1';
+/** A `#RRGGBB` colour as `getComputedStyle` reports it. */
+const rgbOf = (hex: string): string => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(', ')})`;
 const BLACK = 'rgb(0, 0, 0)';
+const svgPath = path.join(repoRoot, 'test', 'fixtures', 'expected', 'test-diagrams.svg');
 
 describe('diagram styling in a real browser', () => {
   if (!runE2e) {
@@ -24,27 +26,22 @@ describe('diagram styling in a real browser', () => {
   }
 
   let browser: Browser;
-  let workDir: string;
 
   before(async () => {
     browser = await launchBrowser();
-    workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-style-'));
   });
 
   after(async () => {
     await browser?.close();
-    if (workDir) fs.rmSync(workDir, { recursive: true, force: true });
   });
 
   it('draws the test-diagrams root nodes filled, with visible labels', async () => {
-    const svgPath = path.join(workDir, 'test-diagrams.svg');
-    fs.copyFileSync(path.join(repoRoot, 'test', 'fixtures', 'expected', 'test-diagrams.svg'), svgPath);
     const page = await openSvg(browser, svgPath, DESIGN_VIEWPORT);
     try {
       const nodes = await rootNodeStyles(page);
       assert.equal(nodes.length, 3, 'Client, auth and Database nodes');
-      assert.ok(nodes[0].shapeFill && nodes[0].shapeFill !== BLACK, `first node fill is ${nodes[0].shapeFill}`);
       for (const [index, node] of nodes.entries()) {
+        assert.ok(node.shapeFill && node.shapeFill !== BLACK, `node ${index} fill is ${node.shapeFill}`);
         assert.ok(
           node.labelSize && node.labelSize.width > 0 && node.labelSize.height > 0,
           `node ${index} label has no size`
@@ -58,8 +55,6 @@ describe('diagram styling in a real browser', () => {
   });
 
   it('keeps the child styles inside the nested copy of auth (its wrapper carries #diagram-auth)', async () => {
-    const svgPath = path.join(workDir, 'test-diagrams.svg');
-    fs.copyFileSync(path.join(repoRoot, 'test', 'fixtures', 'expected', 'test-diagrams.svg'), svgPath);
     const page = await openSvg(browser, svgPath, DESIGN_VIEWPORT);
     try {
       const actorFills = await page.evaluate(() =>
@@ -70,8 +65,8 @@ describe('diagram styling in a real browser', () => {
       );
       // The manifest has no Client -> auth link: auth is linked by its node only.
       assert.equal(actorFills.length, 1, 'one nested auth per linking node');
-      // auth's style sets .actor to the palette's ACCENT_TINT (#E3EEF9) over the actors' fill="#eaeaea" presentation attribute.
-      for (const fill of actorFills) assert.equal(fill, 'rgb(227, 238, 249)');
+      // auth's style sets .actor to the theme's ACCENT_TINT over the actors' fill="#eaeaea" presentation attribute.
+      for (const fill of actorFills) assert.equal(fill, rgbOf(ACCENT_TINT));
     } finally {
       await page.close();
     }

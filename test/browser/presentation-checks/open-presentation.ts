@@ -1,7 +1,16 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Browser, Page } from 'puppeteer';
+import { BuildPresentation, PresentationWriter } from '../../../src/application';
 import { Diagram, PresentationPlan, planPresentation, resolveLinkManifest } from '../../../src/domain';
-import { CheerioSvgParser, FsLinkManifestSource, SvgPresentationEmitter } from '../../../src/infrastructure';
+import {
+  CheerioSvgParser,
+  FsDiagramSource,
+  FsLinkManifestSource,
+  MermaidSession,
+  SvgPresentationEmitter
+} from '../../../src/infrastructure';
 import { repoPuppeteerConfig } from '../../repo';
 import { WindowSize } from './screen-box';
 
@@ -49,4 +58,45 @@ export async function compilePresentation(
   const manifest = await new FsLinkManifestSource(manifestDir).load();
   const plan = planPresentation(parsed.diagrams, rootName, resolveLinkManifest(manifest, parsed.diagrams));
   return { svg: new SvgPresentationEmitter().emit(parsed, plan), plan, diagrams: parsed.diagrams };
+}
+
+class CapturingWriter implements PresentationWriter {
+  svg = '';
+
+  write(_outputPath: string, svg: string): Promise<void> {
+    this.svg = svg;
+    return Promise.resolve();
+  }
+}
+
+/** A presentation built from Mermaid sources, and the directories it was built in. */
+export interface BuiltPresentation {
+  readonly svg: string;
+  readonly sourceDir: string;
+  readonly renderedDir: string;
+}
+
+/** Builds Mermaid sources (by diagram name, one of them `root`) in new directories below `workDir`, as the CLI does. */
+export async function buildFromSources(sources: Record<string, string>, workDir: string): Promise<BuiltPresentation> {
+  const sourceDir = path.join(workDir, 'sources');
+  const renderedDir = path.join(workDir, 'rendered');
+  fs.mkdirSync(sourceDir);
+  for (const [name, source] of Object.entries(sources)) {
+    fs.writeFileSync(path.join(sourceDir, `${name}.mmd`), source);
+  }
+  const session = await MermaidSession.open(renderedDir, { puppeteerConfig: await repoPuppeteerConfig() });
+  const writer = new CapturingWriter();
+  try {
+    await new BuildPresentation({
+      source: new FsDiagramSource(sourceDir),
+      linkManifest: new FsLinkManifestSource(sourceDir),
+      renderer: session,
+      parser: new CheerioSvgParser(),
+      emitter: new SvgPresentationEmitter(),
+      writer
+    }).execute({ rootName: 'root', outputPath: 'presentation.svg' });
+  } finally {
+    await session.close();
+  }
+  return { svg: writer.svg, sourceDir, renderedDir };
 }

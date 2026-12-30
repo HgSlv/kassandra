@@ -2,10 +2,6 @@ import type { Page } from 'puppeteer';
 import { CAMERA_SETTLE_MS } from './camera-framing';
 import { Failure } from './failure';
 
-export async function countFullscreenDiagrams(page: Page): Promise<number> {
-  return page.evaluate(() => document.querySelectorAll('.fullscreen-diagram').length);
-}
-
 /**
  * Screen centre of the drawn shape of the first node of the active diagram linking to `targetId`:
  * the root diagram when `activeId` is null, else the first element with id `activeId` (the
