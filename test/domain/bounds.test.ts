@@ -61,16 +61,7 @@ describe('Bounds.fromShape', () => {
   });
 });
 
-describe('Bounds.union and Bounds.enclosing', () => {
-  it('unions two boxes', () => {
-    assert.deepEqual(Bounds.union({ x: 0, y: 0, width: 10, height: 10 }, { x: 5, y: -5, width: 20, height: 5 }), {
-      x: 0,
-      y: -5,
-      width: 25,
-      height: 15
-    });
-  });
-
+describe('Bounds.enclosing and Bounds.ofContent', () => {
   it('encloses several boxes, negative coordinates included', () => {
     assert.deepEqual(
       Bounds.enclosing([
@@ -105,13 +96,9 @@ describe('Bounds.ofNodeFrame', () => {
   });
 
   it('sizes the frame around the foreignObject label when the shape gives no position', () => {
-    const label = shape('foreignobject', { width: '60', height: '20' });
-    assert.deepEqual(Bounds.ofNodeFrame(shape('path', {}), label), { x: -50, y: -25, width: 100, height: 50 });
-    assert.deepEqual(Bounds.ofNodeFrame(null, shape('foreignobject', { width: '80', height: '30' })), {
-      x: -60,
-      y: -30,
-      width: 120,
-      height: 60
-    });
+    const label = shape('foreignobject', { width: '80', height: '30' });
+    const frameAroundLabel = { x: -60, y: -30, width: 120, height: 60 };
+    assert.deepEqual(Bounds.ofNodeFrame(shape('path', {}), label), frameAroundLabel);
+    assert.deepEqual(Bounds.ofNodeFrame(null, label), frameAroundLabel);
   });
 });

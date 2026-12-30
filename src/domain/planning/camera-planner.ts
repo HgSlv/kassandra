@@ -2,7 +2,7 @@ import { Bounds } from '../geometry/bounds';
 import { Diagram, DiagramNode, nodeBounds } from '../diagram';
 import { CameraView } from './camera-view';
 import { Point } from '../geometry/transform';
-import { DESIGN_FIT_AREA, DESIGN_VIEWPORT, fitArea, Viewport } from '../geometry/viewport';
+import { DESIGN_FIT_AREA } from '../geometry/viewport';
 
 /**
  * Uniform scale plus translation, as the wrappers and the root `<svg>` apply them: a point p of
@@ -88,20 +88,12 @@ export function cameraTranslation(view: CameraView, area: Bounds = DESIGN_FIT_AR
 const fitScale = (bounds: Pick<Bounds, 'width' | 'height'>, into: Pick<Bounds, 'width' | 'height'>): number =>
   Math.min(into.width / bounds.width, into.height / bounds.height);
 
+/** The scale at which `bounds` fills the camera area, less `padding`. */
+const cameraFitScale = (bounds: Bounds, padding: number): number =>
+  fitScale(bounds, { width: DESIGN_FIT_AREA.width * padding, height: DESIGN_FIT_AREA.height * padding });
+
 /** Computes child placement and camera views from diagram geometry. */
 export class CameraPlanner {
-  private readonly area: Bounds;
-
-  /** Fits every view into the viewport below the nav band. */
-  constructor(viewport: Viewport = DESIGN_VIEWPORT) {
-    this.area = fitArea(viewport);
-  }
-
-  /** The scale at which `bounds` fills the camera area, less `padding`. */
-  private fitScale(bounds: Bounds, padding: number): number {
-    return fitScale(bounds, { width: this.area.width * padding, height: this.area.height * padding });
-  }
-
   /** The root `<svg>` draws its viewBox origin at the world origin. */
   rootWorld(root: Diagram): WorldTransform {
     return { x: -root.viewBox.x, y: -root.viewBox.y, scale: 1 };
@@ -155,7 +147,7 @@ export class CameraPlanner {
     const maxZoom = targetHasChildren ? MAX_PARENT_ZOOM : MAX_LEAF_ZOOM;
     const scale = Math.max(
       MIN_CAMERA_SCALE,
-      Math.min(this.fitScale(world, CHILD_CAMERA_FIT_PADDING), maxZoom / targetWorld.scale)
+      Math.min(cameraFitScale(world, CHILD_CAMERA_FIT_PADDING), maxZoom / targetWorld.scale)
     );
     return {
       view: { center: { x: world.x + world.width / 2, y: world.y + world.height / 2 }, scale },
@@ -172,7 +164,7 @@ export class CameraPlanner {
     const viewBox = worldBounds(this.rootWorld(root), root.viewBox);
     return {
       center: { x: viewBox.x + viewBox.width / 2, y: viewBox.y + viewBox.height / 2 },
-      scale: Math.min(MAX_ROOT_ZOOM, this.fitScale(viewBox, ROOT_CAMERA_FIT_PADDING))
+      scale: Math.min(MAX_ROOT_ZOOM, cameraFitScale(viewBox, ROOT_CAMERA_FIT_PADDING))
     };
   }
 }

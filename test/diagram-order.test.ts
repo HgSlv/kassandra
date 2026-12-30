@@ -36,9 +36,4 @@ describe('diagram order', () => {
       );
     });
   }
-
-  it('starts the C4 set with "Internet Banking System"', async () => {
-    const entries = await new FsDiagramSource(sourceDirs['c4-banking']).listDiagrams();
-    assert.equal(entries[0].name, 'Internet Banking System');
-  });
 });

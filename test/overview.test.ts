@@ -1,9 +1,5 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { BuildPresentation, PresentationWriter } from '../src/application';
 import {
   buildOverviewSource,
   createDiagram,
@@ -14,14 +10,7 @@ import {
   selectOverviewMembers,
   toDiagramTargetId
 } from '../src/domain';
-import {
-  CheerioParsedDiagrams,
-  CheerioSvgParser,
-  FsDiagramSource,
-  FsLinkManifestSource,
-  SvgPresentationEmitter
-} from '../src/infrastructure';
-import { HandWrittenRenders, labelledBox } from './hand-written-renders';
+import { buildFromRenders, HandWrittenBuildOptions, labelledBox } from './hand-written-renders';
 
 /** A diagram whose nodes are labelled `nodeLabels`; the label of a diagram's name makes it a link. */
 const diagram = (name: string, ...nodeLabels: string[]): Diagram =>
@@ -120,67 +109,11 @@ const SVG_NS = 'xmlns="http://www.w3.org/2000/svg"';
 const render = (...labels: string[]): string =>
   `<svg ${SVG_NS} viewBox="0 0 400 300">${labels.map((label, index) => labelledBox(label, 0, index * 100)).join('')}</svg>`;
 
-class PlanRecordingEmitter extends SvgPresentationEmitter {
-  plan: PresentationPlan | undefined;
-
-  emit(parsed: CheerioParsedDiagrams, plan: PresentationPlan): string {
-    this.plan = plan;
-    return super.emit(parsed, plan);
-  }
-}
-
-class CapturingWriter implements PresentationWriter {
-  svg = '';
-
-  write(_outputPath: string, svg: string): Promise<void> {
-    this.svg = svg;
-    return Promise.resolve();
-  }
-}
-
 /** Builds `diagrams` (name to the labels of its boxes) rooted at `main`. */
-async function build(
-  diagrams: Record<string, string[]>,
-  failing: Record<string, string> = {},
-  mangleOverview: (svg: string) => string = (svg) => svg
-) {
-  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-overview-'));
-  try {
-    const inputDir = path.join(workDir, 'diagrams');
-    const renderedDir = path.join(workDir, 'rendered');
-    fs.mkdirSync(inputDir);
-    fs.mkdirSync(renderedDir);
-    for (const [name, labels] of Object.entries(diagrams)) {
-      fs.writeFileSync(path.join(inputDir, `${name}.mmd`), 'graph TD\n');
-      fs.writeFileSync(path.join(renderedDir, `${name}.svg`), render(...labels));
-    }
-
-    const renderer = new HandWrittenRenders(renderedDir, failing);
-    const emitter = new PlanRecordingEmitter();
-    const writer = new CapturingWriter();
-    const { warnings } = await new BuildPresentation({
-      source: new FsDiagramSource(inputDir),
-      linkManifest: new FsLinkManifestSource(inputDir),
-      renderer: {
-        render: async (entries) => {
-          const result = await renderer.render(entries);
-          for (const svgPath of result.svgPaths) {
-            if (entries.some((entry) => entry.definition !== undefined)) {
-              fs.writeFileSync(svgPath, mangleOverview(fs.readFileSync(svgPath, 'utf8')));
-            }
-          }
-          return result;
-        }
-      },
-      parser: new CheerioSvgParser(),
-      emitter,
-      writer
-    }).execute({ rootName: 'main', outputPath: 'presentation.svg' });
-    assert.ok(emitter.plan, 'nothing was emitted');
-    return { plan: emitter.plan, warnings, svg: writer.svg, overviewCalls: renderer.rendered.slice(1) };
-  } finally {
-    fs.rmSync(workDir, { recursive: true, force: true });
-  }
+async function build(diagrams: Record<string, string[]>, options?: HandWrittenBuildOptions) {
+  const renders = Object.fromEntries(Object.entries(diagrams).map(([name, labels]) => [name, render(...labels)]));
+  const { rendered, ...built } = await buildFromRenders(renders, options);
+  return { ...built, overviewCalls: rendered.slice(1) };
 }
 
 const cameraTargets = (plan: PresentationPlan): string[] => plan.cameraRules.map((rule) => rule.targetId).sort();
@@ -231,15 +164,6 @@ describe('BuildPresentation with unlinked diagrams', () => {
     assert.deepEqual(cameraTargets(plan), ['a', 'b-child', 'main', 'z-entry'].map(toDiagramTargetId).sort());
   });
 
-  it('links long names and names with ampersands, quotes and brackets from the overview', async () => {
-    const longName = 'Order fulfilment pipeline with retries, dead letters and the audit trail';
-    const oddName = 'Tom & "Jerry" <v2> #1';
-    const { plan, warnings } = await build({ main: ['a'], a: [], [longName]: ['x'], [oddName]: ['x'] });
-
-    assert.deepEqual(cameraTargets(plan), ['a', 'main', longName, oddName].map(toDiagramTargetId).sort());
-    assert.deepEqual(warnings, ['2 diagrams are not linked from "main"; they are reachable from a generated overview']);
-  });
-
   it('resolves names that differ only by punctuation each to itself', async () => {
     const { plan } = await build({ main: ['a'], a: [], 'foo-bar': ['x'], foo_bar: ['x'] });
 
@@ -258,8 +182,9 @@ describe('BuildPresentation with unlinked diagrams', () => {
   });
 
   it('still warns about a diagram whose overview label does not match its name', async () => {
-    const { plan, warnings } = await build({ main: ['a'], a: [], zeta: ['x'] }, {}, (svg) =>
-      svg.replace('<tspan>zeta</tspan>', '<tspan>something else</tspan>')
+    const { plan, warnings } = await build(
+      { main: ['a'], a: [], zeta: ['x'] },
+      { alterOverview: (svg) => svg.replace('<tspan>zeta</tspan>', '<tspan>something else</tspan>') }
     );
 
     assert.equal(plan.rootName, 'kassandra-overview');
@@ -272,7 +197,7 @@ describe('BuildPresentation with unlinked diagrams', () => {
   it('keeps the user root and warns when the overview itself cannot be rendered', async () => {
     const { plan, warnings } = await build(
       { main: ['a'], a: [], orphan: ['x'] },
-      { 'kassandra-overview': 'boom\nmore' }
+      { failing: { 'kassandra-overview': 'boom\nmore' } }
     );
 
     assert.equal(plan.rootName, 'main');

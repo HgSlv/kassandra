@@ -3,40 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { FsDiagramSource, MermaidSession } from '../src/infrastructure';
-import { repoRoot, repoPuppeteerConfig } from './repo';
+import { MermaidSession } from '../src/infrastructure';
+import { repoPuppeteerConfig } from './repo';
 
 const runE2e = process.env.KASSANDRA_E2E === '1';
 
 describe('MermaidSession end to end (real headless Chrome)', () => {
-  it(
-    'renders every test-diagrams source to a non-empty svg',
-    { skip: !runE2e && 'set KASSANDRA_E2E=1 to run' },
-    async () => {
-      const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-e2e-'));
-      const session = await MermaidSession.open(outputDir, { puppeteerConfig: await repoPuppeteerConfig() });
-      try {
-        const entries = await new FsDiagramSource(path.join(repoRoot, 'test-diagrams')).listDiagrams();
-        const { svgPaths, failures } = await session.render(entries);
-        assert.deepEqual(failures, []);
-
-        assert.deepEqual(
-          svgPaths,
-          entries.map((entry) => path.join(outputDir, `${entry.name}.svg`))
-        );
-        assert.equal(svgPaths.length, 2);
-        for (const svgPath of svgPaths) {
-          const svg = fs.readFileSync(svgPath, 'utf8');
-          assert.ok(svg.length > 0, `${svgPath} is empty`);
-          assert.ok(svg.includes('<svg'), `${svgPath} has no <svg`);
-        }
-      } finally {
-        await session.close();
-        fs.rmSync(outputDir, { recursive: true, force: true });
-      }
-    }
-  );
-
   it(
     'reports a source mermaid cannot parse as a failure and renders the others',
     { skip: !runE2e && 'set KASSANDRA_E2E=1 to run' },

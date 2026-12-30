@@ -300,11 +300,6 @@ describe('CameraPlanner root view', () => {
     approx(planner.rootView(square('mid', 500)).scale, 695.4 / 500);
     approx(planner.rootView(square('large', 1408)).scale, 695.4 / 1408);
   });
-
-  it('fits into the injected viewport below the same band', () => {
-    const planner = new CameraPlanner({ width: 2000, height: 2000 });
-    approx(planner.rootView(square('large', 4000)).scale, ((2000 - NAV_BAND_HEIGHT) * ROOT_CAMERA_FIT_PADDING) / 4000);
-  });
 });
 
 describe('nav band', () => {
@@ -335,10 +330,6 @@ describe('nav band', () => {
 });
 
 describe('cameraTranslation', () => {
-  it('is the 1200x800 design space', () => {
-    assert.deepEqual(DESIGN_VIEWPORT, { width: 1200, height: 800 });
-  });
-
   it('brings the view centre, zoomed, to the centre of the design space', () => {
     // translate(600 - cx*s, 434 - cy*s) for centre (110, 70) at scale 2: 434 = 68 + 732 / 2, the middle
     // of the area below the nav band.

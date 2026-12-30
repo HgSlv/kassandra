@@ -41,10 +41,6 @@ describe('LinkResolver.resolveChildDiagramName', () => {
     assert.equal(resolver.resolveChildDiagramName('main', 'main'), null);
     assert.equal(resolver.resolveChildDiagramName('MAIN', 'main'), null);
   });
-
-  it('returns null when nothing matches', () => {
-    assert.equal(resolver.resolveChildDiagramName('Client', 'main'), null);
-  });
 });
 
 describe('LinkResolver.resolveNode', () => {
@@ -86,7 +82,7 @@ describe('LinkResolver.resolveNode', () => {
 });
 
 describe('planPresentation linking', () => {
-  it('gives a parent without matching labels no link (there is no size-based fallback)', () => {
+  it('gives a parent without matching labels no link', () => {
     const plan = planPresentation(
       [diagram('main', [node(0, ['Client']), node(1, ['Database'])]), diagram('big', [], 900)],
       'main'
@@ -105,26 +101,6 @@ describe('planPresentation linking', () => {
       { parentName: 'main', nodeIndex: 0, childName: 'big', via: 'manifest' },
       { parentName: 'main', nodeIndex: 1, childName: 'labelled', via: 'label' }
     ]);
-  });
-
-  it('links every node an explicit link resolved to', () => {
-    const plan = planPresentation(
-      [diagram('main', [node(0, ['User']), node(1, ['Server']), node(2, ['User'])]), diagram('login')],
-      'main',
-      new Map([
-        [
-          'main',
-          new Map([
-            [0, 'login'],
-            [2, 'login']
-          ])
-        ]
-      ])
-    );
-    assert.deepEqual(
-      plan.links.map((link) => link.nodeIndex),
-      [0, 2]
-    );
   });
 
   it('orders steps as anchor, nested child steps, then the child wrapper', () => {

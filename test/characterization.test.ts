@@ -2,22 +2,9 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { BuildPresentation, DiagramEntry, DiagramRenderer, PresentationWriter, RenderResult } from '../src/application';
-import {
-  NAV_BAND_HEIGHT,
-  DESIGN_VIEWPORT,
-  Link,
-  MAX_ROOT_ZOOM,
-  PresentationPlan,
-  toDiagramTargetId
-} from '../src/domain';
-import {
-  CheerioParsedDiagrams,
-  CheerioSvgParser,
-  FsDiagramSource,
-  FsLinkManifestSource,
-  SvgPresentationEmitter
-} from '../src/infrastructure';
+import { DiagramEntry, DiagramRenderer, RenderResult } from '../src/application';
+import { NAV_BAND_HEIGHT, DESIGN_VIEWPORT, Link, MAX_ROOT_ZOOM, toDiagramTargetId } from '../src/domain';
+import { RecordedBuild, recordBuild } from './record-build';
 import { repoRoot } from './repo';
 
 interface DiagramSet {
@@ -47,52 +34,14 @@ class CommittedRenders implements DiagramRenderer {
   }
 }
 
-class CapturingWriter implements PresentationWriter {
-  svg: string | undefined;
+const build = (setName: string, { root }: DiagramSet): Promise<RecordedBuild> =>
+  recordBuild(sourceDirs[setName], root, new CommittedRenders(setName));
 
-  write(_outputPath: string, svg: string): Promise<void> {
-    this.svg = svg;
-    return Promise.resolve();
-  }
-}
-
-/** Records the plan's links on their way to the real emitter. */
-class LinkRecordingEmitter extends SvgPresentationEmitter {
-  links: readonly Link[] = [];
-
-  emit(parsed: CheerioParsedDiagrams, plan: PresentationPlan): string {
-    this.links = plan.links;
-    return super.emit(parsed, plan);
-  }
-}
-
-async function compileWithLinks(
-  setName: string,
-  diagramSet: DiagramSet
-): Promise<{ svg: string; links: readonly Link[] }> {
-  const writer = new CapturingWriter();
-  const emitter = new LinkRecordingEmitter();
-  await new BuildPresentation({
-    source: new FsDiagramSource(sourceDirs[setName]),
-    linkManifest: new FsLinkManifestSource(sourceDirs[setName]),
-    renderer: new CommittedRenders(setName),
-    parser: new CheerioSvgParser(),
-    emitter,
-    writer
-  }).execute({ rootName: diagramSet.root, outputPath: `${setName}.svg` });
-  assert.ok(writer.svg !== undefined, 'nothing was written');
-  return { svg: writer.svg, links: emitter.links };
-}
-
-async function compile(setName: string, diagramSet: DiagramSet): Promise<string> {
-  return (await compileWithLinks(setName, diagramSet)).svg;
-}
-
-describe('fractal svg compiler characterization', () => {
+describe('presentation svg characterization', () => {
   for (const [setName, diagramSet] of Object.entries(diagramSets)) {
     it(`compiles ${setName} identically to the committed oracle`, async () => {
       const expectedSvg = fs.readFileSync(path.join(fixturesDir, 'expected', `${setName}.svg`), 'utf8');
-      assert.equal(await compile(setName, diagramSet), expectedSvg);
+      assert.equal((await build(setName, diagramSet)).svg, expectedSvg);
     });
   }
 });
@@ -100,7 +49,7 @@ describe('fractal svg compiler characterization', () => {
 describe('presentation svg design space', () => {
   for (const [setName, diagramSet] of Object.entries(diagramSets)) {
     it(`declares the design space as the viewBox of ${setName} and uses no window units`, async () => {
-      const svg = await compile(setName, diagramSet);
+      const { svg } = await build(setName, diagramSet);
       const rootTag = svg.slice(0, svg.indexOf('>') + 1);
       assert.match(rootTag, /id="master-svg"/);
       assert.match(rootTag, / viewBox="0 0 1200 800"/);
@@ -138,10 +87,11 @@ describe('presentation svg nesting and reset button', () => {
   };
 
   for (const [setName, diagramSet] of Object.entries(diagramSets)) {
-    it(`emits ${setName} without overlays, one wrapper per nested copy and one Reset View anchor`, async () => {
-      const { svg, links } = await compileWithLinks(setName, diagramSet);
-      assert.equal(occurrences(svg, 'fullscreen-diagram'), 0);
-      assert.equal(occurrences(svg, 'overlay-'), 0);
+    it(`emits ${setName} without scripts, one wrapper per nested copy and one Reset View anchor`, async () => {
+      const {
+        svg,
+        plan: { links }
+      } = await build(setName, diagramSet);
       assert.equal(occurrences(svg, '<script'), 0);
       assert.equal(occurrences(svg, '<a href="#">'), 1);
 
@@ -160,7 +110,7 @@ describe('presentation svg nesting and reset button', () => {
 describe('presentation svg nav band and navigation pill', () => {
   for (const [setName, diagramSet] of Object.entries(diagramSets)) {
     it(`centres the pill of ${setName} in the band and fits the root view below it`, async () => {
-      const svg = await compile(setName, diagramSet);
+      const { svg } = await build(setName, diagramSet);
       const pill = svg.match(
         /<g class="nav-title nav-title-0[^"]*">(?:<title>[^<]*<\/title>)?<rect x="[\d.]+" y="([\d.]+)" width="[\d.]+" height="([\d.]+)"/
       );
@@ -187,7 +137,7 @@ describe('presentation svg nav band and navigation pill', () => {
   }
 
   it('draws the pill at least 44px high from 320px wide in windows no wider than tall', async () => {
-    const svg = await compile('test-diagrams', diagramSets['test-diagrams']);
+    const { svg } = await build('test-diagrams', diagramSets['test-diagrams']);
     const tiers = [
       ...svg.matchAll(
         /@media \(max-aspect-ratio: 1\/1\) and (?:\(min-width: (\d+)px\) and )?\(max-width: (\d+)px\) \{ [^{]*\{ transform: translateY\(([-\d.]+)px\) scale\(([\d.]+)\); \}/g
@@ -226,7 +176,7 @@ describe('presentation svg child reveal css', () => {
 
   for (const [setName, diagramSet] of Object.entries(diagramSets)) {
     it(`hides ${setName} children until they hold the target, and keeps hidden links inert`, async () => {
-      const svg = await compile(setName, diagramSet);
+      const { svg } = await build(setName, diagramSet);
       const { css, rules } = masterRules(svg);
       const ruleFor = (selector: string) => rules.find((rule) => rule.selectors.includes(selector));
 
@@ -258,11 +208,6 @@ describe('presentation svg child reveal css', () => {
       assert.match(hide.declarations, /visibility 0s linear 1s/, 'once the camera has arrived');
       const reduced = css.slice(css.indexOf('prefers-reduced-motion'));
       assert.ok(reduced.includes(hideSelector), 'the hiding does not animate for reduced motion');
-
-      assert.ok(!svg.includes('<script'), `${setName} contains a script`);
-      for (const forbidden of [/[0-9]\s*vw/, /[0-9]\s*vh/, /calc\(/]) {
-        assert.doesNotMatch(css, forbidden);
-      }
     });
   }
 });

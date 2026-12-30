@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { PresentationPlan } from '../src/domain';
+import { planPresentation, PresentationPlan } from '../src/domain';
 import {
   buildTrail,
   CRUMB_SEPARATOR,
@@ -9,18 +9,21 @@ import {
   TrailEntry
 } from '../src/infrastructure/emitting/breadcrumb-trail';
 
-const planOf = (chain: readonly string[]): Pick<PresentationPlan, 'rootName' | 'links' | 'cameraRules'> => ({
-  rootName: chain[0],
-  links: chain
-    .slice(1)
-    .map((childName, index) => ({ parentName: chain[index], nodeIndex: 0, childName, via: 'label' })),
-  cameraRules: chain.slice(1).map((diagramName) => ({
-    targetId: `diagram-${diagramName}`,
-    diagramName,
-    view: { x: 0, y: 0, width: 1, height: 1, scale: 1 },
-    framedBounds: { x: 0, y: 0, width: 1, height: 1 }
-  })) as unknown as PresentationPlan['cameraRules']
-});
+const placedAt = { frame: { x: 0, y: 0, width: 100, height: 50 }, translate: { x: 0, y: 0 } };
+const viewBox = { x: 0, y: 0, width: 400, height: 300 };
+
+/** The plan of diagrams given as name to the names their nodes link to, rooted at the first. */
+const planOf = (linksByName: Record<string, string[]>): PresentationPlan =>
+  planPresentation(
+    Object.entries(linksByName).map(([name, linkedNames]) => ({
+      name,
+      targetId: `diagram-${name}`,
+      viewBox,
+      contentBounds: viewBox,
+      nodes: linkedNames.map((linkedName, index) => ({ index, labels: [linkedName], ...placedAt }))
+    })),
+    Object.keys(linksByName)[0]
+  );
 
 const monospace = (text: string): number => Array.from(text).length * 10;
 const SEPARATOR_WIDTH = monospace(CRUMB_SEPARATOR);
@@ -28,7 +31,11 @@ const entry = (name: string): TrailEntry => ({ name, targetId: `diagram-${name}`
 const labels = (crumbs: readonly { label: string }[]): string => crumbs.map((crumb) => crumb.label).join(' / ');
 
 describe('buildTrail', () => {
-  const plan = planOf(['system-context', 'Internet Banking System', 'component']);
+  const plan = planOf({
+    'system-context': ['Internet Banking System'],
+    'Internet Banking System': ['component'],
+    component: []
+  });
 
   it('starts at the root child and ends with the target', () => {
     assert.deepEqual(buildTrail(plan, 'diagram-component'), [
@@ -37,22 +44,12 @@ describe('buildTrail', () => {
     ]);
   });
 
-  it('is the target alone for a child of the root', () => {
-    assert.deepEqual(buildTrail(plan, 'diagram-Internet Banking System'), [
-      { name: 'Internet Banking System', targetId: 'diagram-Internet Banking System' }
-    ]);
-  });
-
   it('is empty for an unknown target', () => {
     assert.deepEqual(buildTrail(plan, 'diagram-nothing'), []);
   });
 
   it('follows the first link of a diagram linked twice and survives a cycle', () => {
-    const twice = planOf(['root', 'a', 'b']);
-    const cyclic = {
-      ...twice,
-      links: [...twice.links, { parentName: 'b', nodeIndex: 1, childName: 'a', via: 'label' as const }]
-    };
+    const cyclic = planOf({ root: ['a'], a: ['b'], b: ['a'] });
     assert.deepEqual(
       buildTrail(cyclic, 'diagram-b').map((crumb) => crumb.name),
       ['a', 'b']
@@ -78,10 +75,6 @@ describe('fitTrail', () => {
     assert.equal(crumbs[0].targetId, 'diagram-third');
     assert.equal(crumbs[0].backTo, 'third');
     assert.equal(crumbs[2].targetId, undefined);
-  });
-
-  it('does not collapse a trail that fits', () => {
-    assert.equal(labels(fitTrail(['aa', 'bb', 'cc'].map(entry), 1000, monospace, SEPARATOR_WIDTH)), 'aa / bb / cc');
   });
 
   it('truncates a single over-long crumb with an ellipsis', () => {

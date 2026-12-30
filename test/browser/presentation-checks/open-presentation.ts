@@ -2,15 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Browser, Page } from 'puppeteer';
-import { BuildPresentation, PresentationWriter } from '../../../src/application';
 import { Diagram, PresentationPlan, planPresentation, resolveLinkManifest } from '../../../src/domain';
 import {
   CheerioSvgParser,
-  FsDiagramSource,
   FsLinkManifestSource,
   MermaidSession,
   SvgPresentationEmitter
 } from '../../../src/infrastructure';
+import { recordBuild } from '../../record-build';
 import { repoPuppeteerConfig } from '../../repo';
 import { WindowSize } from './screen-box';
 
@@ -63,15 +62,6 @@ export async function compilePresentation(
   return { svg: new SvgPresentationEmitter().emit(parsed, plan), plan, diagrams: parsed.diagrams };
 }
 
-class CapturingWriter implements PresentationWriter {
-  svg = '';
-
-  write(_outputPath: string, svg: string): Promise<void> {
-    this.svg = svg;
-    return Promise.resolve();
-  }
-}
-
 /** A presentation built from Mermaid sources, and the directories it was built in. */
 export interface BuiltPresentation {
   readonly svg: string;
@@ -88,18 +78,10 @@ export async function buildFromSources(sources: Record<string, string>, workDir:
     fs.writeFileSync(path.join(sourceDir, `${name}.mmd`), source);
   }
   const session = await MermaidSession.open(renderedDir, { puppeteerConfig: await repoPuppeteerConfig() });
-  const writer = new CapturingWriter();
   try {
-    await new BuildPresentation({
-      source: new FsDiagramSource(sourceDir),
-      linkManifest: new FsLinkManifestSource(sourceDir),
-      renderer: session,
-      parser: new CheerioSvgParser(),
-      emitter: new SvgPresentationEmitter(),
-      writer
-    }).execute({ rootName: 'root', outputPath: 'presentation.svg' });
+    const { svg } = await recordBuild(sourceDir, 'root', session);
+    return { svg, sourceDir, renderedDir };
   } finally {
     await session.close();
   }
-  return { svg: writer.svg, sourceDir, renderedDir };
 }

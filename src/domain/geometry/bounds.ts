@@ -153,10 +153,6 @@ function enclosing(boxes: Iterable<Bounds>): Bounds | null {
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 }
 
-function union(first: Bounds, second: Bounds): Bounds | null {
-  return enclosing([first, second]);
-}
-
 /** Bounds of the content shapes, or the fallback when none is finite. */
 function ofContent(shapes: readonly ShapeData[], fallback: Bounds): Bounds {
   const boxes: Bounds[] = [];
@@ -182,4 +178,4 @@ function ofNodeFrame(frameShape: ShapeData | null, foreignObject: ShapeData | nu
   return frame;
 }
 
-export const Bounds = { fromShape, transformed, enclosing, union, ofContent, ofNodeFrame };
+export const Bounds = { fromShape, transformed, enclosing, ofContent, ofNodeFrame };

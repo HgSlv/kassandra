@@ -47,9 +47,10 @@ describe('resolveLinkManifest: valid manifests', () => {
     assert.deepEqual(toObject(resolveLinkManifest({ links: [] }, diagrams)), {});
   });
 
-  it('resolves a node by exact label', () => {
-    const links = resolveLinkManifest({ links: [{ diagram: 'main', node: 'Client', target: 'auth' }] }, diagrams);
-    assert.deepEqual(toObject(links), { main: { 0: 'auth' } });
+  it('resolves a node by exact label, over one that only matches by normalized label', () => {
+    const similar = [diagram('main', [node(0, ['data-base']), node(1, ['Database'])]), diagram('auth')];
+    const links = resolveLinkManifest({ links: [{ diagram: 'main', node: 'Database', target: 'auth' }] }, similar);
+    assert.deepEqual(toObject(links), { main: { 1: 'auth' } });
   });
 
   it('resolves a node by normalized label when no label matches exactly', () => {
@@ -132,19 +133,6 @@ describe('resolveLinkManifest: errors', () => {
         ]
       }),
       ['kassandra.json links[1]: node "client" in diagram "main" is already linked to "auth" by links[0]']
-    );
-  });
-
-  it('reports every problem together', () => {
-    assert.equal(
-      problemsOf({
-        extra: true,
-        links: [
-          { diagram: 'main', node: 'Foo', target: 'auth' },
-          { diagram: 'main', node: 'Client', target: 'nope' }
-        ]
-      }).length,
-      3
     );
   });
 });

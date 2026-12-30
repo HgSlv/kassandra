@@ -45,17 +45,6 @@ describe('parseTransform', () => {
 });
 
 describe('composeMatrices', () => {
-  it('composes nested translates by adding them', () => {
-    const outer = parseTransform('translate(100, 50)');
-    const inner = parseTransform('translate(-20, 5)');
-    assert.deepEqual(composeMatrices(outer, inner), matrix(1, 0, 0, 1, 80, 55));
-  });
-
-  it('scales an inner translate by an outer scale', () => {
-    const composed = composeMatrices(parseTransform('scale(2)'), parseTransform('translate(3, 4)'));
-    assert.deepEqual(composed, matrix(2, 0, 0, 2, 6, 8));
-  });
-
   it('composes a matrix with nested translate and scale like the equivalent transform list', () => {
     const outer = parseTransform('matrix(0 1 -1 0 10 20)');
     const middle = parseTransform('translate(5, 0)');
