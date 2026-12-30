@@ -1,11 +1,11 @@
-import { describe, it } from 'node:test';
+import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import * as cheerio from 'cheerio';
-import { isTag } from 'domhandler';
-import { buildFromSources } from './browser/presentation-checks/open-presentation';
+import { Browser } from '../src/adapters';
+import { DESIGN_VIEWPORT } from '../src/domain';
+import { buildFromSources, launchBrowser, openSvg } from './browser/presentation-checks/open-presentation';
 import { skipE2e } from './repo';
 
 const HOSTILE_HTML = `<script>alert(1)</script><img src='x' onerror='alert(1)'><a href='javascript:alert(1)'>link</a>`;
@@ -27,32 +27,75 @@ flowchart TD
     A->>A: ${HOSTILE_HTML}`
 };
 
-const EXECUTABLE_ELEMENT = /^(script|iframe|object|embed)$/i;
-const EVENT_HANDLER_NAME = /^on/i;
-const EXECUTABLE_URL = /^\s*(javascript|data:text\/html)/i;
+const inSvg = (content: string): string =>
+  `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">${content}</svg>`;
 
-function findExecutableContent(svg: string): string[] {
-  const $ = cheerio.load(svg, { xmlMode: true });
-  const elements = $('*').toArray().filter(isTag);
-  return elements.flatMap((element) => [
-    ...(EXECUTABLE_ELEMENT.test(element.name) ? [`<${element.name}>`] : []),
-    ...Object.entries(element.attribs)
-      .filter(([name, value]) => EVENT_HANDLER_NAME.test(name) || EXECUTABLE_URL.test(value))
-      .map(([name, value]) => `${name}="${value}"`)
-  ]);
+const unsafeSvgs: Record<string, string> = {
+  'a script': inSvg('<script>1</script>'),
+  'a script with a namespace prefix': inSvg('<s:script xmlns:s="http://www.w3.org/2000/svg">1</s:script>'),
+  'an HTML frame': inSvg('<foreignObject><iframe xmlns="http://www.w3.org/1999/xhtml"/></foreignObject>'),
+  'an event handler': inSvg('<rect onclick="1"/>'),
+  'a script link': inSvg('<a href="javascript:1"/>'),
+  'a script link broken by a line feed': inSvg('<a xlink:href=" java&#10;script:1"/>'),
+  'an animated link': inSvg('<a><animate attributeName="href" values="#;javascript:1"/></a>'),
+  'malformed XML': inSvg('<g>')
+};
+
+/** Chrome judges, because a parser shared with Kassandra would share its mistakes. */
+async function findUnsafeContent(browser: Browser, svg: string, workDir: string): Promise<string[]> {
+  const svgPath = path.join(workDir, 'judged.svg');
+  fs.writeFileSync(svgPath, svg);
+  const page = await openSvg(browser, svgPath, DESIGN_VIEWPORT);
+  try {
+    return await page.evaluate(() => {
+      const EXECUTABLE_ELEMENT = /^(script|iframe|object|embed)$/i;
+      const EVENT_HANDLER_NAME = /^on/i;
+      const EXECUTABLE_URL = /^(javascript|data:text\/html)/i;
+      const ANIMATED_LINK_OR_HANDLER = /^(on|(xlink:)?href$)/i;
+      const withoutWhitespace = (url: string): string => url.replace(/\s/g, ''); // Browsers ignore line feeds in a URL.
+
+      if (document.querySelector('parsererror')) return ['malformed XML'];
+      return Array.from(document.querySelectorAll('*')).flatMap((element) => [
+        ...(EXECUTABLE_ELEMENT.test(element.localName) ? [`<${element.localName}>`] : []),
+        ...(ANIMATED_LINK_OR_HANDLER.test(element.getAttribute('attributeName') ?? '') ? ['an animated link'] : []),
+        ...Array.from(element.attributes)
+          .filter(
+            ({ localName, value }) =>
+              EVENT_HANDLER_NAME.test(localName) || EXECUTABLE_URL.test(withoutWhitespace(value))
+          )
+          .map(({ name, value }) => `${name}="${value}"`)
+      ]);
+    });
+  } finally {
+    await page.close();
+  }
 }
 
-describe('a presentation of hostile diagrams (real headless Chrome)', () => {
-  it('holds nothing that a browser would run', { skip: skipE2e }, async () => {
-    const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-hostile-'));
-    try {
-      const { svg, diagrams, warnings } = await buildFromSources(hostileSources, workDir);
+describe('a presentation of hostile diagrams (real headless Chrome)', { skip: skipE2e }, () => {
+  let workDir: string;
+  let browser: Browser;
 
-      assert.deepEqual(warnings, []);
-      assert.deepEqual(diagrams.map(({ name }) => name).sort(), Object.keys(hostileSources).sort());
-      assert.deepEqual(findExecutableContent(svg), []);
-    } finally {
-      fs.rmSync(workDir, { recursive: true, force: true });
-    }
+  before(async () => {
+    workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-hostile-'));
+    browser = await launchBrowser();
   });
+
+  after(async () => {
+    await browser?.close();
+    if (workDir) fs.rmSync(workDir, { recursive: true, force: true });
+  });
+
+  it('holds nothing that a browser would run', async () => {
+    const { svg, diagrams, warnings } = await buildFromSources(hostileSources, workDir);
+
+    assert.deepEqual(warnings, []);
+    assert.deepEqual(diagrams.map(({ name }) => name).sort(), Object.keys(hostileSources).sort());
+    assert.deepEqual(await findUnsafeContent(browser, svg, workDir), []);
+  });
+
+  for (const [description, svg] of Object.entries(unsafeSvgs)) {
+    it(`is judged by a check that reports ${description}`, async () => {
+      assert.equal((await findUnsafeContent(browser, svg, workDir)).length, 1);
+    });
+  }
 });
