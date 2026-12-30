@@ -22,6 +22,19 @@ describe('LinkResolver.resolveChildDiagramName', () => {
     assert.equal(japanese.resolveChildDiagramName('在庫', 'main'), null);
   });
 
+  it('ignores emoji, including those Unicode counts as letters, digits or marks', () => {
+    const settings = new LinkResolver(catalogOf(diagram('main'), diagram('settings'), diagram('💰')));
+    for (const label of ['⚙️ Settings', 'ℹ️ Settings', '① Settings', '🚀 Settings']) {
+      assert.equal(settings.resolveChildDiagramName(label, 'main'), 'settings', label);
+    }
+    assert.equal(settings.resolveChildDiagramName('🚀', 'main'), null);
+  });
+
+  it('matches an accented name however its accents are stored', () => {
+    const cafe = new LinkResolver(catalogOf(diagram('main'), diagram('café'.normalize('NFD'))));
+    assert.equal(cafe.resolveChildDiagramName('Café'.normalize('NFC'), 'main'), 'café'.normalize('NFD'));
+  });
+
   it('rejects a link to the current diagram', () => {
     assert.equal(resolver.resolveChildDiagramName('main', 'main'), null);
     assert.equal(resolver.resolveChildDiagramName('MAIN', 'main'), null);
