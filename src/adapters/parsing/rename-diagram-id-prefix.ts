@@ -1,4 +1,4 @@
-import { Element, findAll, replaceText, textOf } from './svg-tree';
+import { Element, findAll, replaceText, textContent } from './svg-tree';
 
 const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -30,7 +30,7 @@ export function renameDiagramIdPrefix(root: Element, originalId: string, uniqueI
   }
 
   for (const style of findAll(root, 'style')) {
-    const css = textOf([style]);
+    const css = textContent(style);
     const renamedCss = css.replace(reference, rename);
     if (renamedCss !== css) replaceText(style, renamedCss);
   }

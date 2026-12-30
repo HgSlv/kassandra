@@ -16,7 +16,7 @@ import {
   ViewBox
 } from '../../domain';
 import { renameDiagramIdPrefix } from './rename-diagram-id-prefix';
-import { Element, findAll, matches, parseSvg, textOf } from './svg-tree';
+import { Element, findAll, matches, parseSvg, textContent } from './svg-tree';
 
 export interface DiagramDocument {
   readonly root: Element;
@@ -64,8 +64,9 @@ const C4_BOUNDARY_SELECTOR = 'g:has(> rect):has(> text):not(.node, .node *)';
 /** C4 boxes and boundaries also show a type and a description, which must not link. */
 function c4Name(element: Element): string {
   const boxNameRows = findAll(element, '.c4-name .text-outer-tspan');
-  if (boxNameRows.length > 0) return boxNameRows.map((row) => textOf([row])).join(' ');
-  return textOf(findAll(element, '> text').slice(0, 1));
+  if (boxNameRows.length > 0) return boxNameRows.map(textContent).join(' ');
+  const [boundaryName] = findAll(element, '> text');
+  return boundaryName ? textContent(boundaryName) : '';
 }
 
 /** Boxes come before the groups around them so that a box wins a label they share. */
@@ -75,14 +76,14 @@ function findDiagramNodes(root: Element): Element[] {
   if (boxes.length + groups.length > 0) return [...boxes, ...groups];
 
   const holdsTextAndShape = (group: Element): boolean =>
-    textOf(findAll(group, 'text, foreignObject')).trim().length > 0 &&
+    findAll(group, 'text, foreignObject').some((text) => textContent(text).trim().length > 0) &&
     findAll(group, 'rect, circle, polygon, ellipse').length > 0;
   return findAll(root, 'g').filter(holdsTextAndShape);
 }
 
 function snapshotNode(root: Element, element: Element): NodeSnapshot {
   return {
-    labelTexts: isC4(root) ? [c4Name(element)] : findAll(element, LABEL_SELECTOR).map((label) => textOf([label])),
+    labelTexts: isC4(root) ? [c4Name(element)] : findAll(element, LABEL_SELECTOR).map(textContent),
     frameShape: firstShape(element, FRAME_SHAPE_SELECTOR, element),
     foreignObject: firstShape(element, 'foreignObject'),
     nodeToDiagram: transformInto(element, root)

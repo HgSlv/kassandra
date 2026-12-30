@@ -30,8 +30,6 @@ export const findAll = (root: Element, selector: string): Element[] => selectAll
 
 export const matches = (element: Element, selector: string): boolean => is<AnyNode, Element>(element, selector, XML);
 
-export const textOf = (nodes: readonly Element[]): string => nodes.map((node) => textContent(node)).join('');
-
 export function replaceText(element: Element, text: string): void {
   element.children = [];
   appendChild(element, new Text(text));
@@ -44,4 +42,4 @@ export function wrapIn(wrapper: Element, element: Element): void {
 
 export const copyChildren = (element: Element): ChildNode[] => element.children.map((child) => cloneNode(child, true));
 
-export { appendChild, Element };
+export { appendChild, Element, textContent };
