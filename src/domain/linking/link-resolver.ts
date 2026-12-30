@@ -1,7 +1,7 @@
 import { Diagram, DiagramNode } from '../diagram';
 import { ExplicitLinks, Link } from './link';
 
-export const normalizeName = (value: string): string => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+export const normalizeName = (value: string): string => value.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '');
 
 export interface NodeLink {
   readonly childName: string;

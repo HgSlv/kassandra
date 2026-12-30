@@ -16,6 +16,12 @@ describe('LinkResolver.resolveChildDiagramName', () => {
     assert.equal(resolver.resolveChildDiagramName('auth-service', 'main'), 'Auth Service');
   });
 
+  it('tells names in other scripts apart, and ignores the space a wrapped name gets', () => {
+    const japanese = new LinkResolver(catalogOf(diagram('main'), diagram('支払'), diagram('顧客注文管理システム')));
+    assert.equal(japanese.resolveChildDiagramName('顧客注文管理シス テム', 'main'), '顧客注文管理システム');
+    assert.equal(japanese.resolveChildDiagramName('在庫', 'main'), null);
+  });
+
   it('rejects a link to the current diagram', () => {
     assert.equal(resolver.resolveChildDiagramName('main', 'main'), null);
     assert.equal(resolver.resolveChildDiagramName('MAIN', 'main'), null);
