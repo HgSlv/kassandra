@@ -1,7 +1,7 @@
 import { createHash } from 'crypto';
 import * as path from 'path';
 import * as fs from 'fs-extra';
-import { DiagramEntry, DiagramRenderer, RenderResult } from '../../application';
+import { DiagramEntry, DiagramRenderer, RenderResult } from '../../ports';
 import { readMermaidSource } from './read-mermaid-source';
 
 export interface RenderStats {

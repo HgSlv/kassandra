@@ -1,5 +1,5 @@
 import * as cheerio from 'cheerio';
-import { PresentationEmitter } from '../../application';
+import { PresentationEmitter } from '../../ports';
 import {
   Bounds,
   ChildWrapperStep,

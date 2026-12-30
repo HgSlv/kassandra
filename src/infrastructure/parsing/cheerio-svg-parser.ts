@@ -4,7 +4,7 @@ import * as cheerio from 'cheerio';
 import type { Cheerio, CheerioAPI } from 'cheerio';
 import { isTag } from 'domhandler';
 import type { AnyNode, Element } from 'domhandler';
-import { ParsedDiagrams, SvgParser } from '../../application';
+import { ParsedDiagrams, SvgParser } from '../../ports';
 import {
   composeMatrices,
   assignTargetIds,

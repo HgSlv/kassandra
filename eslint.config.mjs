@@ -59,8 +59,9 @@ export default tseslint.config(
     languageOptions: { sourceType: 'commonjs' },
     rules: { '@typescript-eslint/no-require-imports': 'off' }
   },
-  layerImports('domain', '^(?!\\.)|(^|/)(application|infrastructure|interface)(/|$)', 'other domain files'),
-  layerImports('application', '^\\.\\./(infrastructure|interface)(/|$)', 'domain and packages'),
-  layerImports('infrastructure', '^(\\.\\./)+interface(/|$)', 'application, domain and packages'),
+  layerImports('domain', '^(?!\\.)|(^|/)(ports|application|infrastructure|interface)(/|$)', 'other domain files'),
+  layerImports('ports', '^(?!\\.)|(^|/)(application|infrastructure|interface)(/|$)', 'domain and other ports'),
+  layerImports('application', '^(\\.\\./)+(infrastructure|interface)(/|$)', 'ports, domain and packages'),
+  layerImports('infrastructure', '^(\\.\\./)+(application|interface)(/|$)', 'ports, domain and packages'),
   prettier
 );

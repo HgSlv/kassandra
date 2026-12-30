@@ -1,10 +1,10 @@
 import { ServerResponse } from 'http';
 import * as path from 'path';
 import { performance } from 'perf_hooks';
-import { BuildPresentation, PresentationWriter } from '../../application';
+import { PresentationBuilder } from '../../application';
+import { BuildPresentation, PresentationWriter } from '../../ports';
 import {
   CachingRenderer,
-  CheerioParsedDiagrams,
   CheerioSvgParser,
   errorMessage,
   FsDiagramSource,
@@ -45,7 +45,7 @@ const serverSentEvent = (name: string, data: object): string => `event: ${name}\
 export class LivePresentation {
   private readonly renderer: CachingRenderer;
   private readonly writer: LatestSvgWriter;
-  private readonly buildPresentation: BuildPresentation<CheerioParsedDiagrams>;
+  private readonly buildPresentation: BuildPresentation;
   private readonly browsers = new Set<ServerResponse>();
   private buildNumber = 0;
   private latestError: string | undefined;
@@ -53,7 +53,7 @@ export class LivePresentation {
   constructor(private readonly options: LivePresentationOptions) {
     this.renderer = new CachingRenderer(options.session, options.renderedDir);
     this.writer = new LatestSvgWriter(options.mirrorPath && path.resolve(options.mirrorPath));
-    this.buildPresentation = new BuildPresentation({
+    this.buildPresentation = new PresentationBuilder({
       source: new FsDiagramSource(options.inputDir),
       linkManifest: new FsLinkManifestSource(options.inputDir),
       renderer: this.renderer,

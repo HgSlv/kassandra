@@ -2,7 +2,7 @@ import { Command, Flags, Args } from '@oclif/core';
 import * as os from 'os';
 import * as path from 'path';
 import * as fs from 'fs-extra';
-import { BuildPresentation } from '../../application';
+import { PresentationBuilder } from '../../application';
 import {
   CheerioSvgParser,
   errorMessage,
@@ -53,7 +53,7 @@ export default class Build extends Command {
     let session: MermaidSession | undefined;
     try {
       session = await MermaidSession.open(tempDir, { puppeteerConfig });
-      const buildPresentation = new BuildPresentation({
+      const buildPresentation = new PresentationBuilder({
         source: new FsDiagramSource(inputDir),
         linkManifest: new FsLinkManifestSource(inputDir),
         renderer: session,

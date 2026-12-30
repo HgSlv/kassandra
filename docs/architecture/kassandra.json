@@ -21,6 +21,11 @@
       "target": "interface"
     },
     {
+      "diagram": "kassandra",
+      "node": "ports",
+      "target": "ports"
+    },
+    {
       "diagram": "domain",
       "node": "geometry",
       "target": "domain-geometry"
@@ -64,6 +69,16 @@
       "diagram": "interface",
       "node": "dev",
       "target": "interface-dev"
+    },
+    {
+      "diagram": "ports",
+      "node": "in",
+      "target": "ports-in"
+    },
+    {
+      "diagram": "ports",
+      "node": "out",
+      "target": "ports-out"
     }
   ]
 }

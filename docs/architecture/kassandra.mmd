@@ -3,9 +3,13 @@ flowchart TD
   n1["domain"]
   n2["infrastructure"]
   n3["interface"]
+  n4["ports"]
   n0 --> n1
-  n2 --> n0
+  n0 --> n4
   n2 --> n1
+  n2 --> n4
   n3 --> n0
   n3 --> n1
   n3 --> n2
+  n3 --> n4
+  n4 --> n1
