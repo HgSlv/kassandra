@@ -12,7 +12,7 @@ import { escapeXml } from './escape-xml';
 import { navigationBarMarkup } from './navigation-bar';
 import { presentationCss } from './presentation-stylesheet';
 import { ParsedSvgDiagrams, DiagramDocument } from '../parsing/mermaid-svg-parser';
-import { appendChild, copyChildren, findAll, parseSvg, serializeSvg, wrapIn } from '../parsing/svg-tree';
+import { appendChild, copyChildren, findAll, parseElement, serializeElement, wrapIn } from '../parsing/svg-tree';
 
 const formatWrapperTransform = ({ translate, scale, contentOffset }: ChildWrapperTransform): string =>
   `translate(${translate.x}, ${translate.y}) scale(${scale}) translate(${contentOffset.x}, ${contentOffset.y})`;
@@ -30,7 +30,7 @@ export class SvgPresentationEmitter implements PresentationEmitter<ParsedSvgDiag
     }
 
     const { width, height } = DESIGN_VIEWPORT;
-    const masterSvg = parseSvg(
+    const masterSvg = parseElement(
       `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="master-svg" xml:lang="en" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet" width="100%" height="100%">` +
         `<title>${escapeXml(plan.title)}</title>` +
         `<style>${escapeXml(presentationCss(plan))}</style>` +
@@ -39,13 +39,13 @@ export class SvgPresentationEmitter implements PresentationEmitter<ParsedSvgDiag
     );
     const [camera] = findAll(masterSvg, '#camera');
     appendChild(camera, documentOf(plan.rootName).root);
-    return serializeSvg(masterSvg);
+    return serializeElement(masterSvg);
   }
 
   private applyStep(step: PlanStep, documentOf: (name: string) => DiagramDocument): void {
     if (step.kind === 'anchor') {
       const label = `Open ${escapeXml(step.targetName)} diagram`;
-      const anchor = parseSvg(`<a href="#${step.targetId}"><title>${label}</title></a>`);
+      const anchor = parseElement(`<a href="#${step.targetId}"><title>${label}</title></a>`);
       wrapIn(anchor, documentOf(step.diagramName).nodeElements[step.nodeIndex]);
       return;
     }
@@ -55,7 +55,7 @@ export class SvgPresentationEmitter implements PresentationEmitter<ParsedSvgDiag
   private appendChildWrapper(step: ChildWrapperStep, parent: DiagramDocument, child: DiagramDocument): void {
     const groundRect = (className: string, { x, y, width, height }: Bounds): string =>
       `<rect class="${className}" x="${x}" y="${y}" width="${width}" height="${height}" fill="${GROUND}"/>`;
-    const childWrapper = parseSvg(
+    const childWrapper = parseElement(
       `<g id="${step.targetId}" class="child-diagram" transform="${formatWrapperTransform(step.transform)}">` +
         groundRect('child-diagram-cover', step.cover) +
         groundRect('child-diagram-backdrop', step.backdrop) +

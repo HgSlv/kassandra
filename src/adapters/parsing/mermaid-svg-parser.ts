@@ -16,7 +16,7 @@ import {
   ViewBox
 } from '../../domain';
 import { renameDiagramIdPrefix } from './rename-diagram-id-prefix';
-import { Element, findAll, findFirst, parseSvg, textContent } from './svg-tree';
+import { Element, findAll, findFirst, parseElement, textContent } from './svg-tree';
 
 export interface DiagramDocument {
   readonly root: Element;
@@ -44,16 +44,16 @@ function transformInto(element: Element, ancestor: Element): Matrix {
   return matrix;
 }
 
-function toShapeData(element: Element, readIn?: Element): ShapeData {
+function toShapeData(element: Element, relativeTo?: Element): ShapeData {
   const shape = { tag: element.name.toLowerCase(), attributes: { ...element.attribs } };
-  if (!readIn) return shape;
-  const transform = transformInto(element, readIn);
+  if (!relativeTo) return shape;
+  const transform = transformInto(element, relativeTo);
   return isIdentityMatrix(transform) ? shape : { ...shape, transform };
 }
 
-function firstShape(element: Element, selector: string, readIn?: Element): ShapeData | null {
+function firstShape(element: Element, selector: string, relativeTo?: Element): ShapeData | null {
   const shape = findFirst(element, selector);
-  return shape ? toShapeData(shape, readIn) : null;
+  return shape ? toShapeData(shape, relativeTo) : null;
 }
 
 const isC4 = (root: Element): boolean => root.attribs['aria-roledescription'] === 'c4';
@@ -114,7 +114,7 @@ export class MermaidSvgParser implements SvgParser<ParsedSvgDiagrams> {
     for (const svgPath of svgPaths) {
       const name = diagramNameOf(svgPath);
       const targetId = targetIds.get(name) ?? '';
-      const root = parseSvg(await fs.readFile(svgPath, 'utf-8'));
+      const root = parseElement(await fs.readFile(svgPath, 'utf-8'));
       const viewBox = parseViewBox({
         viewBox: root.attribs.viewBox,
         width: root.attribs.width,

@@ -6,30 +6,30 @@ import { appendChild, prepend, textContent } from 'domutils';
 import { Parser } from 'htmlparser2';
 
 /** Every call needs it: in HTML mode, text inside a `<style>` is written unescaped and `foreignObject` is not found. */
-const XML = { xmlMode: true };
+const XML_MODE = { xmlMode: true };
 
-/** Nothing needs them, and a browser may end a written comment earlier than this parser did. */
-class CommentDroppingHandler extends DomHandler {
+/** Nothing reads the rest, and a browser may end a written comment earlier than this parser did. */
+class ContentOnlyHandler extends DomHandler {
   oncomment(): void {}
   onprocessinginstruction(): void {}
 }
 
-/** The first element of the markup. */
-export function parseSvg(markup: string): Element {
-  const handler = new CommentDroppingHandler(undefined, XML);
-  new Parser(handler, XML).end(markup);
+export function parseElement(markup: string): Element {
+  const handler = new ContentOnlyHandler(undefined, XML_MODE);
+  new Parser(handler, XML_MODE).end(markup);
   const root = handler.dom.find((node) => node instanceof Element);
   if (!root) throw new Error('The markup holds no element.');
   return root;
 }
 
-export const serializeSvg = (root: Element): string => render(root, XML);
+export const serializeElement = (element: Element): string => render(element, XML_MODE);
 
 /** In document order, without `root` itself; a selector starting with `>` finds only its children. */
-export const findAll = (root: Element, selector: string): Element[] => selectAll<AnyNode, Element>(selector, root, XML);
+export const findAll = (root: Element, selector: string): Element[] =>
+  selectAll<AnyNode, Element>(selector, root, XML_MODE);
 
 export const findFirst = (root: Element, selector: string): Element | null =>
-  selectOne<AnyNode, Element>(selector, root, XML);
+  selectOne<AnyNode, Element>(selector, root, XML_MODE);
 
 export function replaceText(element: Element, text: string): void {
   element.children = [];
