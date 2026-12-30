@@ -70,11 +70,8 @@ const textsOf = ($: CheerioAPI, elements: Cheerio<Element>): string[] =>
 const isC4 = (root: Cheerio<Element>): boolean => root.is('[aria-roledescription="c4"]');
 
 /** Mermaid gives C4 boundaries no class of their own. */
-const c4Boundaries = ($: CheerioAPI, root: Cheerio<Element>): Cheerio<Element> =>
-  root
-    .find('g')
-    .not('.node, .node *')
-    .filter((_, group) => $(group).children('rect').length > 0 && $(group).children('text').length > 0);
+const c4Boundaries = (root: Cheerio<Element>): Cheerio<Element> =>
+  root.find('g:has(> rect):has(> text)').not('.node, .node *');
 
 /** C4 boxes and boundaries also show a type and a description, which must not link. */
 function c4Name($: CheerioAPI, element: Cheerio<Element>): string {
@@ -85,7 +82,7 @@ function c4Name($: CheerioAPI, element: Cheerio<Element>): string {
 /** Nodes come before subgraphs so that a node wins a label they share. */
 function findDiagramNodes($: CheerioAPI, root: Cheerio<Element>): Element[] {
   const flowchartNodes = root.find('.node');
-  const subgraphs = isC4(root) ? c4Boundaries($, root) : root.find('.cluster');
+  const subgraphs = isC4(root) ? c4Boundaries(root) : root.find('.cluster');
   if (flowchartNodes.length + subgraphs.length > 0) {
     return [...flowchartNodes.toArray(), ...subgraphs.toArray()];
   }
