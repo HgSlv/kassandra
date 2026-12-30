@@ -23,7 +23,7 @@ export interface DiagramDocument {
   readonly nodeElements: readonly Element[];
 }
 
-export interface CheerioParsedDiagrams extends ParsedDiagrams {
+export interface ParsedSvgDiagrams extends ParsedDiagrams {
   readonly documents: ReadonlyMap<string, DiagramDocument>;
 }
 
@@ -104,8 +104,8 @@ function prepareForEmbedding(root: Element, targetId: string, viewBox: ViewBox):
 
 const diagramNameOf = (svgPath: string): string => path.basename(svgPath, '.svg');
 
-export class CheerioSvgParser implements SvgParser<CheerioParsedDiagrams> {
-  async parse(svgPaths: readonly string[]): Promise<CheerioParsedDiagrams> {
+export class MermaidSvgParser implements SvgParser<ParsedSvgDiagrams> {
+  async parse(svgPaths: readonly string[]): Promise<ParsedSvgDiagrams> {
     const diagrams: Diagram[] = [];
     const documents = new Map<string, DiagramDocument>();
     const targetIds = assignTargetIds(svgPaths.map(diagramNameOf));

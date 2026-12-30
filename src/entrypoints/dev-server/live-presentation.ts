@@ -5,7 +5,7 @@ import { PresentationBuilder } from '../../application';
 import { BuildPresentation, PresentationWriter } from '../../ports';
 import {
   CachingRenderer,
-  CheerioSvgParser,
+  MermaidSvgParser,
   errorMessage,
   FsDiagramSource,
   FsLinkManifestSource,
@@ -57,7 +57,7 @@ export class LivePresentation {
       source: new FsDiagramSource(options.inputDir),
       linkManifest: new FsLinkManifestSource(options.inputDir),
       renderer: this.renderer,
-      parser: new CheerioSvgParser(),
+      parser: new MermaidSvgParser(),
       emitter: new SvgPresentationEmitter(),
       writer: this.writer
     });

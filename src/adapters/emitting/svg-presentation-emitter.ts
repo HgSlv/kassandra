@@ -11,14 +11,14 @@ import { GROUND } from '../theme';
 import { escapeXml } from './escape-xml';
 import { navigationBarMarkup } from './navigation-bar';
 import { presentationCss } from './presentation-stylesheet';
-import { CheerioParsedDiagrams, DiagramDocument } from '../parsing/cheerio-svg-parser';
+import { ParsedSvgDiagrams, DiagramDocument } from '../parsing/mermaid-svg-parser';
 import { appendChild, copyChildren, findAll, parseSvg, serializeSvg, wrapIn } from '../parsing/svg-tree';
 
 const formatWrapperTransform = ({ translate, scale, contentOffset }: ChildWrapperTransform): string =>
   `translate(${translate.x}, ${translate.y}) scale(${scale}) translate(${contentOffset.x}, ${contentOffset.y})`;
 
-export class SvgPresentationEmitter implements PresentationEmitter<CheerioParsedDiagrams> {
-  emit(parsed: CheerioParsedDiagrams, plan: PresentationPlan): string {
+export class SvgPresentationEmitter implements PresentationEmitter<ParsedSvgDiagrams> {
+  emit(parsed: ParsedSvgDiagrams, plan: PresentationPlan): string {
     const documentOf = (name: string): DiagramDocument => {
       const document = parsed.documents.get(name);
       if (!document) throw new Error(`Diagram "${name}" was not parsed.`);

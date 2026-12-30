@@ -3,7 +3,7 @@ export * from './error-message';
 export * from './filesystem/fs-diagram-source';
 export * from './filesystem/fs-link-manifest-source';
 export * from './filesystem/fs-presentation-writer';
-export * from './parsing/cheerio-svg-parser';
+export * from './parsing/mermaid-svg-parser';
 export * from './rendering/caching-renderer';
 export * from './rendering/mermaid-session';
 export * from './rendering/puppeteer-types';

@@ -4,7 +4,7 @@ import * as path from 'path';
 import * as fs from 'fs-extra';
 import { PresentationBuilder } from '../../application';
 import {
-  CheerioSvgParser,
+  MermaidSvgParser,
   errorMessage,
   FsDiagramSource,
   FsLinkManifestSource,
@@ -57,7 +57,7 @@ export default class Build extends Command {
         source: new FsDiagramSource(inputDir),
         linkManifest: new FsLinkManifestSource(inputDir),
         renderer: session,
-        parser: new CheerioSvgParser(),
+        parser: new MermaidSvgParser(),
         emitter: new SvgPresentationEmitter(),
         writer: new FsPresentationWriter(),
         progress: { report: (message) => this.log(message) }

@@ -4,10 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Diagram, planPresentation } from '../src/domain';
-import { CheerioParsedDiagrams, CheerioSvgParser } from '../src/adapters';
+import { ParsedSvgDiagrams, MermaidSvgParser } from '../src/adapters';
 import { serializeSvg } from '../src/adapters/parsing/svg-tree';
 
-async function parseSvgs(svgByName: Record<string, string>): Promise<CheerioParsedDiagrams> {
+async function parseSvgs(svgByName: Record<string, string>): Promise<ParsedSvgDiagrams> {
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-parser-'));
   try {
     const svgPaths = Object.entries(svgByName).map(([name, svg]) => {
@@ -15,7 +15,7 @@ async function parseSvgs(svgByName: Record<string, string>): Promise<CheerioPars
       fs.writeFileSync(svgPath, svg);
       return svgPath;
     });
-    return await new CheerioSvgParser().parse(svgPaths);
+    return await new MermaidSvgParser().parse(svgPaths);
   } finally {
     fs.rmSync(workDir, { recursive: true, force: true });
   }
@@ -39,7 +39,7 @@ const NESTED_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300
   </g>
 </svg>`;
 
-describe('CheerioSvgParser geometry', () => {
+describe('MermaidSvgParser geometry', () => {
   let diagram: Diagram;
 
   before(async () => {
@@ -70,7 +70,7 @@ const SCOPED_SVG = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://
   <g class="node"><rect width="10" height="10"/><text>Client</text></g>
 </svg>`;
 
-describe('CheerioSvgParser diagram id', () => {
+describe('MermaidSvgParser diagram id', () => {
   let html: string;
 
   before(async () => {
@@ -127,7 +127,7 @@ const flowchartWithSubgraph = (
   </g>
 </svg>`;
 
-describe('CheerioSvgParser flowchart subgraphs', () => {
+describe('MermaidSvgParser flowchart subgraphs', () => {
   let diagrams: readonly Diagram[];
 
   before(async () => {
@@ -178,7 +178,7 @@ const C4_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" ar
   <g><rect x="10" y="20" width="300" height="200"/><text>Shop</text><text>[SYSTEM]</text></g>
 </svg>`;
 
-describe('CheerioSvgParser C4 diagrams', () => {
+describe('MermaidSvgParser C4 diagrams', () => {
   let diagram: Diagram;
 
   before(async () => {
