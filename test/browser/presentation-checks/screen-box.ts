@@ -1,17 +1,10 @@
 import type { Page } from 'puppeteer';
-import { Bounds, DESIGN_VIEWPORT, NAV_BAND_HEIGHT } from '../../../src/domain';
+import { Bounds, DESIGN_VIEWPORT, NAV_BAND_HEIGHT, Viewport } from '../../../src/domain';
 
-export interface WindowSize {
-  readonly width: number;
-  readonly height: number;
-}
+export type WindowSize = Viewport;
 
-export interface Box {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-}
+/** A rectangle in screen pixels. */
+export type Box = Bounds;
 
 /** Scale at which a `preserveAspectRatio="xMidYMid meet"` design space fills the window. */
 export function designScale(size: WindowSize): number {

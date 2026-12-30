@@ -17,19 +17,19 @@ export async function isScrollLocked(page: Page): Promise<boolean> {
 /** The camera transition lasts 1 s. */
 export const CAMERA_SETTLE_MS = 1500;
 
-export const ROOT_CENTRE_TOLERANCE = 0.03;
+const ROOT_CENTRE_TOLERANCE = 0.03;
 
-export const TARGET_CENTRE_TOLERANCE = 0.05;
+const TARGET_CENTRE_TOLERANCE = 0.05;
 
 /** The root's on-screen size must be its 1200x800 size times `designScale`, within this fraction. */
-export const FIT_TOLERANCE = 0.02;
+const FIT_TOLERANCE = 0.02;
 
 /**
  * A target's framed bounds must span this fraction of the design area on screen (see
  * `designAreaFill`), within FIT_TOLERANCE: the camera fits them into the design space padded by
  * CHILD_CAMERA_FIT_PADDING, and no target here hits a zoom clamp.
  */
-export const TARGET_FILL = CHILD_CAMERA_FIT_PADDING;
+const TARGET_FILL = CHILD_CAMERA_FIT_PADDING;
 
 /**
  * Chrome check at rest in a target view: nothing of the target's ancestors shows (every painted,
@@ -101,7 +101,7 @@ export async function cameraOpacity(page: Page): Promise<string | null> {
  * (the whole window below the band at 1200x800, letterboxed otherwise): the camera fits targets
  * into it and cannot depend on the window aspect.
  */
-export function designAreaFill(box: Box, size: WindowSize): number {
+function designAreaFill(box: Box, size: WindowSize): number {
   const scale = designScale(size);
   return Math.max(
     box.width / (DESIGN_VIEWPORT.width * scale),
@@ -110,13 +110,12 @@ export function designAreaFill(box: Box, size: WindowSize): number {
 }
 
 /** Fraction of the window the box spans along its limiting dimension, reported next to `designAreaFill`. */
-export function windowFill(box: Box, size: WindowSize): number {
+function windowFill(box: Box, size: WindowSize): number {
   return Math.max(box.width / size.width, box.height / size.height);
 }
 
-/** Initial view: the root viewport is inside the window, centred within 3% and drawn at its design size times `designScale`. */
-export function evaluateRootView(box: Box | null, size: WindowSize, rootAtDesignSize: Box | null): Failure[] {
-  if (!box) return [{ check: 'shown', detail: 'no root diagram' }];
+/** The box lies inside the window, below the nav band, and centred within `centreTolerance`. */
+function evaluatePlacement(box: Box, size: WindowSize, centreTolerance: number): Failure[] {
   const failures: Failure[] = [];
   if (!isInside(box, size))
     failures.push({ check: 'inside', detail: `${boxText(box)} leaves ${size.width}x${size.height}` });
@@ -126,12 +125,19 @@ export function evaluateRootView(box: Box | null, size: WindowSize, rootAtDesign
       detail: `${boxText(box)} starts above the nav band (${bandBottom(size).toFixed(1)})`
     });
   const offset = centreOffset(box, size);
-  if (Math.abs(offset.x) > ROOT_CENTRE_TOLERANCE || Math.abs(offset.y) > ROOT_CENTRE_TOLERANCE) {
+  if (Math.abs(offset.x) > centreTolerance || Math.abs(offset.y) > centreTolerance) {
     failures.push({
       check: 'centre',
-      detail: `centre off by x=${percent(offset.x)} y=${percent(offset.y)} (limit ${percent(ROOT_CENTRE_TOLERANCE)}), ${boxText(box)}`
+      detail: `centre off by x=${percent(offset.x)} y=${percent(offset.y)} (limit ${percent(centreTolerance)}), ${boxText(box)}`
     });
   }
+  return failures;
+}
+
+/** Initial view: the root viewport is inside the window, centred within 3% and drawn at its design size times `designScale`. */
+export function evaluateRootView(box: Box | null, size: WindowSize, rootAtDesignSize: Box | null): Failure[] {
+  if (!box) return [{ check: 'shown', detail: 'no root diagram' }];
+  const failures = evaluatePlacement(box, size, ROOT_CENTRE_TOLERANCE);
   if (rootAtDesignSize) {
     const scale = designScale(size);
     const expectedWidth = rootAtDesignSize.width * scale;
@@ -151,21 +157,7 @@ export function evaluateRootView(box: Box | null, size: WindowSize, rootAtDesign
 /** Target view: the framed bounds are inside the window, centred within 5% and fill TARGET_FILL of the design area. */
 export function evaluateTargetView(box: Box | null, size: WindowSize): Failure[] {
   if (!box) return [{ check: 'shown', detail: 'the target is not in the document' }];
-  const failures: Failure[] = [];
-  if (!isInside(box, size))
-    failures.push({ check: 'inside', detail: `${boxText(box)} leaves ${size.width}x${size.height}` });
-  if (box.y < bandBottom(size) - 0.5)
-    failures.push({
-      check: 'inside',
-      detail: `${boxText(box)} starts above the nav band (${bandBottom(size).toFixed(1)})`
-    });
-  const offset = centreOffset(box, size);
-  if (Math.abs(offset.x) > TARGET_CENTRE_TOLERANCE || Math.abs(offset.y) > TARGET_CENTRE_TOLERANCE) {
-    failures.push({
-      check: 'centre',
-      detail: `centre off by x=${percent(offset.x)} y=${percent(offset.y)} (limit ${percent(TARGET_CENTRE_TOLERANCE)}), ${boxText(box)}`
-    });
-  }
+  const failures = evaluatePlacement(box, size, TARGET_CENTRE_TOLERANCE);
   const fill = designAreaFill(box, size);
   if (Math.abs(fill - TARGET_FILL) > FIT_TOLERANCE) {
     failures.push({
@@ -177,7 +169,7 @@ export function evaluateTargetView(box: Box | null, size: WindowSize): Failure[]
 }
 
 /** How far, as a fraction of the window size per axis, a target node may reach outside the window. */
-export const CUTOFF_TOLERANCE = 0.01;
+const CUTOFF_TOLERANCE = 0.01;
 
 export interface DrawnNode {
   /** The node's text, for messages. */

@@ -113,8 +113,12 @@ function readEntries(raw: unknown, problems: string[]): readonly unknown[] {
   return Array.isArray(raw.links) ? raw.links : [];
 }
 
-/** Every diagram or node the link names that does not exist, and a link from a diagram to itself. */
-function findNameProblems(link: ManifestLink, catalog: ReadonlyMap<string, Diagram>): string[] {
+/** Every diagram or node the link names that does not exist, given the `nodes` it matches, and a link from a diagram to itself. */
+function findNameProblems(
+  link: ManifestLink,
+  nodes: readonly DiagramNode[],
+  catalog: ReadonlyMap<string, Diagram>
+): string[] {
   const problems: string[] = [];
   const knownDiagrams = Array.from(catalog.keys()).join(', ');
   const diagram = catalog.get(link.diagram);
@@ -127,7 +131,7 @@ function findNameProblems(link: ManifestLink, catalog: ReadonlyMap<string, Diagr
   if (link.diagram === link.target) {
     problems.push(`diagram "${link.diagram}" cannot link to itself`);
   }
-  if (diagram && findManifestNodes(diagram, link.node).length === 0) {
+  if (diagram && nodes.length === 0) {
     problems.push(`node "${link.node}" not found in diagram "${link.diagram}" (nodes: ${nodeNames(diagram)})`);
   }
   return problems;
@@ -175,14 +179,15 @@ export function resolveLinkManifest(raw: unknown, diagrams: readonly Diagram[]):
     const link = readLink(entry, where, problems);
     if (!link) return;
 
-    const nameProblems = findNameProblems(link, catalog);
-    problems.push(...nameProblems.map((problem) => `${where}: ${problem}`));
     const diagram = catalog.get(link.diagram);
-    if (!diagram || nameProblems.length > 0) return;
+    const nodes = diagram ? findManifestNodes(diagram, link.node) : [];
+    const nameProblems = findNameProblems(link, nodes, catalog);
+    problems.push(...nameProblems.map((problem) => `${where}: ${problem}`));
+    if (nameProblems.length > 0) return;
 
     const linkedNodes = linkedNodesByDiagram.get(link.diagram) ?? new Map<number, LinkedNode>();
     linkedNodesByDiagram.set(link.diagram, linkedNodes);
-    const conflict = linkNodesToTarget(link, entryIndex, findManifestNodes(diagram, link.node), linkedNodes);
+    const conflict = linkNodesToTarget(link, entryIndex, nodes, linkedNodes);
     if (conflict) problems.push(`${where}: ${conflict}`);
   });
 

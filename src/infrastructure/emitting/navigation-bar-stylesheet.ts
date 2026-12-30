@@ -10,7 +10,7 @@ import {
   NAV_TEXT,
   NAV_TEXT_MUTED
 } from '../theme';
-import { NAV_BAR, NAV_FONT_SIZE, NAV_HEIGHT } from './navigation-bar';
+import { NARROW_WINDOW_MAX, NAV_BAR, NAV_FONT_SIZE, NAV_HEIGHT, pillClass } from './navigation-bar';
 
 /** The smallest height, in screen pixels, the pill and its back button are drawn at. */
 const MIN_NAV_SCREEN_HEIGHT = 44;
@@ -53,19 +53,17 @@ function portraitNavCss(): string {
   return rules.join('\n    ');
 }
 
-/** Windows this wide or narrower get the narrow pill. */
-const NARROW_WINDOW_MAX = 599;
 const NARROW_WINDOW = `(max-aspect-ratio: 1/1) and (max-width: ${NARROW_WINDOW_MAX}px)`;
 /** Hides a pill variant from paint, focus and pointer even where a target rule shows its pill. */
 const HIDDEN_VARIANT = 'visibility: hidden !important; pointer-events: none !important;';
 
 const showPillForTargetCss = ({ targetId }: CameraRule, index: number): string =>
-  `#master-svg:has(#${targetId}:target) .nav-title-${index} {
+  `#master-svg:has(#${targetId}:target) .${pillClass(index)} {
       opacity: 1;
       visibility: visible;
       transition: opacity 0.3s ease, visibility 0s;
     }
-    #master-svg:has(#${targetId}:target) .nav-title-${index} a { pointer-events: all; }`;
+    #master-svg:has(#${targetId}:target) .${pillClass(index)} a { pointer-events: all; }`;
 
 const hiddenUntilTargetedCss = `#master-svg > a[href="#"], .nav-title {
       opacity: 0;

@@ -5,7 +5,7 @@ import { CompiledPresentation } from './open-presentation';
 import { Box, boxText, overhang } from './screen-box';
 
 /** Screen pixels a nested child's frame may exceed its node frame by. */
-export const NESTING_TOLERANCE_PX = 1;
+const NESTING_TOLERANCE_PX = 1;
 
 /**
  * Node frames of every link, in the parent diagram's coordinates, keyed by

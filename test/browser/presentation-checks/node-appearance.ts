@@ -202,10 +202,10 @@ export function evaluateLinkLabels(labels: readonly LinkLabel[], size: WindowSiz
 }
 
 /** Per-channel difference a probed pixel may have from the node's computed fill. */
-export const FILL_COLOUR_TOLERANCE = 12;
+const FILL_COLOUR_TOLERANCE = 12;
 
 /** Probe points a filled linking node must keep for its pixel check. */
-export const MIN_FILL_PROBES = 3;
+const MIN_FILL_PROBES = 3;
 
 /**
  * The node's own fill shows where its hidden child would draw: on a screenshot of the window,

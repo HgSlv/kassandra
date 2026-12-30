@@ -7,7 +7,6 @@ export type Check =
   | 'scroll'
   | 'nesting'
   | 'opacity'
-  | 'hash'
   | 'cutoff'
   | 'label'
   | 'pixel'

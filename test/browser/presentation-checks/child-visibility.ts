@@ -157,9 +157,9 @@ export interface RevealSample {
   readonly ancestors: readonly number[];
 }
 
-export const SAMPLE_STEP_MS = 50;
+const SAMPLE_STEP_MS = 50;
 
-export const SAMPLE_SPAN_MS = 1600;
+const SAMPLE_SPAN_MS = 1600;
 
 /**
  * Clicks at `point` with the real mouse and samples, every SAMPLE_STEP_MS for SAMPLE_SPAN_MS from
@@ -221,7 +221,7 @@ export function sampleAt(samples: readonly RevealSample[], ms: number): RevealSa
 }
 
 /** The target wrapper must still be this transparent 100 ms after the click: its label is still showing. */
-export const EARLY_REVEAL_LIMIT = 0.3;
+const EARLY_REVEAL_LIMIT = 0.3;
 
 /**
  * Reveal timing: the camera stays opaque throughout; the target wrapper is below

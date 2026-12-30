@@ -67,16 +67,16 @@ const fixtureSourceDirs: Record<string, string> = {
   'test-diagrams': path.join(repoRoot, 'test-diagrams'),
   'c4-banking': path.join(repoRoot, 'test-diagrams-c4')
 };
-/** Without a portrait camera this set's tall root draws its nodes too small to sample their colour. */
-const rootNodesTooSmallToSample = (name: string, size: WindowSize): boolean =>
-  name === 'c4-banking' && size.height > size.width;
-
+const PORTRAIT: WindowSize = { width: 800, height: 1200 };
 /** The click-through tests frame every target in these windows, so only the others open targets by direct link. */
-const clickThroughSizes: WindowSize[] = [DESIGN_VIEWPORT, { width: 800, height: 1200 }];
+const clickThroughSizes: WindowSize[] = [DESIGN_VIEWPORT, PORTRAIT];
 const directLinkSizes: WindowSize[] = [
   { width: 1920, height: 1080 },
   { width: 600, height: 600 }
 ];
+
+/** Without a portrait camera this set's tall root draws its nodes too small to sample their colour. */
+const rootTooSmallToSample = { name: 'c4-banking', size: PORTRAIT };
 
 const THREE_LEVEL = 'three-level';
 const threeLevelSources: Record<string, string> = {
@@ -219,7 +219,7 @@ describe('presentation camera in a real browser', () => {
         `${activeId ?? 'root'} ${size.width}x${size.height} node "${label.text}": fill ${label.fill}, ${label.probes.length} fill probes`
       );
     }
-    const canSampleFill = activeId !== null || !rootNodesTooSmallToSample(name, size);
+    const canSampleFill = activeId !== null || name !== rootTooSmallToSample.name || size !== rootTooSmallToSample.size;
     const probes = await pointerProbes(page);
     t.diagnostic(
       `${activeId ?? 'root'} ${size.width}x${size.height}: ${probes.length} pointer probes in hidden children`
@@ -347,11 +347,11 @@ describe('presentation camera in a real browser', () => {
   }
 
   it(
-    'shows the c4-banking-800x1200 root nodes in their own fill',
+    `shows the ${rootTooSmallToSample.name} root nodes in their own fill in a portrait window`,
     { todo: 'needs a portrait camera: root nodes are too small to sample' },
     async () => {
-      const portrait = { width: 800, height: 1200 };
-      await withPage('c4-banking', portrait, 'c4-banking-800x1200-root-fill', async (page) => {
+      const { name, size } = rootTooSmallToSample;
+      await withPage(name, size, `${name}-portrait-root-fill`, async (page) => {
         assert.deepEqual(evaluateNodeFill(await linkLabels(page, null), await screenshotPng(page)), []);
       });
     }

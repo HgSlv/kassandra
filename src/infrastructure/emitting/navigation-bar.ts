@@ -62,6 +62,8 @@ const CURRENT_WIDTH_FACTOR = 1;
 const crumbWidth = (label: string, isCurrent: boolean): number =>
   estimatedTextWidth(label) * (isCurrent ? CURRENT_WIDTH_FACTOR : LINK_WIDTH_FACTOR);
 
+/** Windows this wide or narrower get the narrow pill. */
+export const NARROW_WINDOW_MAX = 599;
 /**
  * The widest the pill may be, in design units. Portrait windows draw it k times larger, with k up to
  * 4.15 at 320px, so its right edge at (x + width) * k stays inside the window while width <= 1200 /
@@ -70,6 +72,9 @@ const crumbWidth = (label: string, isCurrent: boolean): number =>
  */
 const WIDE_PILL_MAX = 480;
 const NARROW_PILL_MAX = 260;
+
+/** The class of the pill shown for the camera rule at `index`. */
+export const pillClass = (index: number): string => `nav-title-${index}`;
 
 const pillTextMax = (pillMax: number): number => pillMax - (NAV_BAR.titleX - NAV_BAR.x) - NAV_BAR.endPadding;
 
@@ -173,7 +178,7 @@ const titleElements = (plan: PresentationPlan): string =>
       const fullTrail = trail.map((entry) => entry.name).join(CRUMB_SEPARATOR);
       const wide = fitTrail(trail, pillTextMax(WIDE_PILL_MAX), crumbWidth, SEPARATOR_WIDTH);
       const narrow = fitTrail(trail, pillTextMax(NARROW_PILL_MAX), crumbWidth, SEPARATOR_WIDTH);
-      const base = `nav-title nav-title-${index}`;
+      const base = `nav-title ${pillClass(index)}`;
       if (JSON.stringify(wide) === JSON.stringify(narrow)) return pillElement(base, wide, fullTrail);
       return pillElement(`${base} nav-wide`, wide, fullTrail) + pillElement(`${base} nav-narrow`, narrow, fullTrail);
     })
