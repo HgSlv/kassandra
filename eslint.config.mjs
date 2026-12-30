@@ -43,7 +43,7 @@ export default tseslint.config(
       ]
     }
   },
-  { files: ['src/interface/**/*.ts', 'scripts/**', 'test/**/*.ts'], rules: { 'no-console': 'off' } },
+  { files: ['src/entrypoints/**/*.ts', 'scripts/**', 'test/**/*.ts'], rules: { 'no-console': 'off' } },
   {
     // People can only hold so much in mind at a time; tests are exempt because their describe blocks are long by nature.
     files: ['src/**/*.ts', 'scripts/**/*.js'],
@@ -59,8 +59,9 @@ export default tseslint.config(
     languageOptions: { sourceType: 'commonjs' },
     rules: { '@typescript-eslint/no-require-imports': 'off' }
   },
-  layerImports('domain', '^(?!\\.)|(^|/)(application|infrastructure|interface)(/|$)', 'other domain files'),
-  layerImports('application', '^\\.\\./(infrastructure|interface)(/|$)', 'domain and packages'),
-  layerImports('infrastructure', '^(\\.\\./)+interface(/|$)', 'application, domain and packages'),
+  layerImports('domain', '^(?!\\.)|(^|/)(ports|application|adapters|entrypoints)(/|$)', 'other domain files'),
+  layerImports('ports', '^(?!\\.)|(^|/)(application|adapters|entrypoints)(/|$)', 'domain and other ports'),
+  layerImports('application', '^(\\.\\./)+(adapters|entrypoints)(/|$)', 'ports, domain and packages'),
+  layerImports('adapters', '^(\\.\\./)+(application|entrypoints)(/|$)', 'ports, domain and packages'),
   prettier
 );

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import type { Browser } from 'puppeteer';
 import { DESIGN_VIEWPORT } from '../../src/domain';
-import { ACCENT_TINT } from '../../src/infrastructure/theme';
+import { ACCENT_TINT } from '../../src/adapters/theme';
 import { rootNodeStyles } from './presentation-checks/node-appearance';
 import { launchBrowser, openSvg } from './presentation-checks/open-presentation';
 import { repoRoot, skipE2e } from '../repo';

@@ -1,6 +1,6 @@
 import * as path from 'path';
 import { LINK_MANIFEST_FILE } from '../../domain';
-import { DIAGRAM_EXTENSION } from '../../infrastructure';
+import { DIAGRAM_EXTENSION } from '../../adapters';
 
 /** `null` is a change the platform reports without naming the file, which could be any of them. */
 export function isWatchedFile(filename: string | null): boolean {

@@ -12,6 +12,9 @@ import {
   selectOverviewMembers
 } from '../domain';
 import {
+  BuildPresentation,
+  BuildPresentationRequest,
+  BuildPresentationResult,
   BuildProgress,
   DiagramRenderer,
   DiagramSource,
@@ -20,9 +23,9 @@ import {
   PresentationEmitter,
   PresentationWriter,
   SvgParser
-} from './ports';
+} from '../ports';
 
-export interface BuildPresentationDependencies<TParsed extends ParsedDiagrams> {
+export interface PresentationBuilderDependencies<TParsed extends ParsedDiagrams> {
   readonly source: DiagramSource;
   readonly linkManifest: LinkManifestSource;
   readonly renderer: DiagramRenderer;
@@ -32,15 +35,6 @@ export interface BuildPresentationDependencies<TParsed extends ParsedDiagrams> {
   readonly progress?: BuildProgress;
 }
 
-export interface BuildPresentationRequest {
-  readonly rootName: string;
-  readonly outputPath: string;
-}
-
-export interface BuildPresentationResult {
-  readonly warnings: readonly string[];
-}
-
 const firstLine = (message: string): string => message.split('\n')[0].trim();
 
 const repeatedLinkWarning = ({ childName, placements }: RepeatedLink): string =>
@@ -48,8 +42,8 @@ const repeatedLinkWarning = ({ childName, placements }: RepeatedLink): string =>
     .map(({ parentName, nodeLabel }) => `${parentName}/${nodeLabel}`)
     .join(', ')}); zooming goes to the first placement`;
 
-export class BuildPresentation<TParsed extends ParsedDiagrams> {
-  constructor(private readonly dependencies: BuildPresentationDependencies<TParsed>) {}
+export class PresentationBuilder<TParsed extends ParsedDiagrams> implements BuildPresentation {
+  constructor(private readonly dependencies: PresentationBuilderDependencies<TParsed>) {}
 
   async execute(request: BuildPresentationRequest): Promise<BuildPresentationResult> {
     const { source, linkManifest, renderer, parser, emitter, writer, progress } = this.dependencies;

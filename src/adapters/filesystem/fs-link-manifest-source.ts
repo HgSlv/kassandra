@@ -1,6 +1,6 @@
 import * as fs from 'fs-extra';
 import * as path from 'path';
-import { LinkManifestSource } from '../../application';
+import { LinkManifestSource } from '../../ports';
 import { LINK_MANIFEST_FILE } from '../../domain';
 import { errorMessage } from '../error-message';
 

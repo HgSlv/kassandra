@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { FsLinkManifestSource } from '../src/infrastructure';
+import { FsLinkManifestSource } from '../src/adapters';
 
 const withDir = async (run: (dir: string) => Promise<void>): Promise<void> => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-manifest-'));

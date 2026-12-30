@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { BuildPresentation, DiagramRenderer } from '../src/application';
+import { PresentationBuilder } from '../src/application';
+import { DiagramRenderer } from '../src/ports';
 import { Diagram, PresentationPlan } from '../src/domain';
 import {
   CheerioParsedDiagrams,
@@ -7,7 +8,7 @@ import {
   FsDiagramSource,
   FsLinkManifestSource,
   SvgPresentationEmitter
-} from '../src/infrastructure';
+} from '../src/adapters';
 
 class PlanRecordingEmitter extends SvgPresentationEmitter {
   plan: PresentationPlan | undefined;
@@ -35,7 +36,7 @@ export async function recordBuild(
 ): Promise<RecordedBuild> {
   const emitter = new PlanRecordingEmitter();
   let writtenSvg: string | undefined;
-  const { warnings } = await new BuildPresentation({
+  const { warnings } = await new PresentationBuilder({
     source: new FsDiagramSource(inputDir),
     linkManifest: new FsLinkManifestSource(inputDir),
     renderer,

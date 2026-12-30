@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { FsDiagramSource } from '../src/infrastructure';
+import { FsDiagramSource } from '../src/adapters';
 import { fixtureSets } from './fixture-sets';
 
 describe('diagram order', () => {

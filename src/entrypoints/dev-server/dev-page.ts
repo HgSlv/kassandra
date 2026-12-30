@@ -1,4 +1,4 @@
-import { FONT, GROUND } from '../../infrastructure/theme';
+import { FONT, GROUND } from '../../adapters/theme';
 
 /** The reload client lives here so that the presentation SVG stays script-free. */
 export const devPageHtml = `<!DOCTYPE html>

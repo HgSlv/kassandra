@@ -1,6 +1,6 @@
 import * as fs from 'fs-extra';
 import * as path from 'path';
-import { DiagramEntry, DiagramSource } from '../../application';
+import { DiagramEntry, DiagramSource } from '../../ports';
 
 export const DIAGRAM_EXTENSION = '.mmd';
 

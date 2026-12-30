@@ -1,13 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { planPresentation, PresentationPlan } from '../src/domain';
-import {
-  buildTrail,
-  CRUMB_SEPARATOR,
-  ELLIPSIS,
-  fitTrail,
-  TrailEntry
-} from '../src/infrastructure/emitting/breadcrumb-trail';
+import { buildTrail, CRUMB_SEPARATOR, ELLIPSIS, fitTrail, TrailEntry } from '../src/adapters/emitting/breadcrumb-trail';
 import { diagram, node } from './domain/builders';
 
 /** The first name is the root. */

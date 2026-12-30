@@ -9,13 +9,13 @@
   "oclif": {
     "bin": "kassandra",
     "dirname": "kassandra",
-    "commands": "./dist/interface/commands"
+    "commands": "./dist/entrypoints/commands"
   },
   "directories": {
     "doc": "docs"
   },
   "scripts": {
-    "dev": "tsx watch src/interface/dev/main.ts ./test-diagrams -r main -p puppeteer-config.json",
+    "dev": "tsx watch src/entrypoints/dev-server/main.ts ./test-diagrams -r main -p puppeteer-config.json",
     "build": "tsc",
     "test": "tsx --test \"test/**/*.test.ts\"",
     "test:e2e": "KASSANDRA_E2E=1 tsx --test \"test/**/*.e2e.test.ts\"",

@@ -4,7 +4,7 @@ import { AddressInfo } from 'net';
 import * as os from 'os';
 import * as path from 'path';
 import type { LaunchOptions } from 'puppeteer';
-import { errorMessage, MermaidSession } from '../../infrastructure';
+import { errorMessage, MermaidSession } from '../../adapters';
 import { devPageHtml } from './dev-page';
 import { LivePresentation } from './live-presentation';
 import { isWatchedFile, RebuildScheduler } from './rebuild-scheduler';

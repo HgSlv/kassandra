@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { toDiagramTargetId } from '../src/domain';
-import { MermaidSession } from '../src/infrastructure';
+import { MermaidSession } from '../src/adapters';
 import { recordBuild } from './record-build';
 import { repoPuppeteerConfig, skipE2e } from './repo';
 

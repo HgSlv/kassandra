@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { DiagramEntry, DiagramRenderer, RenderResult } from '../src/application';
-import { CachingRenderer } from '../src/infrastructure';
+import { DiagramEntry, DiagramRenderer, RenderResult } from '../src/ports';
+import { CachingRenderer } from '../src/adapters';
 
 /** Its output is the source text wrapped in `<svg>`, in a directory of its own. */
 class CountingRenderer implements DiagramRenderer {
