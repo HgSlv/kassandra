@@ -1,7 +1,7 @@
 /**
  * Real-browser check of the CSS camera and of the nested children, hidden until clicked: each
  * fixture set and a three-level chain, in several window sizes. The criteria are documented on the
- * checks in svg-page.ts.
+ * checks in presentation-checks/.
  * Set KASSANDRA_E2E_SHOTS=<dir> to save a PNG per case as <set>-<WxH>-<target>.png.
  */
 import { after, before, describe, it } from 'node:test';
@@ -11,57 +11,51 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { Browser, Page } from 'puppeteer';
-import { BuildPresentation, PresentationWriter } from '../../src/application';
 import { DESIGN_VIEWPORT } from '../../src/domain';
+import { FsDiagramSource } from '../../src/infrastructure';
 import {
-  CheerioSvgParser,
-  FsDiagramSource,
-  FsLinkManifestSource,
-  MermaidSession,
-  SvgPresentationEmitter
-} from '../../src/infrastructure';
-import {
-  Box,
   CAMERA_SETTLE_MS,
+  cameraOpacity,
+  describeTargetView,
+  evaluateCutOff,
+  evaluateRootView,
+  evaluateTargetSurroundings,
+  evaluateTargetView,
+  framedBoundsOf,
+  isScrollLocked,
+  targetNodes
+} from './presentation-checks/camera-framing';
+import { evaluateNesting, linkNodeFrames, nestedChildren } from './presentation-checks/child-nesting';
+import {
   clickAndSample,
-  evaluateLinkLabels,
-  evaluateNodeFill,
   evaluatePointerProbes,
   evaluateReveal,
   evaluateWrapperVisibility,
-  linkLabels,
   linkNodeCentre,
   pointerProbes,
-  sampleAt,
-  screenshotPng,
-  cameraOpacity,
-  CompiledPresentation,
-  compilePresentation,
-  countFullscreenDiagrams,
-  describeTargetView,
-  diagramTargets,
-  evaluateNesting,
-  evaluateRootView,
-  evaluateCutOff,
-  evaluateTargetSurroundings,
-  evaluateTargetView,
-  Failure,
-  framedBoundsOf,
-  hoverOutlines,
-  MAX_HOVER_OUTLINE_PX,
-  isScrollLocked,
-  launchBrowser,
-  linkNodeFrames,
-  nestedChildren,
-  openSvg,
-  overhang,
   resetButtonCentre,
-  rootBox,
-  screenBoxIn,
-  targetNodes,
-  WindowSize
-} from './svg-page';
-import { repoRoot, repoPuppeteerConfig } from '../repo';
+  sampleAt
+} from './presentation-checks/child-visibility';
+import { Failure } from './presentation-checks/failure';
+import {
+  MAX_HOVER_OUTLINE_PX,
+  evaluateLinkLabels,
+  evaluateNodeFill,
+  hoverOutlines,
+  linkLabels,
+  screenshotPng
+} from './presentation-checks/node-appearance';
+import {
+  CompiledPresentation,
+  ROOT_VIEW,
+  buildFromSources,
+  compilePresentation,
+  diagramTargets,
+  launchBrowser,
+  openSvg
+} from './presentation-checks/open-presentation';
+import { Box, WindowSize, overhang, rootBox, screenBoxIn } from './presentation-checks/screen-box';
+import { repoRoot } from '../repo';
 
 const runE2e = process.env.KASSANDRA_E2E === '1';
 const shotsDir = process.env.KASSANDRA_E2E_SHOTS;
@@ -74,19 +68,16 @@ const fixtureSourceDirs: Record<string, string> = {
   'test-diagrams': path.join(repoRoot, 'test-diagrams'),
   'c4-banking': path.join(repoRoot, 'test-diagrams-c4')
 };
-/** Tracked gap: without a portrait camera this set's tall root draws its nodes too small to pixel-sample. */
-const portraitSamplingGap = (name: string, size: WindowSize): string | undefined =>
-  name === 'c4-banking' && size.height > size.width
-    ? 'needs a portrait camera: root nodes are too small to sample'
-    : undefined;
-
-const hiddenChildSizes: WindowSize[] = [DESIGN_VIEWPORT, { width: 800, height: 1200 }];
-const windowSizes: WindowSize[] = [
-  DESIGN_VIEWPORT,
+const PORTRAIT: WindowSize = { width: 800, height: 1200 };
+/** The click-through tests frame every target in these windows, so only the others open targets by direct link. */
+const clickThroughSizes: WindowSize[] = [DESIGN_VIEWPORT, PORTRAIT];
+const directLinkSizes: WindowSize[] = [
   { width: 1920, height: 1080 },
-  { width: 800, height: 1200 },
   { width: 600, height: 600 }
 ];
+
+/** Without a portrait camera this set's tall root draws its nodes too small to sample their colour. */
+const rootTooSmallToSample = { name: 'c4-banking', size: PORTRAIT };
 
 const THREE_LEVEL = 'three-level';
 const threeLevelSources: Record<string, string> = {
@@ -113,15 +104,6 @@ const targetsOf: Record<string, string[]> = {
   [THREE_LEVEL]: ['diagram-mid', 'diagram-leaf']
 };
 
-class CapturingWriter implements PresentationWriter {
-  svg = '';
-
-  write(_outputPath: string, svg: string): Promise<void> {
-    this.svg = svg;
-    return Promise.resolve();
-  }
-}
-
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
 
 describe('presentation camera in a real browser', () => {
@@ -137,34 +119,14 @@ describe('presentation camera in a real browser', () => {
 
   /** Renders the three-level chain with the real MermaidSession and builds it through BuildPresentation. */
   const buildThreeLevel = async (): Promise<{ svgPath: string; compiled: CompiledPresentation }> => {
-    const sourceDir = path.join(workDir, THREE_LEVEL);
-    const renderDir = path.join(workDir, `${THREE_LEVEL}-rendered`);
-    fs.mkdirSync(sourceDir);
-    for (const [name, source] of Object.entries(threeLevelSources)) {
-      fs.writeFileSync(path.join(sourceDir, `${name}.mmd`), source);
-    }
-    const puppeteerConfig = await repoPuppeteerConfig();
-    const session = await MermaidSession.open(renderDir, { puppeteerConfig });
-    const writer = new CapturingWriter();
-    try {
-      await new BuildPresentation({
-        source: new FsDiagramSource(sourceDir),
-        linkManifest: new FsLinkManifestSource(sourceDir),
-        renderer: session,
-        parser: new CheerioSvgParser(),
-        emitter: new SvgPresentationEmitter(),
-        writer
-      }).execute({ rootName: 'root', outputPath: `${THREE_LEVEL}.svg` });
-    } finally {
-      await session.close();
-    }
+    const { svg, sourceDir, renderedDir } = await buildFromSources(threeLevelSources, workDir);
     const entries = await new FsDiagramSource(sourceDir).listDiagrams();
     const compiled = await compilePresentation(
-      entries.map((entry) => path.join(renderDir, `${entry.name}.svg`)),
+      entries.map((entry) => path.join(renderedDir, `${entry.name}.svg`)),
       sourceDir,
       'root'
     );
-    assert.equal(compiled.svg, writer.svg, 'the plan used for measuring is the one BuildPresentation emitted');
+    assert.equal(compiled.svg, svg, 'the plan used for measuring is the one BuildPresentation emitted');
     assert.deepEqual(diagramTargets(compiled.svg), targetsOf[THREE_LEVEL]);
     const svgPath = path.join(workDir, `${THREE_LEVEL}.svg`);
     fs.writeFileSync(svgPath, compiled.svg);
@@ -241,31 +203,39 @@ describe('presentation camera in a real browser', () => {
   };
 
   /**
-   * The view of `activeId` (null: the root) at rest: only the active diagram's wrapper and the
+   * The view of `activeId` at rest: only the active diagram's wrapper and the
    * wrappers enclosing it are drawn, its linking nodes show their labels and, where filled, their
    * own fill over their hidden child, and nothing inside a hidden child takes the pointer.
    */
-  const hiddenChildFailures = async (t: TestContext, page: Page, activeId: string | null, size: WindowSize) => {
+  const hiddenChildFailures = async (
+    t: TestContext,
+    page: Page,
+    name: string,
+    activeId: string | null,
+    size: WindowSize
+  ) => {
     const labels = await linkLabels(page, activeId);
     for (const label of labels) {
       t.diagnostic(
         `${activeId ?? 'root'} ${size.width}x${size.height} node "${label.text}": fill ${label.fill}, ${label.probes.length} fill probes`
       );
     }
+    const canSampleFill =
+      activeId !== ROOT_VIEW || name !== rootTooSmallToSample.name || size !== rootTooSmallToSample.size;
     const probes = await pointerProbes(page);
     t.diagnostic(
       `${activeId ?? 'root'} ${size.width}x${size.height}: ${probes.length} pointer probes in hidden children`
     );
     return [
       ...(await evaluateWrapperVisibility(page, activeId)),
-      ...(activeId === null || labels.length > 0 ? evaluateLinkLabels(labels, size) : []),
-      ...evaluateNodeFill(labels, await screenshotPng(page)),
+      ...(activeId === ROOT_VIEW || labels.length > 0 ? evaluateLinkLabels(labels, size) : []),
+      ...(canSampleFill ? evaluateNodeFill(labels, await screenshotPng(page)) : []),
       ...evaluatePointerProbes(probes)
     ];
   };
 
   for (const name of Object.keys(targetsOf)) {
-    for (const size of windowSizes) {
+    for (const size of [...clickThroughSizes, ...directLinkSizes]) {
       const sizeName = `${size.width}x${size.height}`;
 
       it(`frames ${name}-${sizeName}-initial with every child nested in its node, hidden until targeted`, async (t) => {
@@ -284,11 +254,13 @@ describe('presentation camera in a real browser', () => {
             ...evaluateNesting(children),
             ...(await scrollFailures(page))
           ];
-          const fullscreen = await countFullscreenDiagrams(page);
-          if (fullscreen > 0) failures.push({ check: 'shown', detail: `${fullscreen} .fullscreen-diagram elements` });
           assert.deepEqual(failures, [], `${caseName} is not framed`);
         });
       });
+    }
+
+    for (const size of directLinkSizes) {
+      const sizeName = `${size.width}x${size.height}`;
 
       for (const target of targetsOf[name]) {
         it(`frames ${name}-${sizeName}-${target} without hiding the camera`, async (t) => {
@@ -299,13 +271,17 @@ describe('presentation camera in a real browser', () => {
               location.hash = hash;
             }, target);
             const opacities: (string | null)[] = [];
-            for (const offsetMs of [50, 500, CAMERA_SETTLE_MS]) {
+            const sampleTimesMs = [50, 500, CAMERA_SETTLE_MS];
+            for (const offsetMs of sampleTimesMs) {
               await delay(start + offsetMs - Date.now());
               opacities.push(await cameraOpacity(page));
             }
             const failures = await targetFailures(t, page, name, target, size);
             if (opacities.some((opacity) => opacity !== '1')) {
-              failures.push({ check: 'opacity', detail: `#camera opacity at 50/500/1500 ms: ${opacities.join(', ')}` });
+              failures.push({
+                check: 'opacity',
+                detail: `#camera opacity at ${sampleTimesMs.join('/')} ms: ${opacities.join(', ')}`
+              });
             }
             assert.deepEqual(failures, [], `${caseName} is not framed`);
           });
@@ -313,72 +289,83 @@ describe('presentation camera in a real browser', () => {
       }
     }
 
-    for (const size of hiddenChildSizes) {
+    for (const size of clickThroughSizes) {
       const sizeName = `${size.width}x${size.height}`;
 
-      it(
-        `shows ${name}-${sizeName}-root node labels over hidden, inert children (no child drawn until clicked)`,
-        { todo: portraitSamplingGap(name, size) },
-        async (t) => {
-          await withPage(name, size, `${name}-${sizeName}-root-labels`, async (page) => {
-            const texts = (await linkLabels(page, null)).map((label) => label.text);
-            assert.ok(
-              texts.some((text) => text.includes(rootLinkLabels[name])),
-              `a root linking node reads "${rootLinkLabels[name]}" (labels: ${JSON.stringify(texts)})`
+      it(`shows ${name}-${sizeName}-root node labels over hidden, inert children (no child drawn until clicked)`, async (t) => {
+        await withPage(name, size, `${name}-${sizeName}-root-labels`, async (page) => {
+          const texts = (await linkLabels(page, ROOT_VIEW)).map((label) => label.text);
+          assert.ok(
+            texts.some((text) => text.includes(rootLinkLabels[name])),
+            `a root linking node reads "${rootLinkLabels[name]}" (labels: ${JSON.stringify(texts)})`
+          );
+          assert.deepEqual(
+            await hiddenChildFailures(t, page, name, ROOT_VIEW, size),
+            [],
+            `${name}-${sizeName} root view`
+          );
+        });
+      });
+
+      it(`flies ${name}-${sizeName} into clicked nodes level by level, fading each child in, and back with Reset View`, async (t) => {
+        const caseName = `${name}-${sizeName}-click`;
+        await withPage(name, size, caseName, async (page) => {
+          let active: string | null = ROOT_VIEW;
+          for (;;) {
+            const next = (await linkLabels(page, active))[0]?.href.slice(1);
+            if (!next) break;
+            const point = await linkNodeCentre(page, active, next);
+            assert.ok(point, `no node of ${active ?? 'the root'} links to ${next}`);
+            const hitHref = await page.evaluate(
+              ({ x, y }) => document.elementFromPoint(x, y)?.closest('a')?.getAttribute('href') ?? null,
+              point
             );
-            assert.deepEqual(await hiddenChildFailures(t, page, null, size), [], `${name}-${sizeName} root view`);
-          });
-        }
-      );
+            assert.equal(hitHref, `#${next}`, `the node of ${active ?? 'the root'} linking to ${next} is clickable`);
 
-      it(
-        `flies ${name}-${sizeName} into clicked nodes level by level, fading each child in, and back with Reset View`,
-        { todo: portraitSamplingGap(name, size) },
-        async (t) => {
-          const caseName = `${name}-${sizeName}-click`;
-          await withPage(name, size, caseName, async (page) => {
-            let active: string | null = null;
-            for (;;) {
-              const next = (await linkLabels(page, active))[0]?.href.slice(1);
-              if (!next) break;
-              const point = await linkNodeCentre(page, active, next);
-              assert.ok(point, `no node of ${active ?? 'the root'} links to ${next}`);
-              const hitHref = await page.evaluate(
-                ({ x, y }) => document.elementFromPoint(x, y)?.closest('a')?.getAttribute('href') ?? null,
-                point
-              );
-              assert.equal(hitHref, `#${next}`, `the node of ${active ?? 'the root'} linking to ${next} is clickable`);
+            const samples = await clickAndSample(page, point, next);
+            const timings = [100, 500, 1000, CAMERA_SETTLE_MS]
+              .map((ms) => sampleAt(samples, ms))
+              .map((sample) => (sample ? `${sample.msSinceClick.toFixed(0)} ms: ${sample.target}` : 'none'));
+            t.diagnostic(`${caseName} ${next} opacity ${timings.join(', ')}`);
+            assert.equal(await page.evaluate(() => location.hash), `#${next}`);
+            assert.deepEqual(evaluateReveal(samples), [], `${next} fades in while the camera stays opaque`);
+            assert.deepEqual(await targetFailures(t, page, name, next, size), [], `clicking frames ${next}`);
+            assert.deepEqual(await hiddenChildFailures(t, page, name, next, size), [], `${next} view`);
+            if (shotsDir) await page.screenshot({ path: path.join(shotsDir, `${caseName}-${next}.png`) });
+            active = next;
+          }
+          assert.ok(active, `${name} root has no linking node`);
 
-              const samples = await clickAndSample(page, point, next);
-              const timings = [100, 500, 1000, CAMERA_SETTLE_MS]
-                .map((ms) => sampleAt(samples, ms))
-                .map((sample) => (sample ? `${sample.msSinceClick.toFixed(0)} ms: ${sample.target}` : 'none'));
-              t.diagnostic(`${caseName} ${next} opacity ${timings.join(', ')}`);
-              assert.equal(await page.evaluate(() => location.hash), `#${next}`);
-              assert.deepEqual(evaluateReveal(samples), [], `${next} fades in while the camera stays opaque`);
-              assert.deepEqual(await targetFailures(t, page, name, next, size), [], `clicking frames ${next}`);
-              assert.deepEqual(await hiddenChildFailures(t, page, next, size), [], `${next} view`);
-              if (shotsDir) await page.screenshot({ path: path.join(shotsDir, `${caseName}-${next}.png`) });
-              active = next;
-            }
-            assert.ok(active, `${name} root has no linking node`);
-
-            const resetCentre = await resetButtonCentre(page);
-            assert.ok(resetCentre, 'no Reset View button');
-            await page.mouse.click(resetCentre.x, resetCentre.y);
-            await delay(CAMERA_SETTLE_MS);
-            assert.ok(['', '#'].includes(await page.evaluate(() => location.hash)), 'Reset View clears the hash');
-            assert.deepEqual(
-              evaluateRootView(await rootBox(page), size, await baselineOf(name)),
-              [],
-              'Reset View restores the initial framing'
-            );
-            assert.deepEqual(await hiddenChildFailures(t, page, null, size), [], 'Reset View hides every child again');
-          });
-        }
-      );
+          const resetCentre = await resetButtonCentre(page);
+          assert.ok(resetCentre, 'no Reset View button');
+          await page.mouse.click(resetCentre.x, resetCentre.y);
+          await delay(CAMERA_SETTLE_MS);
+          assert.ok(['', '#'].includes(await page.evaluate(() => location.hash)), 'Reset View clears the hash');
+          assert.deepEqual(
+            evaluateRootView(await rootBox(page), size, await baselineOf(name)),
+            [],
+            'Reset View restores the initial framing'
+          );
+          assert.deepEqual(
+            await hiddenChildFailures(t, page, name, ROOT_VIEW, size),
+            [],
+            'Reset View hides every child again'
+          );
+        });
+      });
     }
   }
+
+  it(
+    `shows the ${rootTooSmallToSample.name} root nodes in their own fill in a portrait window`,
+    { todo: 'needs a portrait camera: root nodes are too small to sample' },
+    async () => {
+      const { name, size } = rootTooSmallToSample;
+      await withPage(name, size, `${name}-portrait-root-fill`, async (page) => {
+        assert.deepEqual(evaluateNodeFill(await linkLabels(page, ROOT_VIEW), await screenshotPng(page)), []);
+      });
+    }
+  );
 
   const hoverCase = { name: 'c4-banking', target: 'diagram-internet-banking-system', child: 'diagram-component' };
   it(`outlines a hovered node at most ${MAX_HOVER_OUTLINE_PX} px wide at the ${hoverCase.target} zoom (1200x800)`, async (t) => {

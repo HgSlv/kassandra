@@ -1,14 +1,14 @@
 import { Bounds } from '../geometry/bounds';
 import { CameraPlanner, ChildWrapperTransform, WorldTransform } from './camera-planner';
-import { Diagram, diagramCatalog, diagramNames } from '../diagram';
+import { Diagram, diagramCatalog, diagramNames, DiagramNode } from '../diagram';
 import { CameraView } from './camera-view';
 import { ExplicitLinks, Link } from '../linking/link';
-import { LinkResolver } from '../linking/link-resolver';
+import { LinkResolver, NodeLink } from '../linking/link-resolver';
 
-/**
- * Wrap node `nodeIndex` of `diagramName` in a link to `targetId`, which opens the diagram `targetName`;
- * an empty id links back to the root view.
- */
+/** `href="#"` targets nothing, and with no target the camera shows the root view. */
+const ROOT_VIEW_TARGET_ID = '';
+
+/** Wrap node `nodeIndex` of `diagramName` in a link to `targetId`, which opens the diagram `targetName`. */
 export interface AnchorStep {
   readonly kind: 'anchor';
   readonly diagramName: string;
@@ -54,6 +54,81 @@ export interface PresentationPlan {
   readonly rootCamera: CameraView;
 }
 
+/** One depth-first walk of the diagrams from the root, collecting the links, steps and camera rules of the plan. */
+class DiagramWalk {
+  readonly links: Link[] = [];
+  readonly steps: PlanStep[] = [];
+  readonly cameraRules: CameraRule[] = [];
+  private readonly visitedNames = new Set<string>();
+  private readonly claimedTargetIds = new Set<string>();
+
+  constructor(
+    private readonly rootName: string,
+    private readonly catalog: ReadonlyMap<string, Diagram>,
+    private readonly resolver: LinkResolver,
+    private readonly camera: CameraPlanner
+  ) {}
+
+  visitDiagram(diagram: Diagram, world: WorldTransform): void {
+    if (this.visitedNames.has(diagram.name)) return;
+    this.visitedNames.add(diagram.name);
+
+    for (const node of diagram.nodes) {
+      const nodeLink = this.resolver.resolveNode(node, diagram.name);
+      if (!nodeLink) continue;
+
+      if (nodeLink.childName === this.rootName) {
+        this.addAnchor(diagram, node, ROOT_VIEW_TARGET_ID, this.rootName);
+      } else {
+        this.nestChildInNode(diagram, node, nodeLink, world);
+      }
+    }
+  }
+
+  private addAnchor(diagram: Diagram, node: DiagramNode, targetId: string, targetName: string): void {
+    this.steps.push({ kind: 'anchor', diagramName: diagram.name, nodeIndex: node.index, targetId, targetName });
+  }
+
+  private nestChildInNode(
+    parent: Diagram,
+    node: DiagramNode,
+    { childName, via }: NodeLink,
+    parentWorld: WorldTransform
+  ): void {
+    const child = this.catalog.get(childName);
+    if (!child) throw new Error(`Linked diagram "${childName}" is not in the catalog`);
+    const { targetId } = child;
+    this.links.push({ parentName: parent.name, nodeIndex: node.index, childName, via });
+    this.addAnchor(parent, node, targetId, childName);
+
+    // The first placement entered owns the target's camera rule, even though the rule is pushed
+    // after the recursion: a link back up a cycle would otherwise finish, and claim it, first.
+    const ownsCameraRule = !this.claimedTargetIds.has(targetId);
+    this.claimedTargetIds.add(targetId);
+
+    const { wrapper, childWorld, backdrop, cover } = this.camera.placeChild(node, child, parentWorld);
+    this.visitDiagram(child, childWorld);
+
+    this.steps.push({
+      kind: 'child-wrapper',
+      parentName: parent.name,
+      childName,
+      targetId,
+      transform: wrapper,
+      backdrop,
+      cover
+    });
+    if (ownsCameraRule) {
+      const childHasChildren = this.resolver.hasLinkableChildren(childName);
+      this.cameraRules.push({
+        targetId,
+        diagramName: childName,
+        ...this.camera.targetView(child, childWorld, childHasChildren)
+      });
+    }
+  }
+}
+
 /**
  * Walks the diagrams depth-first from the root, linking nodes to child diagrams and
  * planning the camera. Diagram order is the catalog order and decides tie-breaks.
@@ -64,80 +139,21 @@ export function planPresentation(
   explicitLinks: ExplicitLinks = new Map()
 ): PresentationPlan {
   const catalog = diagramCatalog(diagrams);
-
   const rootDiagram = catalog.get(rootName);
   if (!rootDiagram) {
     throw new Error(`Root diagram "${rootName}" not found.`);
   }
 
-  const resolver = new LinkResolver(catalog, explicitLinks);
   const camera = new CameraPlanner();
-  const processed = new Set<string>();
-  const links: Link[] = [];
-  const steps: PlanStep[] = [];
-  const cameraRules: CameraRule[] = [];
-  const claimedTargetIds = new Set<string>();
-
-  const processDiagram = (diagramName: string, parentTransform: WorldTransform): void => {
-    if (processed.has(diagramName)) return;
-    processed.add(diagramName);
-
-    const diagram = catalog.get(diagramName);
-    if (!diagram) return;
-
-    for (const node of diagram.nodes) {
-      const nodeLink = resolver.resolveNode(node, diagramName);
-      if (!nodeLink) continue;
-      const { childName, via } = nodeLink;
-
-      if (childName === rootName) {
-        steps.push({ kind: 'anchor', diagramName, nodeIndex: node.index, targetId: '', targetName: rootName });
-        continue;
-      }
-
-      const childDiagram = catalog.get(childName);
-      if (!childDiagram) throw new Error(`Linked diagram "${childName}" is not in the catalog`);
-      const targetId = childDiagram.targetId;
-      links.push({ parentName: diagramName, nodeIndex: node.index, childName, via });
-      steps.push({ kind: 'anchor', diagramName, nodeIndex: node.index, targetId, targetName: childName });
-
-      // The first placement entered owns the target's camera rule, even though the rule is pushed
-      // after the recursion: a link back up a cycle would otherwise finish, and claim it, first.
-      const ownsCameraRule = !claimedTargetIds.has(targetId);
-      claimedTargetIds.add(targetId);
-
-      const childHasChildren = resolver.hasLinkableChildren(childName);
-      const placement = camera.placeChild(node, childDiagram, parentTransform);
-
-      processDiagram(childName, placement.childWorld);
-
-      steps.push({
-        kind: 'child-wrapper',
-        parentName: diagramName,
-        childName,
-        targetId,
-        transform: placement.wrapper,
-        backdrop: placement.backdrop,
-        cover: placement.cover
-      });
-      if (ownsCameraRule) {
-        cameraRules.push({
-          targetId,
-          diagramName: childName,
-          ...camera.targetView(childDiagram, placement.childWorld, childHasChildren)
-        });
-      }
-    }
-  };
-
-  processDiagram(rootName, camera.rootWorld(rootDiagram));
+  const walk = new DiagramWalk(rootName, catalog, new LinkResolver(catalog, explicitLinks), camera);
+  walk.visitDiagram(rootDiagram, camera.rootWorld(rootDiagram));
 
   return {
     rootName,
     title: rootName,
-    links,
-    steps,
-    cameraRules,
+    links: walk.links,
+    steps: walk.steps,
+    cameraRules: walk.cameraRules,
     rootCamera: camera.rootView(rootDiagram)
   };
 }

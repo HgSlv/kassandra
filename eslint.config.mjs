@@ -44,6 +44,15 @@ export default tseslint.config(
     }
   },
   { files: ['src/interface/**/*.ts', 'scripts/**', 'test/**/*.ts'], rules: { 'no-console': 'off' } },
+  {
+    // People can only hold so much in mind at a time; tests are exempt because their describe blocks are long by nature.
+    files: ['src/**/*.ts', 'scripts/**/*.js'],
+    rules: {
+      'max-lines': ['error', 300],
+      'max-lines-per-function': ['error', 50],
+      complexity: ['error', 10]
+    }
+  },
   { files: ['**/*.js', '**/*.mjs'], ...tseslint.configs.disableTypeChecked },
   {
     files: ['**/*.js'],
