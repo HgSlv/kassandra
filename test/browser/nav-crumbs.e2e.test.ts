@@ -17,7 +17,8 @@ import {
   MermaidSession,
   SvgPresentationEmitter
 } from '../../src/infrastructure';
-import { CAMERA_SETTLE_MS, launchBrowser, openSvg } from './svg-page';
+import { CAMERA_SETTLE_MS } from './presentation-checks/camera-framing';
+import { launchBrowser, openSvg } from './presentation-checks/open-presentation';
 import { repoRoot, repoPuppeteerConfig } from '../repo';
 
 const runE2e = process.env.KASSANDRA_E2E === '1';

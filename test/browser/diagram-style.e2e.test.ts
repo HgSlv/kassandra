@@ -10,7 +10,8 @@ import os from 'node:os';
 import path from 'node:path';
 import type { Browser } from 'puppeteer';
 import { DESIGN_VIEWPORT } from '../../src/domain';
-import { launchBrowser, openSvg, rootNodeStyles } from './svg-page';
+import { rootNodeStyles } from './presentation-checks/node-appearance';
+import { launchBrowser, openSvg } from './presentation-checks/open-presentation';
 import { repoRoot } from '../repo';
 
 const runE2e = process.env.KASSANDRA_E2E === '1';

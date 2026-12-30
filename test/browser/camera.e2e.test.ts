@@ -1,7 +1,7 @@
 /**
  * Real-browser check of the CSS camera and of the nested children, hidden until clicked: each
  * fixture set and a three-level chain, in several window sizes. The criteria are documented on the
- * checks in svg-page.ts.
+ * checks in presentation-checks/.
  * Set KASSANDRA_E2E_SHOTS=<dir> to save a PNG per case as <set>-<WxH>-<target>.png.
  */
 import { after, before, describe, it } from 'node:test';
@@ -21,46 +21,46 @@ import {
   SvgPresentationEmitter
 } from '../../src/infrastructure';
 import {
-  Box,
   CAMERA_SETTLE_MS,
+  cameraOpacity,
+  describeTargetView,
+  evaluateCutOff,
+  evaluateRootView,
+  evaluateTargetSurroundings,
+  evaluateTargetView,
+  framedBoundsOf,
+  isScrollLocked,
+  targetNodes
+} from './presentation-checks/camera-framing';
+import { evaluateNesting, linkNodeFrames, nestedChildren } from './presentation-checks/child-nesting';
+import {
   clickAndSample,
-  evaluateLinkLabels,
-  evaluateNodeFill,
+  countFullscreenDiagrams,
   evaluatePointerProbes,
   evaluateReveal,
   evaluateWrapperVisibility,
-  linkLabels,
   linkNodeCentre,
   pointerProbes,
-  sampleAt,
-  screenshotPng,
-  cameraOpacity,
+  resetButtonCentre,
+  sampleAt
+} from './presentation-checks/child-visibility';
+import { Failure } from './presentation-checks/failure';
+import {
+  MAX_HOVER_OUTLINE_PX,
+  evaluateLinkLabels,
+  evaluateNodeFill,
+  hoverOutlines,
+  linkLabels,
+  screenshotPng
+} from './presentation-checks/node-appearance';
+import {
   CompiledPresentation,
   compilePresentation,
-  countFullscreenDiagrams,
-  describeTargetView,
   diagramTargets,
-  evaluateNesting,
-  evaluateRootView,
-  evaluateCutOff,
-  evaluateTargetSurroundings,
-  evaluateTargetView,
-  Failure,
-  framedBoundsOf,
-  hoverOutlines,
-  MAX_HOVER_OUTLINE_PX,
-  isScrollLocked,
   launchBrowser,
-  linkNodeFrames,
-  nestedChildren,
-  openSvg,
-  overhang,
-  resetButtonCentre,
-  rootBox,
-  screenBoxIn,
-  targetNodes,
-  WindowSize
-} from './svg-page';
+  openSvg
+} from './presentation-checks/open-presentation';
+import { Box, WindowSize, overhang, rootBox, screenBoxIn } from './presentation-checks/screen-box';
 import { repoRoot, repoPuppeteerConfig } from '../repo';
 
 const runE2e = process.env.KASSANDRA_E2E === '1';
