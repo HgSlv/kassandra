@@ -4,7 +4,7 @@ import { Failure } from './failure';
 
 /**
  * Screen centre of the drawn shape of the first node of the active diagram linking to `targetId`:
- * the root diagram when `activeId` is null, else the first element with id `activeId` (the
+ * the root diagram for ROOT_VIEW, else the first element with id `activeId` (the
  * instance `:target` matches). Nodes of nested children of the active diagram do not count.
  */
 export async function linkNodeCentre(
@@ -13,9 +13,9 @@ export async function linkNodeCentre(
   targetId: string
 ): Promise<{ x: number; y: number } | null> {
   return page.evaluate(
-    (active, id) => {
-      const instance = active ? document.getElementById(active) : document.querySelector('#camera > svg');
-      const anchor = Array.from(document.querySelectorAll(`a[href="#${id}"]`)).find(
+    (instanceId, linkedId) => {
+      const instance = instanceId ? document.getElementById(instanceId) : document.querySelector('#camera > svg');
+      const anchor = Array.from(document.querySelectorAll(`a[href="#${linkedId}"]`)).find(
         (candidate) => candidate.closest('g.child-diagram, svg') === instance
       );
       const rect = anchor?.querySelector('.label-container, .basic, rect, circle, polygon')?.getBoundingClientRect();
@@ -36,11 +36,11 @@ export async function resetButtonCentre(page: Page): Promise<{ x: number; y: num
 /**
  * Child visibility at rest: the target wrapper (the first element with id `targetId`, which
  * `:target` matches) and every wrapper enclosing it are opaque, every other wrapper (a repeated
- * copy of the target too) is transparent. `targetId` null: every wrapper is transparent.
+ * copy of the target too) is transparent. For ROOT_VIEW, every wrapper is transparent.
  */
 export async function evaluateWrapperVisibility(page: Page, targetId: string | null): Promise<Failure[]> {
-  const states = await page.evaluate((id) => {
-    const target = id ? document.getElementById(id) : null;
+  const states = await page.evaluate((elementId) => {
+    const target = elementId ? document.getElementById(elementId) : null;
     return Array.from(document.querySelectorAll('g.child-diagram')).map((wrapper) => ({
       name: `${wrapper.parentElement?.id ?? ''} > ${wrapper.id}`,
       opacity: parseFloat(getComputedStyle(wrapper).opacity),
@@ -172,7 +172,7 @@ export async function clickAndSample(
   targetId: string
 ): Promise<RevealSample[]> {
   await page.evaluate(
-    (id, step, span) => {
+    (elementId, stepMs, spanMs) => {
       const store = window as unknown as { revealSamples: RevealSample[] };
       store.revealSamples = [];
       document.addEventListener(
@@ -182,7 +182,7 @@ export async function clickAndSample(
           const opacityOf = (element: Element | null) =>
             element ? parseFloat(getComputedStyle(element).opacity) : NaN;
           const sample = () => {
-            const target = document.getElementById(id);
+            const target = document.getElementById(elementId);
             const ancestors: number[] = [];
             for (let current = target?.parentElement ?? null; current; current = current.parentElement) {
               if (current.matches('g.child-diagram')) ancestors.push(opacityOf(current));
@@ -197,8 +197,8 @@ export async function clickAndSample(
           sample();
           const timer = setInterval(() => {
             sample();
-            if (performance.now() - clickedAt >= span) clearInterval(timer);
-          }, step);
+            if (performance.now() - clickedAt >= spanMs) clearInterval(timer);
+          }, stepMs);
         },
         { once: true, capture: true }
       );

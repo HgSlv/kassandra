@@ -6,59 +6,80 @@ export interface Png {
   pixel(x: number, y: number): [number, number, number];
 }
 
-/** Decodes an 8-bit, non-interlaced RGB or RGBA PNG (what Chrome screenshots are). */
-export function decodePng(buffer: Buffer): Png {
-  let offset = 8;
-  let width = 0;
-  let height = 0;
-  let channels = 0;
-  const idat: Buffer[] = [];
-  while (offset < buffer.length) {
-    const length = buffer.readUInt32BE(offset);
-    const type = buffer.toString('ascii', offset + 4, offset + 8);
-    const data = buffer.subarray(offset + 8, offset + 8 + length);
-    if (type === 'IHDR') {
-      width = data.readUInt32BE(0);
-      height = data.readUInt32BE(4);
-      const [bitDepth, colourType, , , interlace] = [data[8], data[9], data[10], data[11], data[12]];
-      if (bitDepth !== 8 || interlace !== 0 || (colourType !== 2 && colourType !== 6)) {
-        throw new Error(`unsupported PNG: bit depth ${bitDepth}, colour type ${colourType}, interlace ${interlace}`);
-      }
-      channels = colourType === 6 ? 4 : 3;
-    } else if (type === 'IDAT') {
-      idat.push(data);
-    }
-    offset += 12 + length;
+const SIGNATURE_BYTES = 8;
+const CHANNELS_BY_COLOUR_TYPE: Readonly<Record<number, number>> = { 2: 3, 6: 4 };
+const ScanlineFilter = { Sub: 1, Up: 2, Average: 3, Paeth: 4 } as const;
+
+function* chunksOf(png: Buffer): Generator<{ type: string; data: Buffer }> {
+  let offset = SIGNATURE_BYTES;
+  while (offset < png.length) {
+    const length = png.readUInt32BE(offset);
+    const dataStart = offset + 8;
+    const checksumStart = dataStart + length;
+    yield { type: png.toString('ascii', offset + 4, dataStart), data: png.subarray(dataStart, checksumStart) };
+    offset = checksumStart + 4;
   }
-  const filteredScanlines = zlib.inflateSync(Buffer.concat(idat));
-  const stride = width * channels;
-  const pixels = Buffer.alloc(stride * height);
+}
+
+function readHeader(data: Buffer): { width: number; height: number; channels: number } {
+  const [bitDepth, colourType, , , interlace] = data.subarray(8);
+  const channels = CHANNELS_BY_COLOUR_TYPE[colourType];
+  if (bitDepth !== 8 || interlace !== 0 || channels === undefined) {
+    throw new Error(`unsupported PNG: bit depth ${bitDepth}, colour type ${colourType}, interlace ${interlace}`);
+  }
+  return { width: data.readUInt32BE(0), height: data.readUInt32BE(4), channels };
+}
+
+/** The neighbour closest to `left + up - upLeft`; ties go to the left one, then the one above. */
+function paethPredictor(left: number, up: number, upLeft: number): number {
+  const estimate = left + up - upLeft;
+  const [distanceLeft, distanceUp, distanceUpLeft] = [left, up, upLeft].map((neighbour) =>
+    Math.abs(estimate - neighbour)
+  );
+  if (distanceLeft <= distanceUp && distanceLeft <= distanceUpLeft) return left;
+  return distanceUp <= distanceUpLeft ? up : upLeft;
+}
+
+function predictByte(filter: number, left: number, up: number, upLeft: number): number {
+  switch (filter) {
+    case ScanlineFilter.Sub:
+      return left;
+    case ScanlineFilter.Up:
+      return up;
+    case ScanlineFilter.Average:
+      return (left + up) >> 1;
+    case ScanlineFilter.Paeth:
+      return paethPredictor(left, up, upLeft);
+    default:
+      return 0;
+  }
+}
+
+function unfilterScanlines(filteredScanlines: Buffer, bytesPerRow: number, height: number, channels: number): Buffer {
+  const pixels = Buffer.alloc(bytesPerRow * height);
   for (let row = 0; row < height; row++) {
-    const filter = filteredScanlines[row * (stride + 1)];
-    const line = filteredScanlines.subarray(row * (stride + 1) + 1, (row + 1) * (stride + 1));
-    for (let i = 0; i < stride; i++) {
-      const left = i >= channels ? pixels[row * stride + i - channels] : 0;
-      const up = row > 0 ? pixels[(row - 1) * stride + i] : 0;
-      const upLeft = row > 0 && i >= channels ? pixels[(row - 1) * stride + i - channels] : 0;
-      let predictor = 0;
-      if (filter === 1) predictor = left;
-      else if (filter === 2) predictor = up;
-      else if (filter === 3) predictor = (left + up) >> 1;
-      else if (filter === 4) {
-        const estimate = left + up - upLeft;
-        const [distanceLeft, distanceUp, distanceUpLeft] = [left, up, upLeft].map((value) =>
-          Math.abs(estimate - value)
-        );
-        predictor =
-          distanceLeft <= distanceUp && distanceLeft <= distanceUpLeft
-            ? left
-            : distanceUp <= distanceUpLeft
-              ? up
-              : upLeft;
-      }
-      pixels[row * stride + i] = (line[i] + predictor) & 0xff;
+    const filterAt = row * (bytesPerRow + 1);
+    const filter = filteredScanlines[filterAt];
+    const rowStart = row * bytesPerRow;
+    for (let column = 0; column < bytesPerRow; column++) {
+      const at = rowStart + column;
+      const left = column >= channels ? pixels[at - channels] : 0;
+      const up = row > 0 ? pixels[at - bytesPerRow] : 0;
+      const upLeft = row > 0 && column >= channels ? pixels[at - bytesPerRow - channels] : 0;
+      pixels[at] = (filteredScanlines[filterAt + 1 + column] + predictByte(filter, left, up, upLeft)) & 0xff;
     }
   }
+  return pixels;
+}
+
+/** Decodes an 8-bit, non-interlaced RGB or RGBA PNG (what Chrome screenshots are). */
+export function decodePng(png: Buffer): Png {
+  const chunks = Array.from(chunksOf(png));
+  const header = chunks.find(({ type }) => type === 'IHDR');
+  if (!header) throw new Error('unsupported PNG: no header');
+  const { width, height, channels } = readHeader(header.data);
+  const compressedPixels = Buffer.concat(chunks.filter(({ type }) => type === 'IDAT').map(({ data }) => data));
+  const pixels = unfilterScanlines(zlib.inflateSync(compressedPixels), width * channels, height, channels);
   return {
     width,
     height,

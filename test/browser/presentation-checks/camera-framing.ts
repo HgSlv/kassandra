@@ -2,7 +2,17 @@ import type { Page } from 'puppeteer';
 import { Bounds, CHILD_CAMERA_FIT_PADDING, DESIGN_VIEWPORT, NAV_BAND_HEIGHT } from '../../../src/domain';
 import { Failure } from './failure';
 import { CompiledPresentation } from './open-presentation';
-import { Box, WindowSize, bandBottom, boxText, centreOffset, designScale, isInside, percent } from './screen-box';
+import {
+  Box,
+  EDGE_TOLERANCE_PX,
+  WindowSize,
+  bandBottom,
+  boxText,
+  centreOffset,
+  designScale,
+  isInside,
+  percent
+} from './screen-box';
 
 /** True when the document cannot be scrolled in either direction. */
 export async function isScrollLocked(page: Page): Promise<boolean> {
@@ -119,7 +129,7 @@ function evaluatePlacement(box: Box, size: WindowSize, centreTolerance: number):
   const failures: Failure[] = [];
   if (!isInside(box, size))
     failures.push({ check: 'inside', detail: `${boxText(box)} leaves ${size.width}x${size.height}` });
-  if (box.y < bandBottom(size) - 0.5)
+  if (box.y < bandBottom(size) - EDGE_TOLERANCE_PX)
     failures.push({
       check: 'inside',
       detail: `${boxText(box)} starts above the nav band (${bandBottom(size).toFixed(1)})`
@@ -134,7 +144,7 @@ function evaluatePlacement(box: Box, size: WindowSize, centreTolerance: number):
   return failures;
 }
 
-/** Initial view: the root viewport is inside the window, centred within 3% and drawn at its design size times `designScale`. */
+/** Initial view: the root viewport is placed within ROOT_CENTRE_TOLERANCE and drawn at its design size times `designScale`. */
 export function evaluateRootView(box: Box | null, size: WindowSize, rootAtDesignSize: Box | null): Failure[] {
   if (!box) return [{ check: 'shown', detail: 'no root diagram' }];
   const failures = evaluatePlacement(box, size, ROOT_CENTRE_TOLERANCE);
@@ -154,7 +164,7 @@ export function evaluateRootView(box: Box | null, size: WindowSize, rootAtDesign
   return failures;
 }
 
-/** Target view: the framed bounds are inside the window, centred within 5% and fill TARGET_FILL of the design area. */
+/** Target view: the framed bounds are placed within TARGET_CENTRE_TOLERANCE and fill TARGET_FILL of the design area. */
 export function evaluateTargetView(box: Box | null, size: WindowSize): Failure[] {
   if (!box) return [{ check: 'shown', detail: 'the target is not in the document' }];
   const failures = evaluatePlacement(box, size, TARGET_CENTRE_TOLERANCE);
@@ -187,8 +197,8 @@ export interface DrawnNode {
  * element's screen CTM, which composes the instance's screen CTM with the node's transforms.
  */
 export async function targetNodes(page: Page, targetId: string): Promise<DrawnNode[] | null> {
-  return page.evaluate((id) => {
-    const instance = document.getElementById(id);
+  return page.evaluate((instanceId) => {
+    const instance = document.getElementById(instanceId);
     if (!instance) return null;
     const ownedByInstance = (element: Element): boolean => {
       for (let current = element.parentElement; current && current !== instance; current = current.parentElement) {
@@ -253,7 +263,6 @@ export function evaluateCutOff(nodes: readonly DrawnNode[] | null, size: WindowS
     }));
 }
 
-/** One line of the measured-offsets table. */
 export function describeTargetView(box: Box, size: WindowSize): string {
   const offset = centreOffset(box, size);
   return `centre x=${percent(offset.x)} y=${percent(offset.y)} fill design=${percent(designAreaFill(box, size))} window=${percent(windowFill(box, size))} ${boxText(box)}`;

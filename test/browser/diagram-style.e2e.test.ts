@@ -15,7 +15,10 @@ import { repoRoot } from '../repo';
 
 const runE2e = process.env.KASSANDRA_E2E === '1';
 /** A `#RRGGBB` colour as `getComputedStyle` reports it. */
-const rgbOf = (hex: string): string => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(', ')})`;
+const computedColour = (hexColour: string): string => {
+  const channels = (hexColour.match(/[0-9a-f]{2}/gi) ?? []).map((channel) => parseInt(channel, 16));
+  return `rgb(${channels.join(', ')})`;
+};
 const BLACK = 'rgb(0, 0, 0)';
 const svgPath = path.join(repoRoot, 'test', 'fixtures', 'expected', 'test-diagrams.svg');
 
@@ -66,7 +69,7 @@ describe('diagram styling in a real browser', () => {
       // The manifest has no Client -> auth link: auth is linked by its node only.
       assert.equal(actorFills.length, 1, 'one nested auth per linking node');
       // auth's style sets .actor to the theme's ACCENT_TINT over the actors' fill="#eaeaea" presentation attribute.
-      for (const fill of actorFills) assert.equal(fill, rgbOf(ACCENT_TINT));
+      for (const fill of actorFills) assert.equal(fill, computedColour(ACCENT_TINT));
     } finally {
       await page.close();
     }

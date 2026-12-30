@@ -33,6 +33,9 @@ export async function openSvg(browser: Browser, svgPath: string, size: WindowSiz
   return page;
 }
 
+/** The active diagram while no child is the target. */
+export const ROOT_VIEW = null;
+
 /** Every `href="#..."` diagram target in the SVG, in first-appearance order. */
 export function diagramTargets(svg: string): string[] {
   return [...new Set([...svg.matchAll(/href="#(diagram-[^"]+)"/g)].map((match) => match[1]))];

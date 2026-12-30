@@ -30,17 +30,8 @@ const c4EdgeLabelHaloCss = `#camera ${C4_EDGE_LABEL} {
     }`;
 
 /**
- * While a child is the target, the diagram it sits in (and every diagram around that) keeps only the
- * wrapper that leads to the target: its own nodes, edges and boundaries, which the camera has
- * zoomed past, fade out once the zoom is under way and are hidden when it ends. Anything left of
- * them would show around the child wherever the window is not 3:2, and their links would stay
- * reachable by Tab. The wrapper that leads to the target is explicitly visible (see below), so
- * it shows through its hidden parent.
- *
- * A nested child stays transparent and inert over its parent node, so the node's label shows,
- * until it is the target or holds it: then it fades in once the camera is under way, and fades out
- * quickly when the target leaves it. Its anchors are live only while no enclosing child is hidden
- * (the last rule outranks the reveal rule).
+ * A nested child is transparent and inert, so its node's label shows, until it is or holds the target.
+ * The last rule outranks the reveal rule: links inside a child stay inert while an enclosing one is hidden.
  */
 const childRevealCss = `.child-diagram {
       opacity: 0;
@@ -70,8 +61,13 @@ const childRevealCss = `.child-diagram {
     .child-diagram:not(:target):not(:has(:target)) a,
     .child-diagram:not(:target):not(:has(:target)) a * {
       pointer-events: none;
-    }
-    .diagram-group > :not(.child-diagram),
+    }`;
+
+/**
+ * Hides what the camera has zoomed past, all but the wrapper leading to the target: it would show
+ * around the child wherever the window is not 3:2, and its links would stay reachable by Tab.
+ */
+const zoomedPastDiagramCss = `.diagram-group > :not(.child-diagram),
     .child-diagram > :not(.child-diagram) {
       transition: opacity 0.3s ease, visibility 0s;
     }
@@ -124,6 +120,7 @@ export const presentationCss = (plan: PresentationPlan): string => `
     ${cameraCss(plan)}
     ${c4EdgeLabelHaloCss}
     ${childRevealCss}
+    ${zoomedPastDiagramCss}
     ${nodeLinkCss}
     ${plan.cameraRules.map(cameraRuleCss).join('\n')}
     ${navigationBarCss(plan)}

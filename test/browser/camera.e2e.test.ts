@@ -47,6 +47,7 @@ import {
 } from './presentation-checks/node-appearance';
 import {
   CompiledPresentation,
+  ROOT_VIEW,
   buildFromSources,
   compilePresentation,
   diagramTargets,
@@ -202,7 +203,7 @@ describe('presentation camera in a real browser', () => {
   };
 
   /**
-   * The view of `activeId` (null: the root) at rest: only the active diagram's wrapper and the
+   * The view of `activeId` at rest: only the active diagram's wrapper and the
    * wrappers enclosing it are drawn, its linking nodes show their labels and, where filled, their
    * own fill over their hidden child, and nothing inside a hidden child takes the pointer.
    */
@@ -219,14 +220,15 @@ describe('presentation camera in a real browser', () => {
         `${activeId ?? 'root'} ${size.width}x${size.height} node "${label.text}": fill ${label.fill}, ${label.probes.length} fill probes`
       );
     }
-    const canSampleFill = activeId !== null || name !== rootTooSmallToSample.name || size !== rootTooSmallToSample.size;
+    const canSampleFill =
+      activeId !== ROOT_VIEW || name !== rootTooSmallToSample.name || size !== rootTooSmallToSample.size;
     const probes = await pointerProbes(page);
     t.diagnostic(
       `${activeId ?? 'root'} ${size.width}x${size.height}: ${probes.length} pointer probes in hidden children`
     );
     return [
       ...(await evaluateWrapperVisibility(page, activeId)),
-      ...(activeId === null || labels.length > 0 ? evaluateLinkLabels(labels, size) : []),
+      ...(activeId === ROOT_VIEW || labels.length > 0 ? evaluateLinkLabels(labels, size) : []),
       ...(canSampleFill ? evaluateNodeFill(labels, await screenshotPng(page)) : []),
       ...evaluatePointerProbes(probes)
     ];
@@ -269,13 +271,17 @@ describe('presentation camera in a real browser', () => {
               location.hash = hash;
             }, target);
             const opacities: (string | null)[] = [];
-            for (const offsetMs of [50, 500, CAMERA_SETTLE_MS]) {
+            const sampleTimesMs = [50, 500, CAMERA_SETTLE_MS];
+            for (const offsetMs of sampleTimesMs) {
               await delay(start + offsetMs - Date.now());
               opacities.push(await cameraOpacity(page));
             }
             const failures = await targetFailures(t, page, name, target, size);
             if (opacities.some((opacity) => opacity !== '1')) {
-              failures.push({ check: 'opacity', detail: `#camera opacity at 50/500/1500 ms: ${opacities.join(', ')}` });
+              failures.push({
+                check: 'opacity',
+                detail: `#camera opacity at ${sampleTimesMs.join('/')} ms: ${opacities.join(', ')}`
+              });
             }
             assert.deepEqual(failures, [], `${caseName} is not framed`);
           });
@@ -288,19 +294,23 @@ describe('presentation camera in a real browser', () => {
 
       it(`shows ${name}-${sizeName}-root node labels over hidden, inert children (no child drawn until clicked)`, async (t) => {
         await withPage(name, size, `${name}-${sizeName}-root-labels`, async (page) => {
-          const texts = (await linkLabels(page, null)).map((label) => label.text);
+          const texts = (await linkLabels(page, ROOT_VIEW)).map((label) => label.text);
           assert.ok(
             texts.some((text) => text.includes(rootLinkLabels[name])),
             `a root linking node reads "${rootLinkLabels[name]}" (labels: ${JSON.stringify(texts)})`
           );
-          assert.deepEqual(await hiddenChildFailures(t, page, name, null, size), [], `${name}-${sizeName} root view`);
+          assert.deepEqual(
+            await hiddenChildFailures(t, page, name, ROOT_VIEW, size),
+            [],
+            `${name}-${sizeName} root view`
+          );
         });
       });
 
       it(`flies ${name}-${sizeName} into clicked nodes level by level, fading each child in, and back with Reset View`, async (t) => {
         const caseName = `${name}-${sizeName}-click`;
         await withPage(name, size, caseName, async (page) => {
-          let active: string | null = null;
+          let active: string | null = ROOT_VIEW;
           for (;;) {
             const next = (await linkLabels(page, active))[0]?.href.slice(1);
             if (!next) break;
@@ -337,7 +347,7 @@ describe('presentation camera in a real browser', () => {
             'Reset View restores the initial framing'
           );
           assert.deepEqual(
-            await hiddenChildFailures(t, page, name, null, size),
+            await hiddenChildFailures(t, page, name, ROOT_VIEW, size),
             [],
             'Reset View hides every child again'
           );
@@ -352,7 +362,7 @@ describe('presentation camera in a real browser', () => {
     async () => {
       const { name, size } = rootTooSmallToSample;
       await withPage(name, size, `${name}-portrait-root-fill`, async (page) => {
-        assert.deepEqual(evaluateNodeFill(await linkLabels(page, null), await screenshotPng(page)), []);
+        assert.deepEqual(evaluateNodeFill(await linkLabels(page, ROOT_VIEW), await screenshotPng(page)), []);
       });
     }
   );

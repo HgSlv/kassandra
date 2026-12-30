@@ -20,6 +20,7 @@ export const NAV_BAR = {
   endPadding: 18
 } as const;
 const DIVIDER_X = NAV_BAR.titleX - 10;
+const DIVIDER_INSET = 11;
 
 /**
  * A round back button at the left end of the navigation bar, shown only while a child diagram is
@@ -65,10 +66,8 @@ const crumbWidth = (label: string, isCurrent: boolean): number =>
 /** Windows this wide or narrower get the narrow pill. */
 export const NARROW_WINDOW_MAX = 599;
 /**
- * The widest the pill may be, in design units. Portrait windows draw it k times larger, with k up to
- * 4.15 at 320px, so its right edge at (x + width) * k stays inside the window while width <= 1200 /
- * k - x = 275 at the narrowest; windows under NARROW_WINDOW_MAX get the narrow pill. The wide one
- * stays inside from 600px up (k <= 2.3, so width <= 507).
+ * The widest the pill may be, in design units, for `(x + width) * portraitScale` to stay inside the
+ * window: 275 at 320px, where the scale is 4.15, and 507 from 600px up, where it is at most 2.3.
  */
 const WIDE_PILL_MAX = 480;
 const NARROW_PILL_MAX = 260;
@@ -116,10 +115,10 @@ interface HitBounds {
  * middle of the separator after it, pushed out as far as the next crumb's text when that is needed
  * to reach MIN_CRUMB_HIT_WIDTH.
  */
-function hitBounds(placed: readonly PlacedCrumb[]): HitBounds[] {
+function hitBounds(placedCrumbs: readonly PlacedCrumb[]): HitBounds[] {
   let left = DIVIDER_X;
-  return placed.slice(0, -1).map(({ separatorX }, index) => {
-    const right = Math.min(placed[index + 1].start, Math.max(separatorX, left + MIN_CRUMB_HIT_WIDTH));
+  return placedCrumbs.slice(0, -1).map(({ separatorX }, index) => {
+    const right = Math.min(placedCrumbs[index + 1].start, Math.max(separatorX, left + MIN_CRUMB_HIT_WIDTH));
     const bounds = { left, right };
     left = right;
     return bounds;
@@ -144,22 +143,22 @@ const crumbElement = ({ crumb, start, end }: PlacedCrumb, bounds: HitBounds | un
 /** One pill: the crumbs after the divider, the full trail as its tooltip. */
 function pillElement(classes: string, crumbs: readonly Crumb[], fullTrail: string): string {
   const { x, y, height, endPadding } = NAV_BAR;
-  const placed = placeCrumbs(crumbs);
-  const bounds = hitBounds(placed);
-  const width = placed[placed.length - 1].end - x + endPadding;
-  const separators = placed
+  const placedCrumbs = placeCrumbs(crumbs);
+  const bounds = hitBounds(placedCrumbs);
+  const width = placedCrumbs[placedCrumbs.length - 1].end - x + endPadding;
+  const separators = placedCrumbs
     .slice(0, -1)
     .map(
       ({ separatorX }) =>
         `<text class="crumb-separator" x="${separatorX}" y="${TEXT_BASELINE_Y}" text-anchor="middle">/</text>`
     )
     .join('');
-  const trail = placed.map((crumb, index) => crumbElement(crumb, bounds[index])).join('');
+  const trail = placedCrumbs.map((crumb, index) => crumbElement(crumb, bounds[index])).join('');
   return (
     `<g class="${classes}">` +
     `<title>${escapeXml(fullTrail)}</title>` +
     `<rect x="${x}" y="${y}" width="${Math.round(width)}" height="${height}" rx="${height / 2}" />` +
-    `<line x1="${DIVIDER_X}" y1="${y + 11}" x2="${DIVIDER_X}" y2="${y + height - 11}" />` +
+    `<line x1="${DIVIDER_X}" y1="${y + DIVIDER_INSET}" x2="${DIVIDER_X}" y2="${y + height - DIVIDER_INSET}" />` +
     separators +
     trail +
     `</g>`
@@ -171,7 +170,7 @@ function pillElement(classes: string, crumbs: readonly Crumb[], fullTrail: strin
  * trail down to the target, shown while that target is selected. Every ancestor crumb links up.
  * A trail that differs between the wide and the narrow pill is drawn twice, one per window class.
  */
-const titleElements = (plan: PresentationPlan): string =>
+const breadcrumbPills = (plan: PresentationPlan): string =>
   plan.cameraRules
     .map((rule, index) => {
       const trail = buildTrail(plan, rule.targetId);
@@ -185,4 +184,4 @@ const titleElements = (plan: PresentationPlan): string =>
     .join('');
 
 /** The pill of every zoom target and the back button, as SVG markup for the end of the master `<svg>`. */
-export const navigationBarMarkup = (plan: PresentationPlan): string => titleElements(plan) + RESET_BUTTON;
+export const navigationBarMarkup = (plan: PresentationPlan): string => breadcrumbPills(plan) + RESET_BUTTON;

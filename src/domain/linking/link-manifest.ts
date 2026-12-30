@@ -113,10 +113,10 @@ function readEntries(raw: unknown, problems: string[]): readonly unknown[] {
   return Array.isArray(raw.links) ? raw.links : [];
 }
 
-/** Every diagram or node the link names that does not exist, given the `nodes` it matches, and a link from a diagram to itself. */
+/** The names in the link that match nothing, and a link from a diagram to itself. */
 function findNameProblems(
   link: ManifestLink,
-  nodes: readonly DiagramNode[],
+  matchingNodes: readonly DiagramNode[],
   catalog: ReadonlyMap<string, Diagram>
 ): string[] {
   const problems: string[] = [];
@@ -131,7 +131,7 @@ function findNameProblems(
   if (link.diagram === link.target) {
     problems.push(`diagram "${link.diagram}" cannot link to itself`);
   }
-  if (diagram && nodes.length === 0) {
+  if (diagram && matchingNodes.length === 0) {
     problems.push(`node "${link.node}" not found in diagram "${link.diagram}" (nodes: ${nodeNames(diagram)})`);
   }
   return problems;
@@ -180,14 +180,14 @@ export function resolveLinkManifest(raw: unknown, diagrams: readonly Diagram[]):
     if (!link) return;
 
     const diagram = catalog.get(link.diagram);
-    const nodes = diagram ? findManifestNodes(diagram, link.node) : [];
-    const nameProblems = findNameProblems(link, nodes, catalog);
+    const matchingNodes = diagram ? findManifestNodes(diagram, link.node) : [];
+    const nameProblems = findNameProblems(link, matchingNodes, catalog);
     problems.push(...nameProblems.map((problem) => `${where}: ${problem}`));
     if (nameProblems.length > 0) return;
 
     const linkedNodes = linkedNodesByDiagram.get(link.diagram) ?? new Map<number, LinkedNode>();
     linkedNodesByDiagram.set(link.diagram, linkedNodes);
-    const conflict = linkNodesToTarget(link, entryIndex, nodes, linkedNodes);
+    const conflict = linkNodesToTarget(link, entryIndex, matchingNodes, linkedNodes);
     if (conflict) problems.push(`${where}: ${conflict}`);
   });
 

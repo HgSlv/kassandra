@@ -28,10 +28,17 @@ const deepSources: Record<string, string> = {
   'Nightly batch synchronisation job': 'graph TD\n    A[Read] --> B[Write]\n    B --> C[Done]'
 };
 
+interface Edges {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
 interface TapReport {
   labels: string[];
-  hits: Array<{ width: number; height: number; box: number[]; glyphReachesLink: boolean }>;
-  back: number[];
+  hits: Array<{ width: number; height: number; edges: Edges; glyphReachesLink: boolean }>;
+  back: Edges;
 }
 
 describe('breadcrumb pill in a real browser', () => {
@@ -72,7 +79,7 @@ describe('breadcrumb pill in a real browser', () => {
           }
           return true;
         };
-        const box = (rect: DOMRect): number[] => [rect.left, rect.top, rect.right, rect.bottom];
+        const edgesOf = ({ left, top, right, bottom }: DOMRect): Edges => ({ left, top, right, bottom });
         const pill = Array.from(document.querySelectorAll('.nav-title')).find(isShown);
         if (!pill) throw new Error('no pill is shown');
         const hits = Array.from(pill.querySelectorAll('.crumb-hit')).map((hit) => {
@@ -85,7 +92,7 @@ describe('breadcrumb pill in a real browser', () => {
           return {
             width: rect.width,
             height: rect.height,
-            box: box(rect),
+            edges: edgesOf(rect),
             glyphReachesLink: reached?.closest('a') === link
           };
         });
@@ -94,7 +101,7 @@ describe('breadcrumb pill in a real browser', () => {
         return {
           labels: Array.from(pill.querySelectorAll('text')).map((text) => text.textContent ?? ''),
           hits,
-          back: box(back.getBoundingClientRect())
+          back: edgesOf(back.getBoundingClientRect())
         };
       });
     } finally {
@@ -102,8 +109,12 @@ describe('breadcrumb pill in a real browser', () => {
     }
   }
 
-  const overlap = (a: number[], b: number[]): boolean =>
-    a[0] < b[2] - 0.01 && b[0] < a[2] - 0.01 && a[1] < b[3] - 0.01 && b[1] < a[3] - 0.01;
+  const TOUCHING_TOLERANCE_PX = 0.01;
+  const overlap = (first: Edges, second: Edges): boolean =>
+    first.left < second.right - TOUCHING_TOLERANCE_PX &&
+    second.left < first.right - TOUCHING_TOLERANCE_PX &&
+    first.top < second.bottom - TOUCHING_TOLERANCE_PX &&
+    second.top < first.bottom - TOUCHING_TOLERANCE_PX;
 
   const cases = [
     { name: 'c4-banking #diagram-component', hash: 'diagram-component', collapsed: false },
@@ -119,9 +130,9 @@ describe('breadcrumb pill in a real browser', () => {
         assert.ok(hit.width >= MIN_TAP_PX, `crumb ${index} is ${hit.width}px wide`);
         assert.ok(hit.height >= MIN_TAP_PX, `crumb ${index} is ${hit.height}px high`);
         assert.ok(hit.glyphReachesLink, `a tap on crumb ${index}'s text reaches its link`);
-        assert.ok(!overlap(hit.box, report.back), `crumb ${index} overlaps the back link`);
+        assert.ok(!overlap(hit.edges, report.back), `crumb ${index} overlaps the back link`);
         report.hits.slice(index + 1).forEach((other, offset) => {
-          assert.ok(!overlap(hit.box, other.box), `crumb ${index} overlaps crumb ${index + 1 + offset}`);
+          assert.ok(!overlap(hit.edges, other.edges), `crumb ${index} overlaps crumb ${index + 1 + offset}`);
         });
       });
     });

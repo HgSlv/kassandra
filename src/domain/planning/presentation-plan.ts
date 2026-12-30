@@ -5,10 +5,10 @@ import { CameraView } from './camera-view';
 import { ExplicitLinks, Link } from '../linking/link';
 import { LinkResolver, NodeLink } from '../linking/link-resolver';
 
-/**
- * Wrap node `nodeIndex` of `diagramName` in a link to `targetId`, which opens the diagram `targetName`;
- * an empty id links back to the root view.
- */
+/** `href="#"` targets nothing, and with no target the camera shows the root view. */
+const ROOT_VIEW_TARGET_ID = '';
+
+/** Wrap node `nodeIndex` of `diagramName` in a link to `targetId`, which opens the diagram `targetName`. */
 export interface AnchorStep {
   readonly kind: 'anchor';
   readonly diagramName: string;
@@ -78,7 +78,7 @@ class DiagramWalk {
       if (!nodeLink) continue;
 
       if (nodeLink.childName === this.rootName) {
-        this.addAnchor(diagram, node, '', this.rootName);
+        this.addAnchor(diagram, node, ROOT_VIEW_TARGET_ID, this.rootName);
       } else {
         this.nestChildInNode(diagram, node, nodeLink, world);
       }

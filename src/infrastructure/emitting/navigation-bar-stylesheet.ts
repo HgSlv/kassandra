@@ -19,35 +19,34 @@ const NARROWEST_WINDOW = 320;
 /** Width ratio of consecutive window-width tiers: within one, the pill stays between 44 and 53px. */
 const NAV_TIER_RATIO = 1.2;
 
-/** Design units between the lifted pill and the design space, at k = 1. */
+/** Design units between the lifted pill and the design space, before the pill is scaled. */
 const PORTRAIT_NAV_GAP = 8;
 /** How far a pill scaled from the origin moves up to sit PORTRAIT_NAV_GAP above the design space. */
 const NAV_PORTRAIT_LIFT = NAV_BAR.y + NAV_BAR.height + PORTRAIT_NAV_GAP;
 
+const roundUpToTwentieth = (scale: number): number => Math.ceil(scale / 0.05) / 20;
+
 /**
- * Tall windows letterbox the design space: it is scaled to the window width and centred, so the
- * pill, drawn in design units, would be about 13px high on a phone. In windows no wider than they
- * are tall, the pill is therefore drawn k times larger and lifted into the letterbox above the
- * design space, its bottom edge PORTRAIT_NAV_GAP design units (times k) above it. The letterbox
- * has room for it: it is at least a sixth of the window width, and the pill is 44 to 53px high
- * (square windows narrower than about 380px clip a few pixels of it). k steps down with the window
- * width (see NAV_TIER_RATIO), from the factor that draws the pill 44px high at the narrow end of
- * its tier to 1 from 1200px, where the design space is drawn at its own size. The cameras' nav
- * band is not involved: the pill is outside the design space.
+ * Tall windows scale the design space down to their width, which would draw the pill about 13px high
+ * on a phone. So in windows no wider than they are tall, the pill is drawn `portraitScale` times
+ * larger, in the empty space above the design space, where the cameras need not keep clear of it.
+ * Square windows narrower than about 380px clip a few pixels of it.
  */
 function portraitNavCss(): string {
-  const navTransform = (k: number): string =>
-    `.nav-title, #master-svg > a[href="#"] { transform: translateY(${-NAV_PORTRAIT_LIFT * k}px) scale(${k}); }`;
-  const rules = [`@media (max-aspect-ratio: 1/1) { ${navTransform(1)} }`];
+  const liftAndScale = (portraitScale: number): string =>
+    `.nav-title, #master-svg > a[href="#"] { transform: translateY(${-NAV_PORTRAIT_LIFT * portraitScale}px) scale(${portraitScale}); }`;
+  const rules = [`@media (max-aspect-ratio: 1/1) { ${liftAndScale(1)} }`];
   let tierMaxWidth = DESIGN_VIEWPORT.width;
   while (tierMaxWidth > NARROWEST_WINDOW) {
     const tierMinWidth = Math.max(NARROWEST_WINDOW, Math.floor(tierMaxWidth / NAV_TIER_RATIO));
-    const k = Math.ceil((MIN_NAV_SCREEN_HEIGHT * DESIGN_VIEWPORT.width) / (NAV_HEIGHT * tierMinWidth) / 0.05) / 20;
+    const portraitScale = roundUpToTwentieth(
+      (MIN_NAV_SCREEN_HEIGHT * DESIGN_VIEWPORT.width) / (NAV_HEIGHT * tierMinWidth)
+    );
     const widths =
       tierMinWidth > NARROWEST_WINDOW
         ? `(min-width: ${tierMinWidth}px) and (max-width: ${tierMaxWidth - 1}px)`
         : `(max-width: ${tierMaxWidth - 1}px)`;
-    rules.push(`@media (max-aspect-ratio: 1/1) and ${widths} { ${navTransform(k)} }`);
+    rules.push(`@media (max-aspect-ratio: 1/1) and ${widths} { ${liftAndScale(portraitScale)} }`);
     tierMaxWidth = tierMinWidth;
   }
   return rules.join('\n    ');

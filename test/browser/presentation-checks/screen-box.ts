@@ -49,13 +49,15 @@ export function bandBottom(size: WindowSize): number {
   return (size.height - DESIGN_VIEWPORT.height * scale) / 2 + NAV_BAND_HEIGHT * scale;
 }
 
+/** Screen pixels a box may cross an edge by, for rounding. */
+export const EDGE_TOLERANCE_PX = 0.5;
+
 export function isInside(box: Box, size: WindowSize): boolean {
-  const epsilon = 0.5;
   return (
-    box.x >= -epsilon &&
-    box.y >= -epsilon &&
-    box.x + box.width <= size.width + epsilon &&
-    box.y + box.height <= size.height + epsilon
+    box.x >= -EDGE_TOLERANCE_PX &&
+    box.y >= -EDGE_TOLERANCE_PX &&
+    box.x + box.width <= size.width + EDGE_TOLERANCE_PX &&
+    box.y + box.height <= size.height + EDGE_TOLERANCE_PX
   );
 }
 
@@ -65,10 +67,10 @@ export const boxText = (box: Box): string =>
   `box x=${box.x.toFixed(1)} y=${box.y.toFixed(1)} w=${box.width.toFixed(1)} h=${box.height.toFixed(1)}`;
 
 /**
- * Screen box of `bounds`, given in the coordinates of the first element with id `id` (the element
+ * Screen box of `bounds`, given in the coordinates of the first element with id `targetId` (the element
  * `:target` matches and the camera frames), mapped corner by corner through its screen CTM.
  */
-export async function screenBoxIn(page: Page, id: string, bounds: Bounds): Promise<Box | null> {
+export async function screenBoxIn(page: Page, targetId: string, bounds: Bounds): Promise<Box | null> {
   return page.evaluate(
     (elementId, local) => {
       const element = document.getElementById(elementId) as unknown as SVGGraphicsElement | null;
@@ -86,7 +88,7 @@ export async function screenBoxIn(page: Page, id: string, bounds: Bounds): Promi
       const y = Math.min(...ys);
       return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
     },
-    id,
+    targetId,
     bounds
   );
 }

@@ -39,7 +39,7 @@ class LatestSvgWriter implements PresentationWriter {
   }
 }
 
-const sseEvent = (name: string, data: object): string => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
+const serverSentEvent = (name: string, data: object): string => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
 
 /** The presentation of a directory as last built, and the browsers told about every build. */
 export class LivePresentation {
@@ -73,7 +73,7 @@ export class LivePresentation {
     return this.latestError;
   }
 
-  async build(verb: string): Promise<void> {
+  async build(verb: 'built' | 'rebuilt'): Promise<void> {
     const { rootName, outputPath, log, logError } = this.options;
     const startedAt = performance.now();
     this.renderer.takeStats(); // drop what a build that failed part-way left behind
@@ -87,11 +87,11 @@ export class LivePresentation {
       const { rendered, cached } = this.renderer.takeStats();
       log(`${verb} in ${Math.round(performance.now() - startedAt)} ms (${rendered} rendered, ${cached} cached)`);
       warnings.forEach((warning) => log(`Warning: ${warning}`));
-      this.notifyBrowsers(sseEvent('built', { build: this.buildNumber }));
+      this.notifyBrowsers(serverSentEvent('built', { build: this.buildNumber }));
     } catch (error) {
       this.latestError = errorMessage(error);
       logError(`build failed: ${this.latestError}`);
-      this.notifyBrowsers(sseEvent('error', { message: this.latestError }));
+      this.notifyBrowsers(serverSentEvent('error', { message: this.latestError }));
     }
   }
 
@@ -104,7 +104,7 @@ export class LivePresentation {
     });
     response.write(': connected\n\n');
     if (this.latestError !== undefined) {
-      response.write(sseEvent('error', { message: this.latestError }));
+      response.write(serverSentEvent('error', { message: this.latestError }));
     }
     this.browsers.add(response);
     response.on('close', () => this.browsers.delete(response));
