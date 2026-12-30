@@ -1,9 +1,14 @@
 flowchart TD
   n0["breadcrumb-trail.ts"]
   n1["escape-xml.ts"]
-  n2["navigation-bar.ts"]
-  n3["svg-presentation-emitter.ts"]
-  n2 --> n0
-  n2 --> n1
+  n2["navigation-bar-stylesheet.ts"]
+  n3["navigation-bar.ts"]
+  n4["presentation-stylesheet.ts"]
+  n5["svg-presentation-emitter.ts"]
+  n2 --> n3
+  n3 --> n0
   n3 --> n1
-  n3 --> n2
+  n4 --> n2
+  n5 --> n1
+  n5 --> n3
+  n5 --> n4
