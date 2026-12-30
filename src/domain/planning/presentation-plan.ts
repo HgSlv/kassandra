@@ -15,13 +15,13 @@ import { LinkResolver, NodeLink } from '../linking/link-resolver';
 /** `href="#"` targets nothing, and with no target the camera shows the root view. */
 const ROOT_VIEW_TARGET_ID = '';
 
-/** Wrap node `nodeIndex` of `diagramName` in a link to `targetId`, which opens the diagram `targetName`. */
+/** Wrap node `nodeIndex` of `diagramName` in a link to `targetId`, which opens the diagram titled `targetTitle`. */
 export interface AnchorStep {
   readonly kind: 'anchor';
   readonly diagramName: string;
   readonly nodeIndex: number;
   readonly targetId: string;
-  readonly targetName: string;
+  readonly targetTitle: string;
 }
 
 /** Copies the child as it stands at this step into the parent. */
@@ -42,6 +42,7 @@ export type PlanStep = AnchorStep | ChildWrapperStep;
 export interface CameraRule {
   readonly targetId: string;
   readonly diagramName: string;
+  readonly title: string;
   /** The diagram holding that first copy. */
   readonly parentName: string;
   readonly view: CameraView;
@@ -51,13 +52,18 @@ export interface CameraRule {
 
 export interface PresentationPlan {
   readonly rootName: string;
-  /** The root's name, even when a generated overview stands in front of it. */
+  /** The root's title, even when a generated overview stands in front of it. */
   readonly title: string;
   readonly links: readonly Link[];
   readonly steps: readonly PlanStep[];
   readonly cameraRules: readonly CameraRule[];
   readonly rootCamera: CameraView;
 }
+
+/** By diagram name, for diagrams that show people something else than their name. */
+export type DiagramTitles = ReadonlyMap<string, string>;
+
+const titleOf = (name: string, titles: DiagramTitles): string => titles.get(name) ?? name;
 
 class DepthFirstWalk {
   readonly links: Link[] = [];
@@ -69,7 +75,8 @@ class DepthFirstWalk {
   constructor(
     private readonly rootName: string,
     private readonly catalog: ReadonlyMap<string, Diagram>,
-    private readonly resolver: LinkResolver
+    private readonly resolver: LinkResolver,
+    private readonly titles: DiagramTitles
   ) {}
 
   visitDiagram(diagram: Diagram, world: WorldTransform): void {
@@ -89,7 +96,8 @@ class DepthFirstWalk {
   }
 
   private addAnchor(diagram: Diagram, node: DiagramNode, targetId: string, targetName: string): void {
-    this.steps.push({ kind: 'anchor', diagramName: diagram.name, nodeIndex: node.index, targetId, targetName });
+    const targetTitle = titleOf(targetName, this.titles);
+    this.steps.push({ kind: 'anchor', diagramName: diagram.name, nodeIndex: node.index, targetId, targetTitle });
   }
 
   private nestChildInNode(
@@ -125,6 +133,7 @@ class DepthFirstWalk {
       this.cameraRules.push({
         targetId,
         diagramName: childName,
+        title: titleOf(childName, this.titles),
         parentName: parent.name,
         ...frameTarget(child, childWorld, childHasChildren)
       });
@@ -136,7 +145,8 @@ class DepthFirstWalk {
 export function planPresentation(
   diagrams: readonly Diagram[],
   rootName: string,
-  explicitLinks: ExplicitLinks = new Map()
+  explicitLinks: ExplicitLinks = new Map(),
+  titles: DiagramTitles = new Map()
 ): PresentationPlan {
   const catalog = diagramCatalog(diagrams);
   const rootDiagram = catalog.get(rootName);
@@ -144,12 +154,12 @@ export function planPresentation(
     throw new Error(`Root diagram "${rootName}" not found.`);
   }
 
-  const walk = new DepthFirstWalk(rootName, catalog, new LinkResolver(catalog, explicitLinks));
+  const walk = new DepthFirstWalk(rootName, catalog, new LinkResolver(catalog, explicitLinks), titles);
   walk.visitDiagram(rootDiagram, rootWorldTransform(rootDiagram));
 
   return {
     rootName,
-    title: rootName,
+    title: titleOf(rootName, titles),
     links: walk.links,
     steps: walk.steps,
     cameraRules: walk.cameraRules,

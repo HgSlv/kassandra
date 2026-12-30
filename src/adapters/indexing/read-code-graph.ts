@@ -4,7 +4,7 @@ import * as path from 'path';
 import type * as CodeGraphPackage from '@colbymchenry/codegraph';
 import type { CodeGraph as CodeGraphIndex, Edge, Node } from '@colbymchenry/codegraph';
 import * as fs from 'fs-extra';
-import { CodeGraph, FileDependency } from '../../domain';
+import { CodeDependency, CodeGraph } from '../../domain';
 import { copyGitFiles } from './copy-git-files';
 
 /** CodeGraph skips these as build output, but git listed the files, so they are source. */
@@ -37,9 +37,9 @@ function isMatchedByNameAlone({ kind, metadata }: Edge, target: Node): boolean {
 const isGuess = (edge: Edge, target: Node): boolean =>
   edge.provenance === 'heuristic' || isMatchedByNameAlone(edge, target);
 
-function readDependencies(index: CodeGraphIndex, nodes: readonly Node[]): FileDependency[] {
+function readDependencies(index: CodeGraphIndex, nodes: readonly Node[]): CodeDependency[] {
   const nodeById = new Map(nodes.map((node) => [node.id, node]));
-  const dependencies = new Map<string, FileDependency>();
+  const dependencies = new Map<string, CodeDependency>();
   for (const edge of index.getOutgoingEdgesFrom([...nodeById.keys()])) {
     const [from, to] = [nodeById.get(edge.source), nodeById.get(edge.target)];
     if (!from || !to || from.filePath === to.filePath || edge.kind === 'contains' || isGuess(edge, to)) continue;

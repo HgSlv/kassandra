@@ -12,7 +12,15 @@ describe('a code map end to end (real headless Chrome)', () => {
     const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-map-e2e-'));
     try {
       const outputPath = path.join(workDir, 'map.svg');
-      const files = ['__init__.py', '__tests__/a.ts', 'a-b/c.go', 'a_b/d.go', '[id]/page.tsx', '1. notes/*x*.ts'];
+      const files = [
+        '__init__.py',
+        '__tests__/a.ts',
+        'a-b/c.go',
+        'a_b/d.go',
+        '[id]/page.tsx',
+        '1. notes/*x*.ts',
+        'src/main/java/A.java'
+      ];
       const { diagrams, links, rootName } = mapCode({ files, dependencies: [], barrels: new Set() }, 'app');
       const warnings: string[] = [];
 
@@ -28,9 +36,10 @@ describe('a code map end to end (real headless Chrome)', () => {
 
       assert.deepEqual(warnings, []);
       const svg = fs.readFileSync(outputPath, 'utf-8');
-      for (const name of files.flatMap((file) => file.split('/'))) {
+      for (const name of [...files.slice(0, -1).flatMap((file) => file.split('/')), 'src/main/java', 'A.java']) {
         assert.ok(svg.includes(`>${name}<`), `${name} is not shown as written`);
       }
+      assert.ok(svg.includes('<title>Open src/main/java diagram</title>'));
     } finally {
       fs.rmSync(workDir, { recursive: true, force: true });
     }

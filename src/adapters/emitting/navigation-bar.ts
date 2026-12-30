@@ -108,9 +108,9 @@ const crumbElement = ({ crumb, start, end }: PlacedCrumb, tapTarget: TapTarget |
     return textElement(start, end, `<tspan class="crumb-current">${label}</tspan>`);
   }
   const { left, right } = tapTarget;
-  const { targetId, diagramName } = crumb.link;
+  const { targetId, title } = crumb.link;
   const tapArea = `<rect class="crumb-hit" x="${left}" y="${NAV_BAR.y}" width="${right - left}" height="${NAV_BAR.height}" fill="transparent" />`;
-  return `<a href="#${targetId}"><title>Back to ${escapeXml(diagramName)}</title>${tapArea}${textElement(start, end, `<tspan>${label}</tspan>`)}</a>`;
+  return `<a href="#${targetId}"><title>Back to ${escapeXml(title)}</title>${tapArea}${textElement(start, end, `<tspan>${label}</tspan>`)}</a>`;
 };
 
 function pillElement(classes: string, crumbs: readonly Crumb[], tooltip: string): string {
@@ -143,7 +143,7 @@ const breadcrumbPills = (plan: PresentationPlan): string =>
   plan.cameraRules
     .map((rule, index) => {
       const trail = buildTrail(plan, rule.targetId);
-      const fullTrail = trail.map((entry) => entry.name).join(CRUMB_SEPARATOR);
+      const fullTrail = trail.map((entry) => entry.title).join(CRUMB_SEPARATOR);
       const wide = fitTrail(trail, pillTextMax(WIDE_PILL_MAX), crumbWidth, SEPARATOR_WIDTH);
       const narrow = fitTrail(trail, pillTextMax(NARROW_PILL_MAX), crumbWidth, SEPARATOR_WIDTH);
       const classes = `nav-title ${pillClass(index)}`;

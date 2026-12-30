@@ -44,7 +44,7 @@ export class SvgPresentationEmitter implements PresentationEmitter<ParsedSvgDiag
 
   private applyStep(step: PlanStep, documentOf: (name: string) => DiagramDocument): void {
     if (step.kind === 'anchor') {
-      const label = `Open ${escapeXml(step.targetName)} diagram`;
+      const label = `Open ${escapeXml(step.targetTitle)} diagram`;
       const anchor = parseElement(`<a href="#${step.targetId}"><title>${label}</title></a>`);
       wrapIn(anchor, documentOf(step.diagramName).nodeElements[step.nodeIndex]);
       return;

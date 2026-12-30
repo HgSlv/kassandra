@@ -1,14 +1,8 @@
 import { Command, Flags, Args } from '@oclif/core';
 import * as path from 'path';
 import { errorMessage, readCodeGraph } from '../../adapters';
-import { CrowdedFolder, mapCode, MAX_BOXES_PER_DIAGRAM } from '../../domain';
+import { mapCode } from '../../domain';
 import { buildSvg } from '../build-svg';
-
-const crowdedFoldersMessage = (crowdedFolders: readonly CrowdedFolder[]): string =>
-  [
-    `A diagram can hold ${MAX_BOXES_PER_DIAGRAM} boxes, and these folders need more. Group their files, or map a smaller folder:`,
-    ...crowdedFolders.map(({ folder, boxCount }) => `  ${folder || '.'} has ${boxCount}`)
-  ].join('\n');
 
 export default class MapCode extends Command {
   static description = 'Draw the code in a folder as a single interactive SVG, one diagram per folder';
@@ -38,13 +32,11 @@ export default class MapCode extends Command {
 
     this.log(`Reading the code in ${folder}...`);
     try {
-      const codeMap = mapCode(await readCodeGraph(folder), folderName);
-      if (codeMap.crowdedFolders.length > 0) throw new Error(crowdedFoldersMessage(codeMap.crowdedFolders));
-
+      const { diagrams, links, rootName } = mapCode(await readCodeGraph(folder), folderName);
       await buildSvg({
-        source: { listDiagrams: () => Promise.resolve([...codeMap.diagrams]) },
-        linkManifest: { load: () => Promise.resolve({ links: codeMap.links }) },
-        rootName: codeMap.rootName,
+        source: { listDiagrams: () => Promise.resolve([...diagrams]) },
+        linkManifest: { load: () => Promise.resolve({ links }) },
+        rootName,
         outputPath: path.resolve(flags.output ?? `${folderName}.svg`),
         puppeteerConfigPath: flags['puppeteer-config'],
         log: (line) => this.log(line),

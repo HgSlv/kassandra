@@ -68,7 +68,8 @@ export class PresentationBuilder<TParsed extends ParsedDiagrams> implements Buil
       firstParsed.diagrams,
       new Set(failures.map((failure) => failure.name))
     );
-    const firstPlan = planPresentation(firstParsed.diagrams, request.rootName, explicitLinks);
+    const titles = new Map(entries.flatMap(({ name, title }) => (title === undefined ? [] : [[name, title]])));
+    const firstPlan = planPresentation(firstParsed.diagrams, request.rootName, explicitLinks, titles);
     const {
       parsed,
       plan,

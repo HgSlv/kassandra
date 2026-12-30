@@ -1,13 +1,13 @@
 import { PresentationPlan } from '../../domain';
 
 export interface TrailEntry {
-  readonly name: string;
+  readonly title: string;
   readonly targetId: string;
 }
 
 export interface CrumbLink {
   readonly targetId: string;
-  readonly diagramName: string;
+  readonly title: string;
 }
 
 export interface Crumb {
@@ -27,7 +27,7 @@ export function buildTrail({ cameraRules }: Pick<PresentationPlan, 'cameraRules'
   // The root has no camera rule, so the walk up ends there.
   let rule = cameraRules.find((candidate) => candidate.targetId === targetId);
   while (rule) {
-    trail.unshift({ name: rule.diagramName, targetId: rule.targetId });
+    trail.unshift({ title: rule.title, targetId: rule.targetId });
     rule = ruleByName.get(rule.parentName);
   }
   return trail;
@@ -36,7 +36,7 @@ export function buildTrail({ cameraRules }: Pick<PresentationPlan, 'cameraRules'
 /** The width of a label, which depends on whether it is the current, last crumb's. */
 export type CrumbWidth = (label: string, isCurrent: boolean) => number;
 
-const linkTo = ({ name, targetId }: TrailEntry): CrumbLink => ({ targetId, diagramName: name });
+const linkTo = ({ title, targetId }: TrailEntry): CrumbLink => ({ targetId, title });
 
 function collapseLeadingCrumbs(trail: readonly TrailEntry[], crumbs: readonly Crumb[]): Crumb[] {
   const deepestCollapsed = trail[trail.length - CRUMBS_NEVER_COLLAPSED - 1];
@@ -84,11 +84,11 @@ export function fitTrail(
 
   const wholeCrumbs = trail.map((entry, index): Crumb => {
     const isCurrent = index === trail.length - 1;
-    return isCurrent ? { label: entry.name } : { label: entry.name, link: linkTo(entry) };
+    return isCurrent ? { label: entry.title } : { label: entry.title, link: linkTo(entry) };
   });
   const isCollapsible = trail.length > CRUMBS_NEVER_COLLAPSED;
   const crumbs =
-    isCollapsible && !fits(trail.map(({ name }) => name)) ? collapseLeadingCrumbs(trail, wholeCrumbs) : wholeCrumbs;
+    isCollapsible && !fits(trail.map(({ title }) => title)) ? collapseLeadingCrumbs(trail, wholeCrumbs) : wholeCrumbs;
 
   const labels = truncateLongestUntil(
     fits,

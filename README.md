@@ -88,7 +88,7 @@ kassandra map ./src
 
 That writes `src.svg` in the current directory; `-o` picks another file, and `-p` works as it does for `build`. The folder must be in a git repository. Files that git ignores are left out, and so are `index` files that only re-export others.
 
-A diagram can hold 7 boxes, because people can only hold a few things in mind at a time. For now `map` stops and names the folders that have more.
+A diagram never has more than 7 boxes, because people can only hold a few things in mind at a time. In a fuller folder, files that depend on each other share a box that you click to open, such as `cart +3`: the most used file and three others. Files with no arrows between them go in a box like `7 others`.
 
 The code is read by [CodeGraph](https://github.com/colbymchenry/codegraph), which knows about 40 languages, from a temporary copy that is deleted afterwards. Nothing is added to your repository, and CodeGraph's telemetry is always off.
 
@@ -184,7 +184,7 @@ The script passes `-p puppeteer-config.json` (Chrome without its sandbox, for re
 
 ## Kassandra on itself
 
-[docs/architecture.svg](docs/architecture.svg) is Kassandra's map of its own `src/`. `npm run map` draws it again, and fails when a folder has more than 7 boxes. `npm run check` runs it.
+[docs/architecture.svg](docs/architecture.svg) is Kassandra's map of its own `src/`. `npm run map` draws it again, and `npm run check` runs that too.
 
 ## How it Works
 
