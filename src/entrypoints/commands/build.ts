@@ -1,18 +1,7 @@
 import { Command, Flags, Args } from '@oclif/core';
-import * as os from 'os';
 import * as path from 'path';
-import * as fs from 'fs-extra';
-import { PresentationBuilder } from '../../application';
-import {
-  MermaidSvgParser,
-  errorMessage,
-  FsDiagramSource,
-  FsLinkManifestSource,
-  FsPresentationWriter,
-  MermaidSession,
-  readPuppeteerConfig,
-  SvgPresentationEmitter
-} from '../../adapters';
+import { errorMessage, FsDiagramSource, FsLinkManifestSource } from '../../adapters';
+import { buildSvg } from '../build-svg';
 
 export default class Build extends Command {
   static description = 'Compile multiple Mermaid files into a single interactive SVG';
@@ -44,32 +33,20 @@ export default class Build extends Command {
   async run(): Promise<void> {
     const { args, flags } = await this.parse(Build);
     const inputDir = path.resolve(args.input);
-    const outputFile = path.resolve(flags.output);
-    const puppeteerConfig = await readPuppeteerConfig(flags['puppeteer-config']);
 
     this.log(`Building interactive SVG from ${inputDir}...`);
-
-    const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'kassandra-build-'));
-    let session: MermaidSession | undefined;
     try {
-      session = await MermaidSession.open(tempDir, { puppeteerConfig });
-      const presentationBuilder = new PresentationBuilder({
+      await buildSvg({
         source: new FsDiagramSource(inputDir),
         linkManifest: new FsLinkManifestSource(inputDir),
-        renderer: session,
-        parser: new MermaidSvgParser(),
-        emitter: new SvgPresentationEmitter(),
-        writer: new FsPresentationWriter(),
-        progress: { report: (message) => this.log(message) }
+        rootName: flags.root,
+        outputPath: path.resolve(flags.output),
+        puppeteerConfigPath: flags['puppeteer-config'],
+        log: (line) => this.log(line),
+        logWarning: (line) => this.logToStderr(line)
       });
-      const { warnings } = await presentationBuilder.execute({ rootName: flags.root, outputPath: outputFile });
-      warnings.forEach((warning) => this.logToStderr(`Warning: ${warning}`));
-      this.log(`Successfully created ${outputFile}`);
     } catch (error) {
       this.error(`Build failed: ${errorMessage(error)}`);
-    } finally {
-      await session?.close();
-      await fs.remove(tempDir);
     }
   }
 }

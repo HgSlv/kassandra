@@ -68,7 +68,8 @@ describe('presentation svg nesting and reset button', () => {
         const expected = copies.get(name) ?? 0;
         assert.ok(expected > 0, `${name} is linked`);
         assert.equal(occurrences(svg, `id="${targetId}"`), expected, targetId);
-        assert.equal(occurrences(svg, `<g id="${targetId}" class="child-diagram"`), expected, `${targetId} wrappers`);
+        const wrappers = svg.match(new RegExp(`<g id="${targetId}" class="child-diagram[ "]`, 'g')) ?? [];
+        assert.equal(wrappers.length, expected, `${targetId} wrappers`);
       }
     });
   }

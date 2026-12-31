@@ -4,6 +4,7 @@ import type { Browser, LaunchOptions } from 'puppeteer';
 import { DiagramEntry, DiagramRenderer, RenderFailure, RenderResult } from '../../ports';
 import { MERMAID_CONFIG } from '../theme';
 import { errorMessage } from '../error-message';
+import { FlowchartPage } from './flowchart-page';
 import { readMermaidSource } from './read-mermaid-source';
 
 export interface MermaidSessionOptions {
@@ -21,6 +22,8 @@ type RenderOutcome = { readonly svgPath: string } | { readonly failure: RenderFa
 
 /** One warm headless browser, open until closed. */
 export class MermaidSession implements DiagramRenderer {
+  private flowchartPage?: Promise<FlowchartPage>;
+
   private constructor(
     private readonly browser: Browser,
     private readonly outputDir: string
@@ -48,21 +51,33 @@ export class MermaidSession implements DiagramRenderer {
   }
 
   private async renderEntry(entry: DiagramEntry): Promise<RenderOutcome> {
-    // mermaid-cli is ESM-only, and tsc keeps this a real import() under module node20.
-    const { renderMermaid } = await import('@mermaid-js/mermaid-cli');
     try {
-      const mermaidSource = await readMermaidSource(entry);
-      const { data } = await renderMermaid(this.browser, mermaidSource, 'svg', {
-        backgroundColor: 'transparent',
-        // `strict` is already Mermaid's default, but it is what keeps scripts out of the SVG.
-        mermaidConfig: { ...MERMAID_CONFIG, securityLevel: 'strict' }
-      });
+      const svg = await (entry.mermaidSource === undefined
+        ? this.drawAnyDiagram(await readMermaidSource(entry))
+        : this.drawFlowchart(entry.mermaidSource));
       const svgPath = path.join(this.outputDir, `${entry.name}.svg`);
-      await fs.writeFile(svgPath, Buffer.from(data));
+      await fs.writeFile(svgPath, svg);
       return { svgPath };
     } catch (error) {
       return { failure: { name: entry.name, message: errorMessage(error) } };
     }
+  }
+
+  private async drawAnyDiagram(mermaidSource: string): Promise<Uint8Array> {
+    // mermaid-cli is ESM-only, and tsc keeps this a real import() under module node20.
+    const { renderMermaid } = await import('@mermaid-js/mermaid-cli');
+    const { data } = await renderMermaid(this.browser, mermaidSource, 'svg', {
+      backgroundColor: 'transparent',
+      // `strict` is already Mermaid's default, but it is what keeps scripts out of the SVG.
+      mermaidConfig: { ...MERMAID_CONFIG, securityLevel: 'strict' }
+    });
+    return data;
+  }
+
+  /** Every diagram that Kassandra writes itself is a flowchart. */
+  private async drawFlowchart(mermaidSource: string): Promise<string> {
+    this.flowchartPage ??= FlowchartPage.open(this.browser);
+    return (await this.flowchartPage).draw(mermaidSource);
   }
 
   async close(): Promise<void> {

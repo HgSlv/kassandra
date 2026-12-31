@@ -18,7 +18,7 @@ const planOf = (linksByName: Record<string, string[]>): PresentationPlan =>
 
 const monospace = (text: string): number => Array.from(text).length * 10;
 const SEPARATOR_WIDTH = monospace(CRUMB_SEPARATOR);
-const entry = (name: string): TrailEntry => ({ name, targetId: `diagram-${name}` });
+const entry = (title: string): TrailEntry => ({ title, targetId: `diagram-${title}` });
 const labels = (crumbs: readonly { label: string }[]): string => crumbs.map((crumb) => crumb.label).join(' / ');
 
 describe('buildTrail', () => {
@@ -30,9 +30,18 @@ describe('buildTrail', () => {
 
   it('starts at the root child and ends with the target', () => {
     assert.deepEqual(buildTrail(plan, 'diagram-component'), [
-      { name: 'Internet Banking System', targetId: 'diagram-Internet Banking System' },
-      { name: 'component', targetId: 'diagram-component' }
+      { title: 'Internet Banking System', targetId: 'diagram-Internet Banking System' },
+      { title: 'component', targetId: 'diagram-component' }
     ]);
+  });
+
+  it('shows the title of a diagram that has one, not its name', () => {
+    const diagrams = [diagram('root', [node(0, ['api-2'])]), diagram('api-2', [])];
+    const titled = planPresentation(diagrams, 'root', new Map(), new Map([['api-2', 'api']]));
+    assert.deepEqual(
+      buildTrail(titled, 'diagram-api-2').map((crumb) => crumb.title),
+      ['api']
+    );
   });
 
   it('is empty for an unknown target', () => {
@@ -42,7 +51,7 @@ describe('buildTrail', () => {
   it('follows the first link of a diagram linked twice and survives a cycle', () => {
     const cyclic = planOf({ root: ['a'], a: ['b'], b: ['a'] });
     assert.deepEqual(
-      buildTrail(cyclic, 'diagram-b').map((crumb) => crumb.name),
+      buildTrail(cyclic, 'diagram-b').map((crumb) => crumb.title),
       ['a', 'b']
     );
   });
@@ -52,8 +61,8 @@ describe('fitTrail', () => {
   it('links every crumb but the last up to its diagram', () => {
     const crumbs = fitTrail([entry('a'), entry('b'), entry('c')], 1000, monospace, SEPARATOR_WIDTH);
     assert.deepEqual(crumbs, [
-      { label: 'a', link: { targetId: 'diagram-a', diagramName: 'a' } },
-      { label: 'b', link: { targetId: 'diagram-b', diagramName: 'b' } },
+      { label: 'a', link: { targetId: 'diagram-a', title: 'a' } },
+      { label: 'b', link: { targetId: 'diagram-b', title: 'b' } },
       { label: 'c' }
     ]);
   });
@@ -63,7 +72,7 @@ describe('fitTrail', () => {
     // 5 crumbs take 25 chars + 4 separators of 3 = 370; "… / fourth / fifth" takes 180.
     const crumbs = fitTrail(trail, 200, monospace, SEPARATOR_WIDTH);
     assert.equal(labels(crumbs), `${ELLIPSIS} / fourth / fifth`);
-    assert.deepEqual(crumbs[0].link, { targetId: 'diagram-third', diagramName: 'third' });
+    assert.deepEqual(crumbs[0].link, { targetId: 'diagram-third', title: 'third' });
     assert.equal(crumbs[2].link, undefined);
   });
 

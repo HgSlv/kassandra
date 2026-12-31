@@ -18,4 +18,40 @@ describe('SvgPresentationEmitter', () => {
     assert.doesNotMatch(svg, /<[cd]>/);
     assert.ok(!svg.includes('&amp;amp;') && !svg.includes('&amp;lt;'));
   });
+
+  describe('with the style that Mermaid repeats in every diagram', () => {
+    const styled = (id: string, label: string, colour: string): string =>
+      `<svg xmlns="http://www.w3.org/2000/svg" id="${id}" viewBox="0 0 150 65">` +
+      `<style>#${id}{fill:${colour};}#${id} .node rect{filter:url(#${id}-shadow);}</style>` +
+      `<defs><filter id="${id}-shadow"/></defs>${labelledBox(label, 0, 0)}</svg>`;
+    const stylesIn = (svg: string): string[] =>
+      Array.from(svg.matchAll(/<style>(.*?)<\/style>/gs), ([, css]) => css).filter(
+        (css) => !css.includes('#master-svg')
+      );
+
+    it('writes it once, pointing at ids in the root, as an unlinked diagram may be missing from the file', async () => {
+      const { svg } = await buildFromRenders(
+        {
+          alone: styled('my-svg', 'x', 'red'),
+          main: styled('my-svg', 'child', 'red'),
+          child: styled('my-svg', 'leaf', 'red')
+        },
+        { rootName: 'main', failing: { 'kassandra-overview': 'no overview' } }
+      );
+      assert.ok(!svg.includes('diagram-alone'));
+      assert.deepEqual(stylesIn(svg), ['#camera{fill:red;}#camera .node rect{filter:url(#diagram-main_shadow);}']);
+      assert.ok(svg.includes('<filter id="diagram-main_shadow"/>'));
+    });
+
+    it('leaves styles that differ in their own diagrams', async () => {
+      const { svg } = await buildFromRenders(
+        { main: styled('my-svg', 'child', 'red'), child: styled('my-svg', 'leaf', 'blue') },
+        { rootName: 'main' }
+      );
+      assert.deepEqual(
+        stylesIn(svg).map((css) => css.slice(0, css.indexOf('}') + 1)),
+        ['#diagram-main{fill:red;}', '#diagram-child{fill:blue;}']
+      );
+    });
+  });
 });

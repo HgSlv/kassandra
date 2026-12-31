@@ -36,7 +36,7 @@ npm run build
 
 ## Installation
 
-You need [Node.js](https://nodejs.org) 22.12 or newer. The install also downloads its own copy of Chrome, which draws the diagrams while you build; on Linux that needs `unzip`.
+You need [Node.js](https://nodejs.org) 22.13 or newer. The install also downloads its own copy of Chrome, which draws the diagrams while you build (on Linux that needs `unzip`), and [CodeGraph](https://github.com/colbymchenry/codegraph), about 300 MB, which reads code for `kassandra map`.
 
 ```bash
 npm install -g kassandra
@@ -77,6 +77,22 @@ Some Linux systems, including recent Ubuntu, stop Chrome from starting its sandb
 ```
 
 Then add `-p puppeteer-config.json` to the command. This turns off one of Chrome's protections, so only do it for diagrams you trust.
+
+## Map your code
+
+`kassandra map` draws the code in a folder: one diagram per folder, with a box for each file or folder in it and an arrow from each one to the ones it uses. Click a folder to zoom into it, a file to see its functions and classes, and a class to see its methods. A file or class with only one thing inside does not open.
+
+```bash
+kassandra map ./src
+```
+
+That writes `src.svg` in the current directory; `-o` picks another file, and `-p` works as it does for `build`. The folder must be in a git repository. Files that git ignores are left out, and so are `index` files that only re-export others.
+
+A diagram never has more than 7 boxes, because people can only hold a few things in mind at a time. In a fuller folder, files that depend on each other share a box that you click to open, such as `cart +3`: the most used file and three others. Files with no arrows between them go in a box like `7 others`.
+
+The code is read by [CodeGraph](https://github.com/colbymchenry/codegraph), which knows about 40 languages, from a temporary copy that is deleted afterwards. Nothing is added to your repository, and CodeGraph's telemetry is always off. Arrows that CodeGraph only guesses at are left out, so a few real ones can be missing.
+
+Very large maps take a while to open: about 8 seconds in Chrome for 1,100 diagrams.
 
 ## Building from source
 
@@ -170,12 +186,7 @@ The script passes `-p puppeteer-config.json` (Chrome without its sandbox, for re
 
 ## Kassandra on itself
 
-`docs/architecture` maps how the files in `src/` import each other, one diagram per folder. It is generated, so change the code rather than the `.mmd` files, then rebuild. `npm run map` fails when a folder has more than 7 boxes, and `npm run check` runs it:
-
-```bash
-npm run map
-./bin/run.js build ./docs/architecture -o docs/architecture.svg -r kassandra -p puppeteer-config.json
-```
+[docs/architecture.svg](docs/architecture.svg) is Kassandra's map of its own `src/`. `npm run map` draws it again, and `npm run check` runs that too.
 
 ## How it Works
 

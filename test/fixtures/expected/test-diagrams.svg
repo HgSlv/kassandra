@@ -66,7 +66,7 @@
       vector-effect: non-scaling-stroke;
     }
     
-          #master-svg:has(#diagram-auth:target) #camera {
+          #master-svg:has(.child-diagram:target) #camera {
             transform: translate(-751.0954463797548px, -2250.387513343227px) scale(19.312140383764223);
           }
         
@@ -131,12 +131,12 @@
     }
     @media (max-aspect-ratio: 1/1) and (max-width: 599px) { .nav-wide, .nav-wide a { visibility: hidden !important; pointer-events: none !important; } }
     @media not all and (max-aspect-ratio: 1/1) and (max-width: 599px) { .nav-narrow, .nav-narrow a { visibility: hidden !important; pointer-events: none !important; } }
-    #master-svg:has(#diagram-auth:target) .nav-title-0 {
+    #master-svg:has(.child-diagram:target) .nav-title-0 {
       opacity: 1;
       visibility: visible;
       transition: opacity 0.3s ease, visibility 0s;
     }
-    #master-svg:has(#diagram-auth:target) .nav-title-0 a { pointer-events: all; }
+    #master-svg:has(.child-diagram:target) .nav-title-0 a { pointer-events: all; }
     @media (max-aspect-ratio: 1/1) { .nav-title, #master-svg &gt; a[href=&quot;#&quot;] { transform: translateY(-62px) scale(1); } }
     @media (max-aspect-ratio: 1/1) and (min-width: 1000px) and (max-width: 1199px) { .nav-title, #master-svg &gt; a[href=&quot;#&quot;] { transform: translateY(-83.7px) scale(1.35); } }
     @media (max-aspect-ratio: 1/1) and (min-width: 833px) and (max-width: 999px) { .nav-title, #master-svg &gt; a[href=&quot;#&quot;] { transform: translateY(-99.2px) scale(1.6); } }

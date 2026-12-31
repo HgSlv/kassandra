@@ -1,14 +1,15 @@
 import { cameraTranslation, CameraRule, CameraView, PresentationPlan } from '../../domain';
 import { ACCENT, GROUND } from '../theme';
 import { navigationBarCss } from './navigation-bar-stylesheet';
+import { whileTargeted } from './target-selector';
 
 const formatCameraTransform = (view: CameraView): string => {
   const translation = cameraTranslation(view);
   return `translate(${translation.x}px, ${translation.y}px) scale(${view.scale})`;
 };
 
-const cameraRuleCss = ({ targetId, view }: CameraRule): string => `
-          #master-svg:has(#${targetId}:target) #camera {
+const cameraRuleCss = ({ view }: CameraRule, targetNumber: number, { length }: readonly CameraRule[]): string => `
+          ${whileTargeted(targetNumber, length)} #camera {
             transform: ${formatCameraTransform(view)};
           }
         `;
