@@ -52,9 +52,11 @@ import { skipE2e } from '../repo';
 
 /** When set, each case saves a screenshot there as `<set>-<WxH>-<target>.png`. */
 const shotsDir = process.env.KASSANDRA_E2E_SHOTS;
-const PORTRAIT: WindowSize = { width: 800, height: 1200 };
+/** Barely upright enough for the portrait camera, like the phone below, so they show the least above a diagram. */
+const UPRIGHT_TABLET: WindowSize = { width: 820, height: 1180 };
+const SMALL_PHONE_WITH_BROWSER_BARS: WindowSize = { width: 375, height: 553 };
 /** These also frame every target, so only the other sizes open targets by direct link. */
-const clickThroughSizes: WindowSize[] = [DESIGN_VIEWPORT, PORTRAIT];
+const clickThroughSizes: WindowSize[] = [DESIGN_VIEWPORT, UPRIGHT_TABLET, SMALL_PHONE_WITH_BROWSER_BARS];
 const directLinkSizes: WindowSize[] = [
   { width: 1920, height: 1080 },
   { width: 600, height: 600 }
@@ -64,7 +66,8 @@ const THREE_LEVEL = 'three-level';
 const threeLevelSources: Record<string, string> = {
   root: 'graph TD\n A[Client] --> B(mid)',
   mid: 'graph TD\n M1[Start] --> M2(leaf)',
-  leaf: 'graph TD\n L1[x] --> L2[y]'
+  /** Tall enough to reach the navigation bar in an upright window if the camera left it no room. */
+  leaf: 'graph TD\n L1[a] --> L2[b] --> L3[c] --> L4[d] --> L5[e] --> L6[f]'
 };
 
 /** Each is the label of a root node that links to a child. */
@@ -156,10 +159,11 @@ describe('presentation camera in a real browser', () => {
     (await isScrollLocked(page)) ? [] : [{ check: 'scroll', detail: 'the document scrolls' }];
 
   const targetFailures = async (t: TestContext, page: Page, name: string, target: string, size: WindowSize) => {
-    const box = await screenBoxIn(page, target, framedBoundsOf(presentation(name).build, target));
+    const framedBounds = framedBoundsOf(presentation(name).build, target);
+    const box = await screenBoxIn(page, target, framedBounds);
     if (box) t.diagnostic(`${name} ${size.width}x${size.height} ${target}: ${describeTargetView(box, size)}`);
     return [
-      ...evaluateTargetView(box, size),
+      ...evaluateTargetView(box, size, framedBounds),
       ...evaluateCutOff(await targetNodes(page, target), size),
       ...(await evaluateTargetSurroundings(page)),
       ...(await scrollFailures(page))
@@ -207,7 +211,12 @@ describe('presentation camera in a real browser', () => {
             );
           }
           const failures = [
-            ...evaluateRootView(await rootBox(page), size, await baselineOf(name)),
+            ...evaluateRootView(
+              await rootBox(page),
+              size,
+              await baselineOf(name),
+              presentation(name).build.plan.rootViews
+            ),
             ...evaluateNesting(children),
             ...(await scrollFailures(page))
           ];
@@ -299,7 +308,12 @@ describe('presentation camera in a real browser', () => {
           await sleep(CAMERA_SETTLE_MS);
           assert.ok(['', '#'].includes(await page.evaluate(() => location.hash)), 'Reset View clears the hash');
           assert.deepEqual(
-            evaluateRootView(await rootBox(page), size, await baselineOf(name)),
+            evaluateRootView(
+              await rootBox(page),
+              size,
+              await baselineOf(name),
+              presentation(name).build.plan.rootViews
+            ),
             [],
             'Reset View restores the initial framing'
           );

@@ -75,6 +75,19 @@
             transform: translate(-3442.932962073995px, -3843.490457434853px) scale(6.479059234092941);
           }
         
+    @media (max-aspect-ratio: 7/10) {
+      #camera { transform: translate(95.65559147692773px, -455px) scale(0.7482854725861606); }
+      
+          #master-svg:has(.child-diagram:target):not(:has(.bit-0:target)) #camera {
+            transform: translate(-8730.12915640094px, -9774.481587779563px) scale(14.952130058334841);
+          }
+        
+
+          #master-svg:has(.child-diagram:target):has(.bit-0:target) #camera {
+            transform: translate(-4455.670935630901px, -4948.984112761084px) scale(8.102036755818752);
+          }
+        
+    }
     #master-svg &gt; a[href=&quot;#&quot;], .nav-title {
       opacity: 0;
       visibility: hidden;
@@ -148,15 +161,16 @@
       transition: opacity 0.3s ease, visibility 0s;
     }
     #master-svg:has(.child-diagram:target):has(.bit-0:target) .nav-title-1 a { pointer-events: all; }
-    @media (max-aspect-ratio: 1/1) { .nav-title, #master-svg &gt; a[href=&quot;#&quot;] { transform: translateY(-62px) scale(1); } }
-    @media (max-aspect-ratio: 1/1) and (min-width: 1000px) and (max-width: 1199px) { .nav-title, #master-svg &gt; a[href=&quot;#&quot;] { transform: translateY(-83.7px) scale(1.35); } }
-    @media (max-aspect-ratio: 1/1) and (min-width: 833px) and (max-width: 999px) { .nav-title, #master-svg &gt; a[href=&quot;#&quot;] { transform: translateY(-99.2px) scale(1.6); } }
-    @media (max-aspect-ratio: 1/1) and (min-width: 694px) and (max-width: 832px) { .nav-title, #master-svg &gt; a[href=&quot;#&quot;] { transform: translateY(-120.89999999999999px) scale(1.95); } }
-    @media (max-aspect-ratio: 1/1) and (min-width: 578px) and (max-width: 693px) { .nav-title, #master-svg &gt; a[href=&quot;#&quot;] { transform: translateY(-142.6px) scale(2.3); } }
-    @media (max-aspect-ratio: 1/1) and (min-width: 481px) and (max-width: 577px) { .nav-title, #master-svg &gt; a[href=&quot;#&quot;] { transform: translateY(-170.5px) scale(2.75); } }
-    @media (max-aspect-ratio: 1/1) and (min-width: 400px) and (max-width: 480px) { .nav-title, #master-svg &gt; a[href=&quot;#&quot;] { transform: translateY(-204.6px) scale(3.3); } }
-    @media (max-aspect-ratio: 1/1) and (min-width: 333px) and (max-width: 399px) { .nav-title, #master-svg &gt; a[href=&quot;#&quot;] { transform: translateY(-248px) scale(4); } }
-    @media (max-aspect-ratio: 1/1) and (max-width: 332px) { .nav-title, #master-svg &gt; a[href=&quot;#&quot;] { transform: translateY(-257.3px) scale(4.15); } }
+    @media (max-aspect-ratio: 7/10) { #master-svg &gt; a[href=&quot;#&quot;], .nav-title { --nav-top: -457px; } }
+    @media (max-aspect-ratio: 1/1) { #master-svg &gt; a[href=&quot;#&quot;], .nav-title { transform: translateY(var(--nav-top, -62px)) scale(1); } }
+    @media (max-aspect-ratio: 1/1) and (min-width: 1000px) and (max-width: 1199px) { #master-svg &gt; a[href=&quot;#&quot;], .nav-title { transform: translateY(var(--nav-top, -83.7px)) scale(1.35); } }
+    @media (max-aspect-ratio: 1/1) and (min-width: 833px) and (max-width: 999px) { #master-svg &gt; a[href=&quot;#&quot;], .nav-title { transform: translateY(var(--nav-top, -99.2px)) scale(1.6); } }
+    @media (max-aspect-ratio: 1/1) and (min-width: 694px) and (max-width: 832px) { #master-svg &gt; a[href=&quot;#&quot;], .nav-title { transform: translateY(var(--nav-top, -120.89999999999999px)) scale(1.95); } }
+    @media (max-aspect-ratio: 1/1) and (min-width: 578px) and (max-width: 693px) { #master-svg &gt; a[href=&quot;#&quot;], .nav-title { transform: translateY(var(--nav-top, -142.6px)) scale(2.3); } }
+    @media (max-aspect-ratio: 1/1) and (min-width: 481px) and (max-width: 577px) { #master-svg &gt; a[href=&quot;#&quot;], .nav-title { transform: translateY(var(--nav-top, -170.5px)) scale(2.75); } }
+    @media (max-aspect-ratio: 1/1) and (min-width: 400px) and (max-width: 480px) { #master-svg &gt; a[href=&quot;#&quot;], .nav-title { transform: translateY(var(--nav-top, -204.6px)) scale(3.3); } }
+    @media (max-aspect-ratio: 1/1) and (min-width: 333px) and (max-width: 399px) { #master-svg &gt; a[href=&quot;#&quot;], .nav-title { transform: translateY(var(--nav-top, -248px)) scale(4); } }
+    @media (max-aspect-ratio: 1/1) and (max-width: 332px) { #master-svg &gt; a[href=&quot;#&quot;], .nav-title { transform: translateY(var(--nav-top, -257.3px)) scale(4.15); } }
     @media (prefers-reduced-motion: reduce) {
       #camera,
       .diagram-group &gt; :not(.child-diagram),

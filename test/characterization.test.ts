@@ -1,7 +1,15 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { NAV_BAND_HEIGHT, DESIGN_VIEWPORT, Link, MAX_ROOT_ZOOM, toDiagramTargetId } from '../src/domain';
+import {
+  NAV_BAND_HEIGHT,
+  DESIGN_VIEWPORT,
+  Link,
+  MAX_ROOT_ZOOM,
+  PORTRAIT_FIT_AREA,
+  PORTRAIT_NAV_TOP,
+  toDiagramTargetId
+} from '../src/domain';
 import { buildFixtureSet, fixtureSets } from './fixture-sets';
 
 describe('presentation svg characterization', () => {
@@ -104,13 +112,13 @@ describe('presentation svg nav band and navigation pill', () => {
     });
   }
 
-  it('draws the pill at least 44px high from 320px wide in windows no wider than tall', async () => {
+  it('draws the pill at least 44px high, within its band, from 320px wide in windows no wider than tall', async () => {
     const { svg } = await buildFixtureSet('test-diagrams');
     const NARROWEST_WINDOW_PX = 320;
     const PILL = { height: 40, fontSize: 15, bottom: 54 };
     const tiers = [
       ...svg.matchAll(
-        /@media \(max-aspect-ratio: 1\/1\) and (?:\(min-width: (\d+)px\) and )?\(max-width: (\d+)px\) \{ [^{]*\{ transform: translateY\(([-\d.]+)px\) scale\(([\d.]+)\); \}/g
+        /@media \(max-aspect-ratio: 1\/1\) and (?:\(min-width: (\d+)px\) and )?\(max-width: (\d+)px\) \{ [^{]*\{ transform: translateY\(var\(--nav-top, ([-\d.]+)px\)\) scale\(([\d.]+)\); \}/g
       )
     ].map(([, minWidth, maxWidth, lift, portraitScale]) => ({
       minWidth: Number(minWidth ?? NARROWEST_WINDOW_PX),
@@ -125,6 +133,8 @@ describe('presentation svg nav band and navigation pill', () => {
       assert.ok(pillHeight >= 44, `${minWidth}px wide: pill ${pillHeight}px high`);
       assert.ok(PILL.fontSize * screenPxPerPillUnit >= 14, `${minWidth}px wide: text under 14px`);
       assert.ok(lift < -PILL.bottom * portraitScale, `${maxWidth}px wide: the pill is lifted above the design space`);
+      const portraitPillBottom = PORTRAIT_NAV_TOP + PILL.bottom * portraitScale;
+      assert.ok(portraitPillBottom < PORTRAIT_FIT_AREA.y, `${maxWidth}px wide: the pill fits its band`);
     }
     const phoneWidth = 390;
     const coversPhone = tiers.some(({ minWidth, maxWidth }) => minWidth <= phoneWidth && phoneWidth <= maxWidth);

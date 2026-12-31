@@ -1,4 +1,4 @@
-import { DESIGN_VIEWPORT, PresentationPlan } from '../../domain';
+import { DESIGN_VIEWPORT, PORTRAIT_MAX_ASPECT, PORTRAIT_NAV_TOP, PresentationPlan } from '../../domain';
 import {
   ACCENT,
   ACCENT_TINT,
@@ -13,6 +13,8 @@ import {
 import { NARROW_WINDOW_MAX, NAV_BAR, NAV_FONT_SIZE, pillClass } from './navigation-bar';
 import { presentationWhileTargeted } from './target-selector';
 
+export const PORTRAIT_CAMERA_WINDOW = `(max-aspect-ratio: ${PORTRAIT_MAX_ASPECT.width}/${PORTRAIT_MAX_ASPECT.height})`;
+
 const MIN_PILL_SCREEN_PX = 44;
 /** Narrower windows draw the pill a little smaller than the minimum. */
 const NARROWEST_WINDOW_PX = 320;
@@ -25,11 +27,16 @@ const LIFT_ABOVE_DESIGN_SPACE = NAV_BAR.y + NAV_BAR.height + GAP_ABOVE_DESIGN_SP
 
 const roundUpToTwentieth = (scale: number): number => Math.ceil(scale / 0.05) / 20;
 
-/** Tall windows shrink the design space until a phone would draw the pill 13px high, so it is enlarged above it. */
+const NAVIGATION_SELECTOR = '#master-svg > a[href="#"], .nav-title';
+
+/** Tall windows shrink the design space until a phone would draw the pill 13px high, so it is enlarged. */
 function portraitNavCss(): string {
   const liftAndScale = (portraitScale: number): string =>
-    `.nav-title, #master-svg > a[href="#"] { transform: translateY(${-LIFT_ABOVE_DESIGN_SPACE * portraitScale}px) scale(${portraitScale}); }`;
-  const rules = [`@media (max-aspect-ratio: 1/1) { ${liftAndScale(1)} }`];
+    `${NAVIGATION_SELECTOR} { transform: translateY(var(--nav-top, ${-LIFT_ABOVE_DESIGN_SPACE * portraitScale}px)) scale(${portraitScale}); }`;
+  const rules = [
+    `@media ${PORTRAIT_CAMERA_WINDOW} { ${NAVIGATION_SELECTOR} { --nav-top: ${PORTRAIT_NAV_TOP}px; } }`,
+    `@media (max-aspect-ratio: 1/1) { ${liftAndScale(1)} }`
+  ];
   let tierMaxWidth = DESIGN_VIEWPORT.width;
   while (tierMaxWidth > NARROWEST_WINDOW_PX) {
     const tierMinWidth = Math.max(NARROWEST_WINDOW_PX, Math.floor(tierMaxWidth / TIER_WIDTH_RATIO));
@@ -58,7 +65,7 @@ const showPillForTargetCss = (targetNumber: number, targetCount: number): string
     }
     ${presentationWhileTargeted(targetNumber, targetCount)} .${pillClass(targetNumber)} a { pointer-events: all; }`;
 
-const hiddenUntilTargetedCss = `#master-svg > a[href="#"], .nav-title {
+const hiddenUntilTargetedCss = `${NAVIGATION_SELECTOR} {
       opacity: 0;
       visibility: hidden;
       pointer-events: none;

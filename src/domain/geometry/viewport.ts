@@ -13,12 +13,32 @@ export const DESIGN_VIEWPORT: Viewport = { width: 1200, height: 800 };
 /** The strip along the top of the design space kept clear of diagrams for the navigation bar. */
 export const NAV_BAND_HEIGHT = 68;
 
-/** Where the camera fits and centres every view. */
-export const DESIGN_FIT_AREA: Bounds = {
+export const LANDSCAPE_FIT_AREA: Bounds = {
   x: 0,
   y: NAV_BAND_HEIGHT,
   width: DESIGN_VIEWPORT.width,
   height: DESIGN_VIEWPORT.height - NAV_BAND_HEIGHT
+};
+
+/** The space around the design space that an upright 2:3 window shows. */
+export const PORTRAIT_VIEWPORT: Bounds = { x: 0, y: -500, width: DESIGN_VIEWPORT.width, height: 1800 };
+
+/** The widest windows that count as upright: a little wider than 2:3, to include phones showing the browser's bars. */
+export const PORTRAIT_MAX_ASPECT: Viewport = { width: 7, height: 10 };
+
+const widestPortraitWindowHeight = (DESIGN_VIEWPORT.width * PORTRAIT_MAX_ASPECT.height) / PORTRAIT_MAX_ASPECT.width;
+
+/** The widest portrait window shows the least above the design space, so no other one cuts the navigation bar off. */
+export const PORTRAIT_NAV_TOP = Math.ceil((DESIGN_VIEWPORT.height - widestPortraitWindowHeight) / 2);
+
+/** `NAV_BAND_HEIGHT` at the largest scale the navigation bar has on a phone. */
+const PORTRAIT_NAV_BAND_HEIGHT = 282;
+
+/** Not for the root view, which has no navigation bar to make room for. */
+export const PORTRAIT_FIT_AREA: Bounds = {
+  ...PORTRAIT_VIEWPORT,
+  y: PORTRAIT_VIEWPORT.y + PORTRAIT_NAV_BAND_HEIGHT,
+  height: PORTRAIT_VIEWPORT.height - PORTRAIT_NAV_BAND_HEIGHT
 };
 
 const FALLBACK_SIZE = 1000;

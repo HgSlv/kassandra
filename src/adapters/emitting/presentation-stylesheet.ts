@@ -1,6 +1,6 @@
-import { cameraTranslation, CameraRule, CameraView, PresentationPlan } from '../../domain';
+import { cameraTranslation, CameraView, CameraViews, PresentationPlan } from '../../domain';
 import { ACCENT, GROUND } from '../theme';
-import { navigationBarCss } from './navigation-bar-stylesheet';
+import { navigationBarCss, PORTRAIT_CAMERA_WINDOW } from './navigation-bar-stylesheet';
 import { presentationWhileTargeted } from './target-selector';
 
 const formatCameraTransform = (view: CameraView): string => {
@@ -8,11 +8,16 @@ const formatCameraTransform = (view: CameraView): string => {
   return `translate(${translation.x}px, ${translation.y}px) scale(${view.scale})`;
 };
 
-const cameraRuleCss = ({ view }: CameraRule, targetNumber: number, { length }: readonly CameraRule[]): string => `
-          ${presentationWhileTargeted(targetNumber, length)} #camera {
-            transform: ${formatCameraTransform(view)};
+const targetCamerasCss = ({ cameraRules }: PresentationPlan, orientation: keyof CameraViews): string =>
+  cameraRules
+    .map(
+      ({ views }, targetNumber) => `
+          ${presentationWhileTargeted(targetNumber, cameraRules.length)} #camera {
+            transform: ${formatCameraTransform(views[orientation])};
           }
-        `;
+        `
+    )
+    .join('\n');
 
 /** Mermaid's C4 edge labels have no class, only the default fill it hard-codes for them. */
 const C4_EDGE_LABEL = 'text[fill="#444444"]';
@@ -20,7 +25,12 @@ const C4_EDGE_LABEL = 'text[fill="#444444"]';
 const cameraCss = (plan: PresentationPlan): string => `#camera {
       transition: transform 1s cubic-bezier(0.25, 1, 0.5, 1);
       transform-origin: 0 0;
-      transform: ${formatCameraTransform(plan.rootCamera)};
+      transform: ${formatCameraTransform(plan.rootViews.landscape)};
+    }`;
+
+const portraitCameraCss = (plan: PresentationPlan): string => `@media ${PORTRAIT_CAMERA_WINDOW} {
+      #camera { transform: ${formatCameraTransform(plan.rootViews.portrait)}; }
+      ${targetCamerasCss(plan, 'portrait')}
     }`;
 
 const c4EdgeLabelHaloCss = `#camera ${C4_EDGE_LABEL} {
@@ -115,7 +125,8 @@ export const presentationCss = (plan: PresentationPlan): string => `
     ${childRevealCss}
     ${zoomedPastDiagramCss}
     ${nodeLinkCss}
-    ${plan.cameraRules.map(cameraRuleCss).join('\n')}
+    ${targetCamerasCss(plan, 'landscape')}
+    ${portraitCameraCss(plan)}
     ${navigationBarCss(plan)}
     ${reducedMotionCss}
   `;
