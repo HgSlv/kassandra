@@ -21,6 +21,12 @@ export const DESIGN_FIT_AREA: Bounds = {
   height: DESIGN_VIEWPORT.height - NAV_BAND_HEIGHT
 };
 
+/** The space around the design space that an upright 2:3 window shows. */
+export const PORTRAIT_VIEWPORT: Bounds = { x: 0, y: -500, width: DESIGN_VIEWPORT.width, height: 1800 };
+
+/** `NAV_BAND_HEIGHT` at the largest scale the navigation bar has on a phone. */
+export const PORTRAIT_NAV_BAND_HEIGHT = 282;
+
 const FALLBACK_SIZE = 1000;
 
 export interface ViewBoxAttributes {

@@ -1,7 +1,14 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { NAV_BAND_HEIGHT, DESIGN_VIEWPORT, Link, MAX_ROOT_ZOOM, toDiagramTargetId } from '../src/domain';
+import {
+  NAV_BAND_HEIGHT,
+  DESIGN_VIEWPORT,
+  Link,
+  MAX_ROOT_ZOOM,
+  PORTRAIT_NAV_BAND_HEIGHT,
+  toDiagramTargetId
+} from '../src/domain';
 import { buildFixtureSet, fixtureSets } from './fixture-sets';
 
 describe('presentation svg characterization', () => {
@@ -110,7 +117,7 @@ describe('presentation svg nav band and navigation pill', () => {
     const PILL = { height: 40, fontSize: 15, bottom: 54 };
     const tiers = [
       ...svg.matchAll(
-        /@media \(max-aspect-ratio: 1\/1\) and (?:\(min-width: (\d+)px\) and )?\(max-width: (\d+)px\) \{ [^{]*\{ transform: translateY\(([-\d.]+)px\) scale\(([\d.]+)\); \}/g
+        /@media \(max-aspect-ratio: 1\/1\) and (?:\(min-width: (\d+)px\) and )?\(max-width: (\d+)px\) \{ [^{]*\{ transform: translateY\(var\(--nav-top, ([-\d.]+)px\)\) scale\(([\d.]+)\); \}/g
       )
     ].map(([, minWidth, maxWidth, lift, portraitScale]) => ({
       minWidth: Number(minWidth ?? NARROWEST_WINDOW_PX),
@@ -125,6 +132,7 @@ describe('presentation svg nav band and navigation pill', () => {
       assert.ok(pillHeight >= 44, `${minWidth}px wide: pill ${pillHeight}px high`);
       assert.ok(PILL.fontSize * screenPxPerPillUnit >= 14, `${minWidth}px wide: text under 14px`);
       assert.ok(lift < -PILL.bottom * portraitScale, `${maxWidth}px wide: the pill is lifted above the design space`);
+      assert.ok(PILL.bottom * portraitScale < PORTRAIT_NAV_BAND_HEIGHT, `${maxWidth}px wide: the pill fits its band`);
     }
     const phoneWidth = 390;
     const coversPhone = tiers.some(({ minWidth, maxWidth }) => minWidth <= phoneWidth && phoneWidth <= maxWidth);

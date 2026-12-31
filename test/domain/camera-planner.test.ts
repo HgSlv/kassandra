@@ -101,7 +101,8 @@ describe('camera planner child placement and view', () => {
     approx(placement.childWorld.scale, 0.9);
     assert.deepEqual(placement.backdrop, child.viewBox);
 
-    const { view, framedBounds } = frameTarget(child, placement.childWorld, false);
+    const { views, framedBounds } = frameTarget(child, placement.childWorld, false);
+    const view = views.landscape;
     // world size 90x90 in the 1200x732 area below the 68 band: min(1140/90, 695.4/90); center = (65, 25) + 50*0.9.
     assert.deepEqual(framedBounds, child.contentBounds);
     approx(view.scale, (DESIGN_FIT_AREA.height * CHILD_CAMERA_FIT_PADDING) / 90);
@@ -127,7 +128,7 @@ describe('camera planner child placement and view', () => {
     const rootWorld = rootWorldTransform(root);
     assert.deepEqual(rootWorld, { x: -0, y: 70, scale: 1 });
     // The viewBox (0, -70) 1000x1000 lands on (0, 0) 1000x1000: centre (500, 500); scale min(3, 1140/1000, 695.4/1000).
-    const rootView = frameRoot(root);
+    const rootView = frameRoot(root).landscape;
     approx(rootView.center.x, 500);
     approx(rootView.center.y, 500);
     approx(rootView.scale, 695.4 / 1000);
@@ -169,9 +170,9 @@ describe('camera planner child placement and view', () => {
     // scale min(1140/180, 695.4/90) = 1140/180.
     const midTarget = frameTarget(mid, midPlacement.childWorld, true);
     assert.deepEqual(midTarget.framedBounds, mid.viewBox);
-    approx(midTarget.view.center.x, 500);
-    approx(midTarget.view.center.y, 370);
-    approx(midTarget.view.scale, 1140 / 180);
+    approx(midTarget.views.landscape.center.x, 500);
+    approx(midTarget.views.landscape.center.y, 370);
+    approx(midTarget.views.landscape.scale, 1140 / 180);
 
     // leaf has no named group and no nodes: frames its viewBox, (479.75, 359.875) 40.5x20.25 in
     // world; scale min(1140/40.5, 695.4/20.25) = 1140/40.5.
@@ -183,21 +184,22 @@ describe('camera planner child placement and view', () => {
       width: 40.5,
       height: 20.25
     });
-    approx(leafTarget.view.center.x, 500);
-    approx(leafTarget.view.center.y, 370);
-    approx(leafTarget.view.scale, 1140 / 40.5);
+    approx(leafTarget.views.landscape.center.x, 500);
+    approx(leafTarget.views.landscape.center.y, 370);
+    approx(leafTarget.views.landscape.scale, 1140 / 40.5);
   });
 
   it("clamps the zoom of the target's own coordinates to 10 for leaves and 20 for diagrams with children", () => {
     const onePixel = { x: 0, y: 0, width: 1, height: 1 };
     const tinyFocus: Diagram = { ...square('tiny', 100), viewBox: onePixel, contentBounds: onePixel };
     const placement = placeChild(linkingNode, square('tiny', 100), rootTransform);
-    approx(frameTarget(tinyFocus, placement.childWorld, false).view.scale * placement.childWorld.scale, 10);
+    approx(frameTarget(tinyFocus, placement.childWorld, false).views.landscape.scale * placement.childWorld.scale, 10);
 
     const tinyContent: Diagram = { ...square('tiny-parent', 100), viewBox: onePixel, contentBounds: onePixel };
     const parentPlacement = placeChild(linkingNode, square('tiny-parent', 100), rootTransform);
     approx(
-      frameTarget(tinyContent, parentPlacement.childWorld, true).view.scale * parentPlacement.childWorld.scale,
+      frameTarget(tinyContent, parentPlacement.childWorld, true).views.landscape.scale *
+        parentPlacement.childWorld.scale,
       20
     );
   });
@@ -205,7 +207,7 @@ describe('camera planner child placement and view', () => {
   it('clamps the camera scale to at least 0.2', () => {
     const child = square('child', 100);
     const placement = placeChild(linkingNode, child, { x: 0, y: 0, scale: 1000 });
-    assert.equal(frameTarget(child, placement.childWorld, false).view.scale, 0.2);
+    assert.equal(frameTarget(child, placement.childWorld, false).views.landscape.scale, 0.2);
   });
 });
 
@@ -227,7 +229,8 @@ describe('camera planner framed bounds', () => {
 
   it('encloses node frames drawn as paths, with or without children', () => {
     for (const hasChildren of [true, false]) {
-      const { view, framedBounds } = frameTarget(withPathNode, identity, hasChildren);
+      const { views, framedBounds } = frameTarget(withPathNode, identity, hasChildren);
+      const view = views.landscape;
       assert.deepEqual(framedBounds, { x: 0, y: 0, width: 100, height: 175 });
       // min(1140/100, 695.4/175) = 695.4/175, centred on (50, 87.5).
       approx(view.scale, 695.4 / 175);
@@ -247,7 +250,8 @@ describe('camera planner framed bounds', () => {
       ...diagram('auth', { x: -50, y: -10, width: 450, height: 261 }, { x: 0, y: 0, width: 350, height: 240 }),
       nodes: [participant(0, 'Server', 200, 175), participant(1, 'User', 0, 175), participant(2, 'User', 0, 0)]
     };
-    const { view, framedBounds } = frameTarget(sequence, identity, false);
+    const { views, framedBounds } = frameTarget(sequence, identity, false);
+    const view = views.landscape;
     assert.deepEqual(framedBounds, sequence.viewBox);
     // min(1140/450, 695.4/261) = 1140/450, centred on (175, 120.5).
     approx(view.scale, 1140 / 450);
@@ -266,7 +270,7 @@ describe('camera planner root view', () => {
   it('fits the root viewBox into the area below the nav band and centres it there', () => {
     // A 400x300 viewBox: min(1140/400, 695.4/300) = 2.318, under the zoom cap.
     const root = diagram('flow', { x: 0, y: 0, width: 400, height: 300 }, { x: 50, y: 20, width: 300, height: 200 });
-    const view = frameRoot(root);
+    const view = frameRoot(root).landscape;
     approx(view.scale, (DESIGN_FIT_AREA.height * ROOT_CAMERA_FIT_PADDING) / 300);
     approx(view.scale, 695.4 / 300);
     assert.deepEqual(view.center, { x: 200, y: 150 });
@@ -282,16 +286,16 @@ describe('camera planner root view', () => {
     // The root <svg> draws (0, -70) at the world origin: the 120x400 viewBox lands on (0, 0) 120x400.
     const view = frameRoot(
       diagram('flow', { x: 0, y: -70, width: 120, height: 400 }, { x: 0, y: 0, width: 100, height: 50 })
-    );
+    ).landscape;
     approx(view.center.x, 60);
     approx(view.center.y, 200);
     approx(view.scale, 695.4 / 400);
   });
 
   it('enlarges a small root, up to the root zoom cap, and never below the fit', () => {
-    approx(frameRoot(square('small', 100)).scale, MAX_ROOT_ZOOM);
-    approx(frameRoot(square('mid', 500)).scale, 695.4 / 500);
-    approx(frameRoot(square('large', 1408)).scale, 695.4 / 1408);
+    approx(frameRoot(square('small', 100)).landscape.scale, MAX_ROOT_ZOOM);
+    approx(frameRoot(square('mid', 500)).landscape.scale, 695.4 / 500);
+    approx(frameRoot(square('large', 1408)).landscape.scale, 695.4 / 1408);
   });
 });
 
@@ -310,7 +314,8 @@ describe('nav band', () => {
     const tall = diagram('tall', { x: 0, y: 0, width: 100, height: 3000 }, { x: 0, y: 0, width: 100, height: 3000 });
     for (const target of [wide, tall, square('square', 100)]) {
       const identity: WorldTransform = { x: 0, y: 0, scale: 1 };
-      const { view, framedBounds } = frameTarget(target, identity, false);
+      const { views, framedBounds } = frameTarget(target, identity, false);
+      const view = views.landscape;
       const { y } = cameraTranslation(view);
       const top = y + framedBounds.y * view.scale;
       const bottom = top + framedBounds.height * view.scale;
@@ -320,11 +325,46 @@ describe('nav band', () => {
   });
 });
 
+describe('camera planner portrait views', () => {
+  const identity: WorldTransform = { x: 0, y: 0, scale: 1 };
+  const sized = (width: number, height: number): Diagram => {
+    const viewBox = { x: 0, y: 0, width, height };
+    return diagram('sized', viewBox, viewBox);
+  };
+  const targetView = (width: number, height: number) =>
+    frameTarget(sized(width, height), identity, false).views.portrait;
+
+  it('fits a wide target to the width, in the middle of the window', () => {
+    const view = targetView(1000, 500);
+    approx(view.scale, 1140 / 1000);
+    assert.deepEqual(view.screenCenter, { x: 600, y: 400 });
+  });
+
+  it('fits a tall target to the height, moved down until it clears the enlarged pill', () => {
+    // The window shows -500 to 1300, and the pill needs the first 282: 1518 * 0.95 = 1442.1 is left.
+    const view = targetView(500, 2000);
+    approx(view.scale, 1442.1 / 2000);
+    approx(view.screenCenter.y, -218 + 1442.1 / 2);
+  });
+
+  it('lets the root, which has no pill, use the whole height', () => {
+    const view = frameRoot(sized(500, 2000)).portrait;
+    approx(view.scale, 1710 / 2000);
+    assert.deepEqual(view.screenCenter, { x: 600, y: 400 });
+  });
+
+  it("stops enlarging a small diagram's own coordinates at 3.5", () => {
+    approx(targetView(50, 50).scale, 3.5);
+    approx(frameRoot(sized(50, 50)).portrait.scale, 3.5);
+    const nested = frameTarget(sized(50, 50), { x: 0, y: 0, scale: 0.1 }, false).views.portrait;
+    approx(nested.scale * 0.1, 3.5);
+  });
+});
+
 describe('cameraTranslation', () => {
-  it('brings the view centre, zoomed, to the centre of the design space', () => {
-    // translate(600 - cx*s, 434 - cy*s) for centre (110, 70) at scale 2: 434 = 68 + 732 / 2, the middle
-    // of the area below the nav band.
-    assert.deepEqual(cameraTranslation({ center: { x: 110, y: 70 }, scale: 2 }), { x: 380, y: 294 });
-    assert.deepEqual(cameraTranslation({ center: { x: 0, y: 0 }, scale: 1 }), { x: 600, y: 434 });
+  it('brings the view centre, zoomed, to its place in the design space', () => {
+    // 600 - 110 * 2 and 434 - 70 * 2.
+    const view = { center: { x: 110, y: 70 }, screenCenter: { x: 600, y: 434 }, scale: 2 };
+    assert.deepEqual(cameraTranslation(view), { x: 380, y: 294 });
   });
 });

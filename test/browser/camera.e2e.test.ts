@@ -53,8 +53,9 @@ import { skipE2e } from '../repo';
 /** When set, each case saves a screenshot there as `<set>-<WxH>-<target>.png`. */
 const shotsDir = process.env.KASSANDRA_E2E_SHOTS;
 const PORTRAIT: WindowSize = { width: 800, height: 1200 };
+const PHONE: WindowSize = { width: 390, height: 664 };
 /** These also frame every target, so only the other sizes open targets by direct link. */
-const clickThroughSizes: WindowSize[] = [DESIGN_VIEWPORT, PORTRAIT];
+const clickThroughSizes: WindowSize[] = [DESIGN_VIEWPORT, PORTRAIT, PHONE];
 const directLinkSizes: WindowSize[] = [
   { width: 1920, height: 1080 },
   { width: 600, height: 600 }
@@ -156,10 +157,11 @@ describe('presentation camera in a real browser', () => {
     (await isScrollLocked(page)) ? [] : [{ check: 'scroll', detail: 'the document scrolls' }];
 
   const targetFailures = async (t: TestContext, page: Page, name: string, target: string, size: WindowSize) => {
-    const box = await screenBoxIn(page, target, framedBoundsOf(presentation(name).build, target));
+    const framedBounds = framedBoundsOf(presentation(name).build, target);
+    const box = await screenBoxIn(page, target, framedBounds);
     if (box) t.diagnostic(`${name} ${size.width}x${size.height} ${target}: ${describeTargetView(box, size)}`);
     return [
-      ...evaluateTargetView(box, size),
+      ...evaluateTargetView(box, size, framedBounds),
       ...evaluateCutOff(await targetNodes(page, target), size),
       ...(await evaluateTargetSurroundings(page)),
       ...(await scrollFailures(page))
@@ -207,7 +209,7 @@ describe('presentation camera in a real browser', () => {
             );
           }
           const failures = [
-            ...evaluateRootView(await rootBox(page), size, await baselineOf(name)),
+            ...evaluateRootView(await rootBox(page), size, await baselineOf(name), presentation(name).build.plan),
             ...evaluateNesting(children),
             ...(await scrollFailures(page))
           ];
@@ -299,7 +301,7 @@ describe('presentation camera in a real browser', () => {
           await sleep(CAMERA_SETTLE_MS);
           assert.ok(['', '#'].includes(await page.evaluate(() => location.hash)), 'Reset View clears the hash');
           assert.deepEqual(
-            evaluateRootView(await rootBox(page), size, await baselineOf(name)),
+            evaluateRootView(await rootBox(page), size, await baselineOf(name), presentation(name).build.plan),
             [],
             'Reset View restores the initial framing'
           );

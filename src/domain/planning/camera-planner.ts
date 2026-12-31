@@ -2,7 +2,7 @@ import { Bounds } from '../geometry/bounds';
 import { Diagram, DiagramNode, nodeBounds } from '../diagram';
 import { CameraView } from './camera-view';
 import { Point } from '../geometry/transform';
-import { DESIGN_FIT_AREA } from '../geometry/viewport';
+import { DESIGN_FIT_AREA, PORTRAIT_NAV_BAND_HEIGHT, PORTRAIT_VIEWPORT } from '../geometry/viewport';
 
 /** Where a diagram is drawn before the camera moves: its point p lands at (x + scale * p.x, y + scale * p.y). */
 export interface WorldTransform {
@@ -46,8 +46,14 @@ export interface ChildPlacement {
   readonly cover: Bounds;
 }
 
+/** `portrait` is for upright windows, such as a phone's, where the design space fills only a third of the height. */
+export interface CameraViews {
+  readonly landscape: CameraView;
+  readonly portrait: CameraView;
+}
+
 export interface TargetView {
-  readonly view: CameraView;
+  readonly views: CameraViews;
   /** In the target diagram's own coordinates. */
   readonly framedBounds: Bounds;
 }
@@ -61,12 +67,13 @@ export const MIN_CAMERA_SCALE = 0.2;
 /** Limits on how large a target's own coordinates are drawn in the design space. */
 export const MAX_LEAF_ZOOM = 10;
 export const MAX_PARENT_ZOOM = 20;
+/** Draws Mermaid's 16px text at about 18px on a phone, where a leaf would otherwise reach 50px. */
+export const MAX_PORTRAIT_ZOOM = 3.5;
 
 const centreOf = ({ x, y, width, height }: Bounds): Point => ({ x: x + width / 2, y: y + height / 2 });
 
-export function cameraTranslation(view: CameraView): Point {
-  const areaCentre = centreOf(DESIGN_FIT_AREA);
-  return { x: areaCentre.x - view.center.x * view.scale, y: areaCentre.y - view.center.y * view.scale };
+export function cameraTranslation({ center, screenCenter, scale }: CameraView): Point {
+  return { x: screenCenter.x - center.x * scale, y: screenCenter.y - center.y * scale };
 }
 
 type Size = Pick<Bounds, 'width' | 'height'>;
@@ -76,6 +83,28 @@ const fitScale = (size: Size, available: Size): number =>
 
 const cameraFitScale = (size: Size, padding: number): number =>
   fitScale(size, { width: DESIGN_FIT_AREA.width * padding, height: DESIGN_FIT_AREA.height * padding });
+
+const landscapeView = (world: Bounds, scale: number): CameraView => ({
+  center: centreOf(world),
+  screenCenter: centreOf(DESIGN_FIT_AREA),
+  scale
+});
+
+/** In the middle of the window, or as far below it as it takes to keep `topBand` clear. */
+function portraitView(world: Bounds, worldScale: number, topBand: number): CameraView {
+  const available = {
+    width: PORTRAIT_VIEWPORT.width * CHILD_CAMERA_FIT_PADDING,
+    height: (PORTRAIT_VIEWPORT.height - topBand) * CHILD_CAMERA_FIT_PADDING
+  };
+  const scale = Math.min(fitScale(world, available), MAX_PORTRAIT_ZOOM / worldScale);
+  const windowCentre = centreOf(PORTRAIT_VIEWPORT);
+  const highestCentreY = PORTRAIT_VIEWPORT.y + topBand + (world.height * scale) / 2;
+  return {
+    center: centreOf(world),
+    screenCenter: { x: windowCentre.x, y: Math.max(windowCentre.y, highestCentreY) },
+    scale
+  };
+}
 
 /** The root `<svg>` draws its viewBox origin at the world origin. */
 export function rootWorldTransform(root: Diagram): WorldTransform {
@@ -123,16 +152,21 @@ export function frameTarget(target: Diagram, targetWorld: WorldTransform, target
     Math.min(cameraFitScale(world, CHILD_CAMERA_FIT_PADDING), maxZoom / targetWorld.scale)
   );
   return {
-    view: { center: centreOf(world), scale },
+    views: {
+      landscape: landscapeView(world, scale),
+      portrait: portraitView(world, targetWorld.scale, PORTRAIT_NAV_BAND_HEIGHT)
+    },
     framedBounds
   };
 }
 
 /** Frames only the viewBox: the root's `<svg>` clips to it. */
-export function frameRoot(root: Diagram): CameraView {
-  const viewBox = worldBounds(rootWorldTransform(root), root.viewBox);
+export function frameRoot(root: Diagram): CameraViews {
+  const world = rootWorldTransform(root);
+  const viewBox = worldBounds(world, root.viewBox);
+  const noTopBand = 0;
   return {
-    center: centreOf(viewBox),
-    scale: Math.min(MAX_ROOT_ZOOM, cameraFitScale(viewBox, ROOT_CAMERA_FIT_PADDING))
+    landscape: landscapeView(viewBox, Math.min(MAX_ROOT_ZOOM, cameraFitScale(viewBox, ROOT_CAMERA_FIT_PADDING))),
+    portrait: portraitView(viewBox, world.scale, noTopBand)
   };
 }

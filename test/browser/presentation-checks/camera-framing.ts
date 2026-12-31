@@ -1,17 +1,19 @@
 import type { Page } from '../../../src/adapters';
-import { Bounds, CHILD_CAMERA_FIT_PADDING, DESIGN_VIEWPORT, NAV_BAND_HEIGHT } from '../../../src/domain';
+import { Bounds, CHILD_CAMERA_FIT_PADDING, MAX_PORTRAIT_ZOOM } from '../../../src/domain';
 import { Failure } from './failure';
 import { RecordedBuild } from '../../record-build';
 import {
   Box,
   EDGE_TOLERANCE_PX,
+  ViewKind,
   WindowSize,
-  bandBottom,
   boxText,
   centreOffset,
   designScale,
+  fitArea,
   isInside,
-  percent
+  percent,
+  usesPortraitCamera
 } from './screen-box';
 
 export async function isScrollLocked(page: Page): Promise<boolean> {
@@ -32,7 +34,7 @@ const TARGET_CENTRE_TOLERANCE = 0.05;
 
 const FIT_TOLERANCE = 0.02;
 
-/** Holds because no target here hits a zoom limit. */
+/** Holds because no target here hits a zoom limit, except in a portrait window. */
 const TARGET_FILL = CHILD_CAMERA_FIT_PADDING;
 
 export async function evaluateTargetSurroundings(page: Page): Promise<Failure[]> {
@@ -92,29 +94,27 @@ export async function cameraOpacity(page: Page): Promise<string | null> {
   });
 }
 
-/** Along the limiting dimension; the camera fits targets into this area whatever the window's aspect. */
-function designAreaFill(box: Box, size: WindowSize): number {
-  const scale = designScale(size);
-  return Math.max(
-    box.width / (DESIGN_VIEWPORT.width * scale),
-    box.height / ((DESIGN_VIEWPORT.height - NAV_BAND_HEIGHT) * scale)
-  );
+/** Along the limiting dimension. */
+function targetAreaFill(box: Box, size: WindowSize): number {
+  const area = fitArea(size, 'target');
+  return Math.max(box.width / area.width, box.height / area.height);
 }
 
 function windowFill(box: Box, size: WindowSize): number {
   return Math.max(box.width / size.width, box.height / size.height);
 }
 
-function evaluatePlacement(box: Box, size: WindowSize, centreTolerance: number): Failure[] {
+function evaluatePlacement(box: Box, size: WindowSize, kind: ViewKind, centreTolerance: number): Failure[] {
   const failures: Failure[] = [];
   if (!isInside(box, size))
     failures.push({ check: 'inside', detail: `${boxText(box)} leaves ${size.width}x${size.height}` });
-  if (box.y < bandBottom(size) - EDGE_TOLERANCE_PX)
+  const areaTop = fitArea(size, kind).y;
+  if (box.y < areaTop - EDGE_TOLERANCE_PX)
     failures.push({
       check: 'inside',
-      detail: `${boxText(box)} starts above the nav band (${bandBottom(size).toFixed(1)})`
+      detail: `${boxText(box)} starts above the nav band (${areaTop.toFixed(1)})`
     });
-  const offset = centreOffset(box, size);
+  const offset = centreOffset(box, size, kind);
   if (Math.abs(offset.x) > centreTolerance || Math.abs(offset.y) > centreTolerance) {
     failures.push({
       check: 'centre',
@@ -124,11 +124,17 @@ function evaluatePlacement(box: Box, size: WindowSize, centreTolerance: number):
   return failures;
 }
 
-export function evaluateRootView(box: Box | null, size: WindowSize, rootAtDesignSize: Box | null): Failure[] {
+export function evaluateRootView(
+  box: Box | null,
+  size: WindowSize,
+  rootAtDesignSize: Box | null,
+  { rootViews }: RecordedBuild['plan']
+): Failure[] {
   if (!box) return [{ check: 'shown', detail: 'no root diagram' }];
-  const failures = evaluatePlacement(box, size, ROOT_CENTRE_TOLERANCE);
+  const failures = evaluatePlacement(box, size, 'root', ROOT_CENTRE_TOLERANCE);
   if (rootAtDesignSize) {
-    const scale = designScale(size);
+    const portraitGrowth = usesPortraitCamera(size) ? rootViews.portrait.scale / rootViews.landscape.scale : 1;
+    const scale = designScale(size) * portraitGrowth;
     const expectedWidth = rootAtDesignSize.width * scale;
     const expectedHeight = rootAtDesignSize.height * scale;
     const widthError = box.width / expectedWidth - 1;
@@ -143,11 +149,14 @@ export function evaluateRootView(box: Box | null, size: WindowSize, rootAtDesign
   return failures;
 }
 
-export function evaluateTargetView(box: Box | null, size: WindowSize): Failure[] {
+export function evaluateTargetView(box: Box | null, size: WindowSize, framedBounds: Bounds): Failure[] {
   if (!box) return [{ check: 'shown', detail: 'the target is not in the document' }];
-  const failures = evaluatePlacement(box, size, TARGET_CENTRE_TOLERANCE);
-  const fill = designAreaFill(box, size);
-  if (Math.abs(fill - TARGET_FILL) > FIT_TOLERANCE) {
+  const failures = evaluatePlacement(box, size, 'target', TARGET_CENTRE_TOLERANCE);
+  const fill = targetAreaFill(box, size);
+  const zoom = box.width / (framedBounds.width * designScale(size));
+  const isAtZoomLimit = usesPortraitCamera(size) && Math.abs(zoom / MAX_PORTRAIT_ZOOM - 1) < FIT_TOLERANCE;
+  const isFilled = isAtZoomLimit ? fill < TARGET_FILL + FIT_TOLERANCE : Math.abs(fill - TARGET_FILL) < FIT_TOLERANCE;
+  if (!isFilled) {
     failures.push({
       check: 'fill',
       detail: `fills ${percent(fill)} of the design area (expected ${percent(TARGET_FILL)} within ${percent(FIT_TOLERANCE)}), ${boxText(box)}`
@@ -232,6 +241,6 @@ export function evaluateCutOff(nodes: readonly DrawnNode[] | null, size: WindowS
 }
 
 export function describeTargetView(box: Box, size: WindowSize): string {
-  const offset = centreOffset(box, size);
-  return `centre x=${percent(offset.x)} y=${percent(offset.y)} fill design=${percent(designAreaFill(box, size))} window=${percent(windowFill(box, size))} ${boxText(box)}`;
+  const offset = centreOffset(box, size, 'target');
+  return `centre x=${percent(offset.x)} y=${percent(offset.y)} fill design=${percent(targetAreaFill(box, size))} window=${percent(windowFill(box, size))} ${boxText(box)}`;
 }

@@ -1,5 +1,12 @@
 import type { Page } from '../../../src/adapters';
-import { Bounds, DESIGN_VIEWPORT, NAV_BAND_HEIGHT, Viewport } from '../../../src/domain';
+import {
+  Bounds,
+  DESIGN_FIT_AREA,
+  DESIGN_VIEWPORT,
+  PORTRAIT_NAV_BAND_HEIGHT,
+  PORTRAIT_VIEWPORT,
+  Viewport
+} from '../../../src/domain';
 
 export type WindowSize = Viewport;
 
@@ -27,18 +34,39 @@ export async function rootBox(page: Page): Promise<Box | null> {
   });
 }
 
-/** From the centre of the area the camera fits into, as a fraction of the window size per axis. */
-export function centreOffset(box: Box, size: WindowSize): { x: number; y: number } {
-  const areaCentreY = size.height / 2 + (NAV_BAND_HEIGHT / 2) * designScale(size);
+export const usesPortraitCamera = ({ width, height }: WindowSize): boolean => width / height <= 0.7;
+
+export type ViewKind = 'root' | 'target';
+
+/** Where the camera fits a view. Only the portrait root view uses the room of the navigation bar, which it doesn't have. */
+export function fitArea(size: WindowSize, kind: ViewKind): Box {
+  const portraitBand = kind === 'root' ? 0 : PORTRAIT_NAV_BAND_HEIGHT;
+  const area = usesPortraitCamera(size)
+    ? {
+        ...PORTRAIT_VIEWPORT,
+        y: PORTRAIT_VIEWPORT.y + portraitBand,
+        height: PORTRAIT_VIEWPORT.height - portraitBand
+      }
+    : DESIGN_FIT_AREA;
+  const scale = designScale(size);
   return {
-    x: (box.x + box.width / 2 - size.width / 2) / size.width,
-    y: (box.y + box.height / 2 - areaCentreY) / size.height
+    x: size.width / 2 + (area.x - DESIGN_VIEWPORT.width / 2) * scale,
+    y: size.height / 2 + (area.y - DESIGN_VIEWPORT.height / 2) * scale,
+    width: area.width * scale,
+    height: area.height * scale
   };
 }
 
-export function bandBottom(size: WindowSize): number {
-  const scale = designScale(size);
-  return (size.height - DESIGN_VIEWPORT.height * scale) / 2 + NAV_BAND_HEIGHT * scale;
+/** From where the camera centres a view, as a fraction of the window size per axis. */
+export function centreOffset(box: Box, size: WindowSize, kind: ViewKind): { x: number; y: number } {
+  const area = fitArea(size, kind);
+  const expectedY = usesPortraitCamera(size)
+    ? Math.max(size.height / 2, area.y + box.height / 2)
+    : area.y + area.height / 2;
+  return {
+    x: (box.x + box.width / 2 - size.width / 2) / size.width,
+    y: (box.y + box.height / 2 - expectedY) / size.height
+  };
 }
 
 /** For rounding. */

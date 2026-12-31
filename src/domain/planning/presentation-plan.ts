@@ -1,5 +1,6 @@
 import { Bounds } from '../geometry/bounds';
 import {
+  CameraViews,
   ChildWrapperTransform,
   frameRoot,
   frameTarget,
@@ -8,7 +9,6 @@ import {
   WorldTransform
 } from './camera-planner';
 import { Diagram, diagramCatalog, diagramNames, DiagramNode } from '../diagram';
-import { CameraView } from './camera-view';
 import { ExplicitLinks, Link } from '../linking/link';
 import { LinkResolver, NodeLink } from '../linking/link-resolver';
 
@@ -44,7 +44,7 @@ export interface CameraRule {
   readonly title: string;
   /** The diagram holding that first copy. */
   readonly parentName: string;
-  readonly view: CameraView;
+  readonly views: CameraViews;
   /** In the target diagram's own coordinates. */
   readonly framedBounds: Bounds;
 }
@@ -56,7 +56,7 @@ export interface PresentationPlan {
   readonly links: readonly Link[];
   readonly steps: readonly PlanStep[];
   readonly cameraRules: readonly CameraRule[];
-  readonly rootCamera: CameraView;
+  readonly rootViews: CameraViews;
 }
 
 export type TitleByDiagramName = ReadonlyMap<string, string>;
@@ -161,7 +161,7 @@ export function planPresentation(
     links: walk.links,
     steps: walk.steps,
     cameraRules: walk.cameraRules,
-    rootCamera: frameRoot(rootDiagram)
+    rootViews: frameRoot(rootDiagram)
   };
 }
 
