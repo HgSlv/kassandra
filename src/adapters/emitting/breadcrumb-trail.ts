@@ -5,15 +5,10 @@ export interface TrailEntry {
   readonly targetId: string;
 }
 
-export interface CrumbLink {
-  readonly targetId: string;
-  readonly title: string;
-}
-
 export interface Crumb {
   readonly label: string;
   /** Absent for the current, last crumb. */
-  readonly link?: CrumbLink;
+  readonly link?: TrailEntry;
 }
 
 export const ELLIPSIS = '…';
@@ -36,11 +31,9 @@ export function buildTrail({ cameraRules }: Pick<PresentationPlan, 'cameraRules'
 /** The width of a label, which depends on whether it is the current, last crumb's. */
 export type CrumbWidth = (label: string, isCurrent: boolean) => number;
 
-const linkTo = ({ title, targetId }: TrailEntry): CrumbLink => ({ targetId, title });
-
 function collapseLeadingCrumbs(trail: readonly TrailEntry[], crumbs: readonly Crumb[]): Crumb[] {
   const deepestCollapsed = trail[trail.length - CRUMBS_NEVER_COLLAPSED - 1];
-  return [{ label: ELLIPSIS, link: linkTo(deepestCollapsed) }, ...crumbs.slice(-CRUMBS_NEVER_COLLAPSED)];
+  return [{ label: ELLIPSIS, link: deepestCollapsed }, ...crumbs.slice(-CRUMBS_NEVER_COLLAPSED)];
 }
 
 /** Whole characters are dropped, never half of a surrogate pair. */
@@ -84,7 +77,7 @@ export function fitTrail(
 
   const wholeCrumbs = trail.map((entry, index): Crumb => {
     const isCurrent = index === trail.length - 1;
-    return isCurrent ? { label: entry.title } : { label: entry.title, link: linkTo(entry) };
+    return isCurrent ? { label: entry.title } : { label: entry.title, link: entry };
   });
   const isCollapsible = trail.length > CRUMBS_NEVER_COLLAPSED;
   const crumbs =

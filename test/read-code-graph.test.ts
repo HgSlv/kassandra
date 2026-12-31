@@ -2,22 +2,19 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { readCodeGraph } from '../src/adapters';
+import { CodeGraph } from '../src/domain';
+import { withTemporaryDir } from './repo';
 
-const withFolder = async (files: Record<string, string>, run: (dir: string) => Promise<void>): Promise<void> => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-code-'));
-  try {
+const withFolder = (files: Record<string, string>, run: (dir: string) => Promise<void>): Promise<void> =>
+  withTemporaryDir((dir) => {
     for (const [file, content] of Object.entries(files)) {
       fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
       fs.writeFileSync(path.join(dir, file), content);
     }
-    await run(dir);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-};
+    return run(dir);
+  });
 
 const withRepo = (files: Record<string, string>, run: (dir: string) => Promise<void>): Promise<void> =>
   withFolder(files, (dir) => {
@@ -25,11 +22,10 @@ const withRepo = (files: Record<string, string>, run: (dir: string) => Promise<v
     return run(dir);
   });
 
-const arrowsOf = ({ dependencies }: Awaited<ReturnType<typeof readCodeGraph>>): string[] =>
+const arrowsOf = ({ dependencies }: CodeGraph): string[] =>
   dependencies.map(({ source, target }) => `${source} -> ${target}`).sort();
 
-const arrowsBetweenFiles = (graph: Awaited<ReturnType<typeof readCodeGraph>>): string[] =>
-  arrowsOf(graph).filter((arrow) => !arrow.includes('()'));
+const arrowsBetweenFiles = (graph: CodeGraph): string[] => arrowsOf(graph).filter((arrow) => !arrow.includes('()'));
 
 describe('readCodeGraph', () => {
   it('reads the files of a subfolder, with committed out and build folders, and leaves the repository as it was', () =>

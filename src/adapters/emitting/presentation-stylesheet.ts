@@ -1,7 +1,7 @@
 import { cameraTranslation, CameraRule, CameraView, PresentationPlan } from '../../domain';
 import { ACCENT, GROUND } from '../theme';
 import { navigationBarCss } from './navigation-bar-stylesheet';
-import { whileTargeted } from './target-selector';
+import { presentationWhileTargeted } from './target-selector';
 
 const formatCameraTransform = (view: CameraView): string => {
   const translation = cameraTranslation(view);
@@ -9,7 +9,7 @@ const formatCameraTransform = (view: CameraView): string => {
 };
 
 const cameraRuleCss = ({ view }: CameraRule, targetNumber: number, { length }: readonly CameraRule[]): string => `
-          ${whileTargeted(targetNumber, length)} #camera {
+          ${presentationWhileTargeted(targetNumber, length)} #camera {
             transform: ${formatCameraTransform(view)};
           }
         `;

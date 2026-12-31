@@ -5,18 +5,12 @@ import type { Mermaid } from 'mermaid';
 import type { Browser, Page } from 'puppeteer';
 import { MERMAID_CONFIG } from '../theme';
 
-/** What the page has once Mermaid is loaded into it. */
-interface PageGlobals {
+interface PageWithMermaid {
   readonly mermaid: Mermaid;
 }
 
-/**
- * Draws many flowcharts in one page. mermaid-cli opens a page and loads Mermaid and its plugins for each diagram,
- * which takes minutes for the hundreds of small flowcharts in a code map. The SVGs are the same.
- */
+/** mermaid-cli loads Mermaid again for each diagram, which takes minutes for the hundreds in a code map. */
 export class FlowchartPage {
-  private lastDrawing: Promise<unknown> = Promise.resolve();
-
   private constructor(private readonly page: Page) {}
 
   static async open(browser: Browser): Promise<FlowchartPage> {
@@ -26,27 +20,17 @@ export class FlowchartPage {
     const cliPage = path.join(path.dirname(resolve('@mermaid-js/mermaid-cli')), '..', 'dist', 'index.html');
     await page.goto(pathToFileURL(cliPage).href);
     await page.addScriptTag({ path: path.join(path.dirname(resolve('mermaid')), 'mermaid.min.js') });
-    await page.evaluate(
-      async (config) => {
-        await Promise.all(Array.from(document.fonts, (font) => font.load()));
-        (globalThis as unknown as PageGlobals).mermaid.initialize({ startOnLoad: false, ...config });
-      },
-      // `strict` is already Mermaid's default, but it is what keeps scripts out of the SVG.
-      { ...MERMAID_CONFIG, securityLevel: 'strict' as const }
-    );
+    await page.evaluate(async (config) => {
+      await Promise.all(Array.from(document.fonts, (font) => font.load()));
+      (globalThis as unknown as PageWithMermaid).mermaid.initialize({ startOnLoad: false, ...config });
+    }, MERMAID_CONFIG);
     return new FlowchartPage(page);
   }
 
-  /** One at a time, because Mermaid measures each diagram inside the page. */
+  /** Wait for one drawing before asking for the next: Mermaid measures each diagram inside the page. */
   draw(mermaidSource: string): Promise<string> {
-    const drawing = this.lastDrawing.then(() => this.drawNow(mermaidSource));
-    this.lastDrawing = drawing.catch(() => undefined);
-    return drawing;
-  }
-
-  private drawNow(mermaidSource: string): Promise<string> {
     return this.page.evaluate(async (source) => {
-      const { mermaid } = globalThis as unknown as PageGlobals;
+      const { mermaid } = globalThis as unknown as PageWithMermaid;
       const container = document.querySelector('#container') ?? document.body;
       const { svg } = await mermaid.render('my-svg', source, container);
       container.innerHTML = svg;

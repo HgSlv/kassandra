@@ -15,7 +15,6 @@ import { LinkResolver, NodeLink } from '../linking/link-resolver';
 /** `href="#"` targets nothing, and with no target the camera shows the root view. */
 const ROOT_VIEW_TARGET_ID = '';
 
-/** Wrap node `nodeIndex` of `diagramName` in a link to `targetId`, which opens the diagram titled `targetTitle`. */
 export interface AnchorStep {
   readonly kind: 'anchor';
   readonly diagramName: string;
@@ -60,10 +59,9 @@ export interface PresentationPlan {
   readonly rootCamera: CameraView;
 }
 
-/** By diagram name, for diagrams that show people something else than their name. */
-export type DiagramTitles = ReadonlyMap<string, string>;
+export type TitleByDiagramName = ReadonlyMap<string, string>;
 
-const titleOf = (name: string, titles: DiagramTitles): string => titles.get(name) ?? name;
+const titleOf = (name: string, titleByName: TitleByDiagramName): string => titleByName.get(name) ?? name;
 
 class DepthFirstWalk {
   readonly links: Link[] = [];
@@ -76,7 +74,7 @@ class DepthFirstWalk {
     private readonly rootName: string,
     private readonly catalog: ReadonlyMap<string, Diagram>,
     private readonly resolver: LinkResolver,
-    private readonly titles: DiagramTitles
+    private readonly titleByName: TitleByDiagramName
   ) {}
 
   visitDiagram(diagram: Diagram, world: WorldTransform): void {
@@ -96,7 +94,7 @@ class DepthFirstWalk {
   }
 
   private addAnchor(diagram: Diagram, node: DiagramNode, targetId: string, targetName: string): void {
-    const targetTitle = titleOf(targetName, this.titles);
+    const targetTitle = titleOf(targetName, this.titleByName);
     this.steps.push({ kind: 'anchor', diagramName: diagram.name, nodeIndex: node.index, targetId, targetTitle });
   }
 
@@ -133,7 +131,7 @@ class DepthFirstWalk {
       this.cameraRules.push({
         targetId,
         diagramName: childName,
-        title: titleOf(childName, this.titles),
+        title: titleOf(childName, this.titleByName),
         parentName: parent.name,
         ...frameTarget(child, childWorld, childHasChildren)
       });
@@ -146,7 +144,7 @@ export function planPresentation(
   diagrams: readonly Diagram[],
   rootName: string,
   explicitLinks: ExplicitLinks = new Map(),
-  titles: DiagramTitles = new Map()
+  titleByName: TitleByDiagramName = new Map()
 ): PresentationPlan {
   const catalog = diagramCatalog(diagrams);
   const rootDiagram = catalog.get(rootName);
@@ -154,12 +152,12 @@ export function planPresentation(
     throw new Error(`Root diagram "${rootName}" not found.`);
   }
 
-  const walk = new DepthFirstWalk(rootName, catalog, new LinkResolver(catalog, explicitLinks), titles);
+  const walk = new DepthFirstWalk(rootName, catalog, new LinkResolver(catalog, explicitLinks), titleByName);
   walk.visitDiagram(rootDiagram, rootWorldTransform(rootDiagram));
 
   return {
     rootName,
-    title: titleOf(rootName, titles),
+    title: titleOf(rootName, titleByName),
     links: walk.links,
     steps: walk.steps,
     cameraRules: walk.cameraRules,

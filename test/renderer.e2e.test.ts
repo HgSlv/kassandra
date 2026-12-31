@@ -1,23 +1,21 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { MermaidSession } from '../src/adapters';
-import { repoPuppeteerConfig, skipE2e } from './repo';
+import { repoPuppeteerConfig, skipE2e, withTemporaryDir } from './repo';
 
-const withSession = async (run: (session: MermaidSession, workDir: string) => Promise<void>): Promise<void> => {
-  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-e2e-'));
-  const session = await MermaidSession.open(path.join(workDir, 'out'), {
-    puppeteerConfig: await repoPuppeteerConfig()
+const withSession = (run: (session: MermaidSession, workDir: string) => Promise<void>): Promise<void> =>
+  withTemporaryDir(async (workDir) => {
+    const session = await MermaidSession.open(path.join(workDir, 'out'), {
+      puppeteerConfig: await repoPuppeteerConfig()
+    });
+    try {
+      await run(session, workDir);
+    } finally {
+      await session.close();
+    }
   });
-  try {
-    await run(session, workDir);
-  } finally {
-    await session.close();
-    fs.rmSync(workDir, { recursive: true, force: true });
-  }
-};
 
 describe('MermaidSession end to end (real headless Chrome)', { skip: skipE2e }, () => {
   it('reports a source mermaid cannot parse as a failure and renders the others', () =>

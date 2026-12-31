@@ -1,4 +1,4 @@
-import { clusterBoxes } from './cluster-boxes';
+import { clusterByDependencies } from './cluster-by-dependencies';
 import { Arrow, arrowsWithin, Box, Drawing, MAX_BOXES_PER_DRAWING, redirectArrows } from './drawing';
 
 /** With more folders than this, too little room is left for the files beside them. */
@@ -18,45 +18,58 @@ function shortLabel(box: Box, siblings: readonly Box[]): string {
 }
 
 function mostUsed(boxes: readonly Box[], arrows: readonly Arrow[]): Box {
-  const usesOf = new Map(boxes.map((box) => [box, 0]));
-  for (const { to, weight } of arrows) usesOf.set(to, (usesOf.get(to) ?? 0) + weight);
-  return boxes.reduce((best, box) => ((usesOf.get(box) ?? 0) > (usesOf.get(best) ?? 0) ? box : best));
+  const useCountByBox = new Map<Box, number>();
+  for (const { to, dependencyCount } of arrows) {
+    useCountByBox.set(to, (useCountByBox.get(to) ?? 0) + dependencyCount);
+  }
+  const useCountOf = (box: Box): number => useCountByBox.get(box) ?? 0;
+  return boxes.reduce((best, box) => (useCountOf(box) > useCountOf(best) ? box : best));
 }
 
-/** For boxes that nothing ties together: `add() to get()`. */
-function groupByName(boxes: readonly Box[], maxGroups: number, siblings: readonly Box[]): Group[] {
+function groupIntoNameRanges(boxes: readonly Box[], maxGroups: number): Group[] {
   const groupCount = Math.min(maxGroups, Math.ceil(boxes.length / MAX_BOXES_PER_DRAWING));
   const groupSize = Math.ceil(boxes.length / groupCount);
   return Array.from({ length: Math.ceil(boxes.length / groupSize) }, (_, index) => {
     const members = boxes.slice(index * groupSize, (index + 1) * groupSize);
     const [first, last] = [members[0], members[members.length - 1]];
-    return { label: `${shortLabel(first, siblings)} to ${shortLabel(last, siblings)}`, boxes: members };
+    return { label: `${shortLabel(first, boxes)} to ${shortLabel(last, boxes)}`, boxes: members };
   });
 }
 
 function groupByDependencies(boxes: readonly Box[], arrows: readonly Arrow[], maxGroups: number): Group[] {
-  const inner = arrowsWithin(boxes, arrows);
-  const tied = new Set(inner.flatMap(({ from, to }) => [from, to]));
-  const others = boxes.filter((box) => !tied.has(box));
-  if (tied.size === 0) return groupByName(boxes, maxGroups, boxes);
+  const arrowsBetweenBoxes = arrowsWithin(boxes, arrows);
+  const connected = new Set(arrowsBetweenBoxes.flatMap(({ from, to }) => [from, to]));
+  const unconnected = boxes.filter((box) => !connected.has(box));
+  if (connected.size === 0) return groupIntoNameRanges(boxes, maxGroups);
 
-  const most = others.length > 0 ? maxGroups - 1 : maxGroups;
+  const most = unconnected.length > 0 ? maxGroups - 1 : maxGroups;
   // People look for folders by name, so no more of them disappear into a group than must.
   const fewest = boxes.some(({ isFolder }) => isFolder) ? most : Math.min(2, most);
-  const clusters = clusterBoxes(
-    boxes.filter((box) => tied.has(box)),
-    inner,
+  const clusters = clusterByDependencies(
+    boxes.filter((box) => connected.has(box)),
+    arrowsBetweenBoxes,
     { fewest, most }
   ).map((members) => ({
-    label: `${shortLabel(mostUsed(members, inner), boxes)} +${members.length - 1}`,
+    label: `${shortLabel(mostUsed(members, arrowsBetweenBoxes), boxes)} +${members.length - 1}`,
     boxes: members
   }));
-  return others.length > 0 ? [...clusters, { label: `${others.length} others`, boxes: others }] : clusters;
+  return unconnected.length > 0
+    ? [...clusters, { label: `${unconnected.length} others`, boxes: unconnected }]
+    : clusters;
 }
 
-/** Splits a crowded drawing into groups that open into drawings of their own, until none is crowded. */
+function drawGroup({ label, boxes }: Group, arrows: readonly Arrow[]): Box {
+  if (boxes.length === 1) return boxes[0];
+  return {
+    label,
+    isFolder: false,
+    opens: drawInGroups({ title: label, boxes, arrows: arrowsWithin(boxes, arrows) })
+  };
+}
+
 export function drawInGroups({ title, boxes, arrows }: Drawing): Drawing {
-  if (boxes.length <= MAX_BOXES_PER_DRAWING) return { title, boxes, arrows };
+  const isCrowded = boxes.length > MAX_BOXES_PER_DRAWING;
+  if (!isCrowded) return { title, boxes, arrows };
 
   const folders = boxes.filter(({ isFolder }) => isFolder);
   const ungrouped = folders.length <= MAX_FOLDERS_LEFT_UNGROUPED ? folders : [];
@@ -66,25 +79,14 @@ export function drawInGroups({ title, boxes, arrows }: Drawing): Drawing {
     MAX_BOXES_PER_DRAWING - ungrouped.length
   );
 
-  const standInFor = new Map(ungrouped.map((box) => [box, box]));
+  const shownBoxFor = new Map(ungrouped.map((box) => [box, box]));
   for (const group of groups) {
-    const standIn: Box =
-      group.boxes.length === 1
-        ? group.boxes[0]
-        : {
-            label: group.label,
-            isFolder: false,
-            opens: drawInGroups({
-              title: group.label,
-              boxes: group.boxes,
-              arrows: arrowsWithin(group.boxes, arrows)
-            })
-          };
-    group.boxes.forEach((box) => standInFor.set(box, standIn));
+    const groupBox = drawGroup(group, arrows);
+    group.boxes.forEach((box) => shownBoxFor.set(box, groupBox));
   }
   return {
     title,
-    boxes: [...new Set(standInFor.values())],
-    arrows: redirectArrows(arrows, (box) => standInFor.get(box))
+    boxes: [...new Set(shownBoxFor.values())],
+    arrows: redirectArrows(arrows, (box) => shownBoxFor.get(box))
   };
 }

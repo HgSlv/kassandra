@@ -1,5 +1,6 @@
 import * as os from 'os';
 import * as path from 'path';
+import { Flags } from '@oclif/core';
 import * as fs from 'fs-extra';
 import { PresentationBuilder } from '../application';
 import {
@@ -11,6 +12,11 @@ import {
 } from '../adapters';
 import { DiagramSource, LinkManifestSource } from '../ports';
 
+export const puppeteerConfigFlag = Flags.string({
+  char: 'p',
+  description: 'Puppeteer launch options JSON, e.g. {"args":["--no-sandbox"]}'
+});
+
 export interface SvgBuild {
   readonly source: DiagramSource;
   readonly linkManifest: LinkManifestSource;
@@ -21,7 +27,6 @@ export interface SvgBuild {
   readonly logWarning: (line: string) => void;
 }
 
-/** Renders in a headless browser of its own, which is closed again whatever happens. */
 export async function buildSvg(build: SvgBuild): Promise<void> {
   const { source, linkManifest, rootName, outputPath, log, logWarning } = build;
   const puppeteerConfig = await readPuppeteerConfig(build.puppeteerConfigPath);

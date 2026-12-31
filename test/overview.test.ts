@@ -147,6 +147,20 @@ describe('BuildPresentation with unlinked diagrams', () => {
     assert.deepEqual(warnings, ['2 diagrams are not linked from "main"; they are reachable from a generated overview']);
   });
 
+  it('keeps showing titles instead of names behind an overview', async () => {
+    const { plan } = await build(
+      { main: ['a-2'], 'a-2': [], orphan: [] },
+      { titleByName: { main: 'My App', 'a-2': 'a' } }
+    );
+
+    assert.equal(plan.rootName, 'kassandra-overview');
+    assert.equal(plan.title, 'My App');
+    assert.deepEqual(
+      plan.cameraRules.map((rule) => rule.title),
+      ['a', 'My App', 'orphan']
+    );
+  });
+
   it('shows a card only for the entry point of orphans that link to each other', async () => {
     const { plan, overviewCalls } = await build({
       main: ['a'],

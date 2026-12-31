@@ -1,4 +1,5 @@
 import type { Edge, Node } from '@colbymchenry/codegraph';
+import { CodePath } from '../../domain';
 
 const TYPE_KINDS: ReadonlySet<Node['kind']> = new Set([
   'class',
@@ -24,42 +25,40 @@ const nameOf = (node: Node): string => `${node.name}${isFunction(node) ? '()' : 
 
 /** Go lists a method under both its file and its type, so the type wins. */
 function readParents(nodeById: ReadonlyMap<string, Node>, edges: readonly Edge[]): Map<Node, Node> {
-  const parents = new Map<Node, Node>();
+  const parentByChild = new Map<Node, Node>();
   for (const { kind, source, target } of edges) {
     const [parent, child] = [nodeById.get(source), nodeById.get(target)];
     if (kind !== 'contains' || !parent || !child || parent.filePath !== child.filePath) continue;
-    if (!parents.has(child) || isType(parent)) parents.set(child, parent);
+    if (!parentByChild.has(child) || isType(parent)) parentByChild.set(child, parent);
   }
-  return parents;
+  return parentByChild;
 }
 
 interface Place {
-  readonly path: string;
-  /** What lies inside a function belongs to that function. */
-  readonly isClosed: boolean;
+  readonly path: CodePath;
+  readonly hidesContents: boolean;
 }
 
 function placeIn(parent: Place, node: Node): Place {
-  if (parent.isClosed) return parent;
-  if (isNameless(node)) return { path: parent.path, isClosed: true };
+  if (parent.hidesContents) return parent;
+  if (isNameless(node)) return { path: parent.path, hidesContents: true };
   if (isType(node) || isFunction(node)) {
-    return { path: `${parent.path}/${nameOf(node)}`, isClosed: isFunction(node) };
+    return { path: `${parent.path}/${nameOf(node)}`, hidesContents: isFunction(node) };
   }
   return parent;
 }
 
-/** Where each node is drawn, as `cart.ts/Cart/total()`. */
-export function readSymbolPaths(nodeById: ReadonlyMap<string, Node>, edges: readonly Edge[]): Map<Node, string> {
-  const parents = readParents(nodeById, edges);
-  const places = new Map<Node, Place>();
+export function readSymbolPaths(nodeById: ReadonlyMap<string, Node>, edges: readonly Edge[]): Map<Node, CodePath> {
+  const parentByChild = readParents(nodeById, edges);
+  const placeByNode = new Map<Node, Place>();
   const placeOf = (node: Node): Place => {
-    const known = places.get(node);
+    const known = placeByNode.get(node);
     if (known) return known;
-    const file: Place = { path: node.filePath, isClosed: false };
-    places.set(node, file);
-    const parent = parents.get(node);
+    const file: Place = { path: node.filePath, hidesContents: false };
+    placeByNode.set(node, file);
+    const parent = parentByChild.get(node);
     const place = placeIn(parent ? placeOf(parent) : file, node);
-    places.set(node, place);
+    placeByNode.set(node, place);
     return place;
   };
   return new Map([...nodeById.values()].map((node) => [node, placeOf(node).path]));
