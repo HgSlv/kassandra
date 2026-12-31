@@ -7,7 +7,7 @@
 <link rel="preload" href="fonts/alegreya-700.woff2" as="font" type="font/woff2" crossorigin>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kassandra: put one Mermaid diagram inside another</title>
-<meta name="description" content="Name a Mermaid file after a box, and that box opens to show the file's diagram. One SVG, no new language.">
+<meta name="description" content="Turn Mermaid files, or a folder of code, into one SVG you can zoom into.">
 <style>
 @font-face{font-family:Alegreya;font-weight:700;font-display:swap;src:url(fonts/alegreya-700.woff2) format("woff2")}
 :root{--glaze:#17120f;--page:#fbf8f2;--soft:#5c4d40;--clay:#d9804a;--red:#9a3b2a;--crack:#ddd2c3;
@@ -41,7 +41,8 @@ nav a:hover{text-decoration:underline;text-decoration-color:var(--clay);text-dec
 .files li>a:not(.full):is(:hover,:focus),.files li>a:not(.full):is(:hover,:focus) span{background:var(--blue);color:#fff}
 .files a.full{display:inline-block;font:15px/1.4 var(--sans);color:var(--blue);text-decoration:underline}
 .files p+ul+.full{margin-top:10px}
-.projects .head{margin-bottom:32px}
+.projects .head,.map .head{margin-bottom:32px}
+.map{background:var(--beige)}
 .projects .files ul{font-family:var(--sans)}
 .projects .files li>a:first-child{font:700 20px/1.25 var(--serif);padding-block:12px 4px}
 .projects .files li>a:first-child:is(:hover,:focus){padding-bottom:4px}
@@ -66,6 +67,8 @@ nav a:hover{text-decoration:underline;text-decoration-color:var(--clay);text-dec
 .install :focus-visible{outline-color:var(--page)}
 .install code{white-space:nowrap}
 .install .cmd+p{margin-top:20px}
+.install details{max-width:40em;margin-top:8px}
+.install summary{padding-block:10px;cursor:pointer}
 
 .intro{padding-block:6px 24px}
 .intro p{max-width:44em;text-wrap:balance;color:var(--soft);margin-top:12px}
@@ -90,7 +93,7 @@ nav a:hover{text-decoration:underline;text-decoration-color:var(--clay);text-dec
   .frieze{margin:0;display:block}
   .hero{margin-bottom:36px}
   .met{height:min(80vw,50svh);min-height:0;margin:0;box-shadow:none;border-bottom:8px solid var(--clay)}
-  .projects .met{border-top:8px solid var(--clay)}
+  .projects .met,.map .met{border-top:8px solid var(--clay)}
   .met iframe{border-width:2px 0}
   .hero .met{margin-top:36px;border-top:8px solid var(--clay)}
   .hero .met::before{left:0;right:0;bottom:calc(100% + 8px)}
@@ -127,7 +130,7 @@ footer :focus-visible{outline-color:var(--page)}
 </head>
 <body>
 <header class="wrap"><a class="name" href="#top" id="top"><svg  width="40" height="25" viewBox="0 0 64 40" aria-hidden="true"><path d="M5 12Q31 -5 59 10M6 24L1 23M58 24q4 1 4 7" fill="none" stroke="#17120f" stroke-width="3" stroke-linecap="round"/><path d="M6 24Q32 6 58 24Q32 42 6 24Z" fill="#fff" stroke="#17120f" stroke-width="2"/><circle cx="32" cy="24" r="11" fill="#17120f"/><circle cx="32" cy="24" r="7" fill="#d9804a"/><circle cx="32" cy="24" r="3" fill="#17120f"/></svg>Kassandra</a>
-<nav aria-label="Main"><a class="opt" href="#files">The files</a><a href="#projects">Real projects</a><a href="#install">Install</a><a href="https://github.com/HgSlv/kassandra">GitHub</a></nav></header>
+<nav aria-label="Main"><a class="opt" href="#files">The files</a><a href="#projects">Real projects</a><a class="opt" href="#map">Code map</a><a href="#install">Install</a><a href="https://github.com/HgSlv/kassandra">GitHub</a></nav></header>
 <main>
 <div class="wrap intro"><h1>Put one Mermaid diagram inside another</h1>
 <p>Keep writing plain Mermaid. Name a file after a box, and that box opens to show the file’s diagram. Kassandra builds them into one SVG you can open in a browser.</p></div>
@@ -175,7 +178,7 @@ footer :focus-visible{outline-color:var(--page)}
 <div id="src-warehouse"><h3>warehouse.mmd</h3><pre tabindex="0">flowchart LR
   Pick --&gt; Pack --&gt; Label --&gt; Ship</pre></div>
 </div>
-<pre class="cmd" tabindex="0">./bin/run.js build ./shop -o shop.svg -r shop</pre>
+<pre class="cmd" tabindex="0">kassandra build ./shop -o shop.svg -r shop</pre>
 </section>
 <section class="projects" id="projects"><div class="wrap head"><h2>Diagrams from real projects</h2>
 <p>These teams wrote their diagrams for their own docs. The files are unchanged. Use the back arrow to reach the menu Kassandra made from them.</p></div>
@@ -186,19 +189,36 @@ footer :focus-visible{outline-color:var(--page)}
 <li><a target="real" href="real/microsoft__semantic-kernel/presentation.svg#diagram-agent-design">Semantic Kernel<span>AI toolkit, 22 diagrams</span></a><a class="full" href="real/microsoft__semantic-kernel/presentation.svg" aria-label="Open Semantic Kernel full screen">Full screen</a></li>
 <li><a target="real" href="real/apache__arrow-adbc/presentation.svg#diagram-adbcquadrants">Apache Arrow ADBC<span>Database access, 6 diagrams</span></a><a class="full" href="real/apache__arrow-adbc/presentation.svg" aria-label="Open Apache Arrow ADBC full screen">Full screen</a></li>
 </ul></div></div></div></section>
+<section class="map" id="map"><div class="wrap head"><h2>Or map a folder of code</h2>
+<p>No diagrams to write: Kassandra reads a folder in a git repository and draws it, with an arrow from each part to the ones it uses. This is its map of its own code.</p></div>
+<div class="frieze">
+<div class="met"><iframe name="map" src="map.svg" title="Demo: Kassandra’s own code as a zoomable map" loading="lazy"></iframe></div>
+<div class="side"><div class="files"><p>Click a folder, or pick one.</p>
+<ul><li><a target="map" href="map.svg#">src</a>
+<ul><li><a target="map" href="map.svg#diagram-adapters">adapters</a></li>
+<li><a target="map" href="map.svg#diagram-application">application</a></li>
+<li><a target="map" href="map.svg#diagram-domain">domain</a></li>
+<li><a target="map" href="map.svg#diagram-entrypoints">entrypoints</a></li>
+<li><a target="map" href="map.svg#diagram-ports">ports</a></li></ul></li></ul>
+<a class="full" href="map.svg">Open full screen</a></div></div></div>
+<div class="wrap"><pre class="cmd" tabindex="0">kassandra map ./src</pre></div></section>
 <section class="wrap install" id="install"><h2>Make your own</h2>
-<p>You need Node.js 22.13 or newer. Put your <code>.mmd</code> files in a folder and name the first one <code>main.mmd</code>.</p>
-<pre class="cmd" tabindex="0">git clone https://github.com/HgSlv/kassandra.git
-cd kassandra
-npm install
-npm run build
-./bin/run.js build ./my-diagrams -o my.svg -r main</pre>
-<p>If Chrome cannot start its sandbox, as on recent Ubuntu, add <code>-p puppeteer-config.json</code> to the last command. That runs Chrome without the sandbox.</p>
-<p>The SVG it builds has no JavaScript and needs no server. Tested in Chrome.</p></section>
+<p>You need Node.js 22.13 or newer and about 1.5 GB of disk, mostly for the copy of Chrome and the code reader that come with it. On Linux, install <code>unzip</code> first.</p>
+<pre class="cmd" tabindex="0">npm install -g --allow-scripts=puppeteer kassandra
+
+# your diagrams, starting at main.mmd
+kassandra build ./my-diagrams -o my.svg
+
+# your code, in a git repository
+kassandra map ./src</pre>
+<p>Each command writes one SVG that has no JavaScript and needs no server. Tested in Chrome.</p>
+<details><summary>Chrome says “No usable sandbox”</summary>
+<p>Some Linux systems, including recent Ubuntu, do this. Create this file, then add <code>-p puppeteer-config.json</code> to either command. It turns off one of Chrome’s protections, so use it only on files you trust.</p>
+<pre class="cmd" tabindex="0">echo '{ "args": ["--no-sandbox"] }' &gt; puppeteer-config.json</pre></details></section>
 </main>
 <footer><div class="wrap ends">
 <div class="sign"><p class="mark"><svg  width="64" height="40" viewBox="0 0 64 40" aria-hidden="true"><path d="M5 12Q31 -5 59 10M6 24L1 23M58 24q4 1 4 7" fill="none" stroke="#fbf8f2" stroke-width="3" stroke-linecap="round"/><path d="M6 24Q32 6 58 24Q32 42 6 24Z" fill="#fff" stroke="#17120f" stroke-width="2"/><circle cx="32" cy="24" r="11" fill="#17120f"/><circle cx="32" cy="24" r="7" fill="#d9804a"/><circle cx="32" cy="24" r="3" fill="#17120f"/></svg>Kassandra</p><p>Named after Kassandra, who saw what was coming and was not believed.</p></div>
-<nav aria-label="On this page"><h2>On this page</h2><a href="#top">The shop demo</a><a href="#files">The files</a><a href="#projects">Real projects</a><a href="#install">Install</a></nav>
+<nav aria-label="On this page"><h2>On this page</h2><a href="#top">The shop demo</a><a href="#files">The files</a><a href="#projects">Real projects</a><a href="#map">Code map</a><a href="#install">Install</a></nav>
 <nav aria-label="On GitHub"><h2>On GitHub</h2><a href="https://github.com/HgSlv/kassandra">Source code</a><a href="https://github.com/HgSlv/kassandra#linking-diagrams">How linking works</a><a href="https://github.com/HgSlv/kassandra/issues">Report a problem</a><a href="https://github.com/HgSlv/kassandra/blob/main/LICENSE">MIT license</a></nav>
 </div><div class="wrap credits">
 <p>Project diagrams keep their own licenses: <a href="https://github.com/openebs/mayastor">Mayastor</a> and <a href="https://github.com/apache/arrow-adbc">Arrow ADBC</a> Apache 2.0, <a href="https://github.com/microsoft/semantic-kernel">Semantic Kernel</a> MIT.</p>

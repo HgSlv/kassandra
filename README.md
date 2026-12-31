@@ -1,46 +1,32 @@
 # Kassandra
 
-A Pure CSS, infinite-zoom presentation generator powered by Mermaid.js.
-
-Kassandra takes a collection of Mermaid diagrams and compiles them into a **single, portable SVG file**. It uses a zero-JavaScript CSS camera engine (`:target` and `:has()`) to create a Prezi-style zooming presentation.
-
-## Example
-
-Click the `auth` node to zoom into the `auth` diagram:
-
-![Kassandra example: main diagram with a zoomable auth node](examples/test-diagrams.svg)
-
-A C4 example: click `Internet Banking System`, then its `Internet Banking` boundary. The diagrams are Mermaid's own Internet Banking C4 examples, credited in [test-diagrams-c4/NOTICE.md](test-diagrams-c4/NOTICE.md).
-
-![Kassandra C4 example: system context with zoomable containers](examples/c4-banking.svg)
-
-Open the files directly to compare: [test-diagrams.svg](examples/test-diagrams.svg), [c4-banking.svg](examples/c4-banking.svg).
-
-More diagrams from real open-source projects are in [examples/real-world](examples/real-world/README.md). Those folders keep their own licenses and are not covered by Kassandra's MIT license.
-
-Regenerate them after a change:
+Turn a folder of Mermaid diagrams, or a folder of code, into one SVG you can zoom into. It opens in a browser and has no JavaScript.
 
 ```bash
-npm run build
-./bin/run.js build ./test-diagrams -o examples/test-diagrams.svg -r main -p puppeteer-config.json
-./bin/run.js build ./test-diagrams-c4 -o examples/c4-banking.svg -r system-context -p puppeteer-config.json
-./bin/run.js build ./site/shop -o site/shop.svg -r shop -p puppeteer-config.json
+npm install -g --allow-scripts=puppeteer kassandra
+kassandra build ./diagrams -o diagrams.svg   # a box opens the .mmd file named after it
+kassandra map ./src                          # writes src.svg, a map of your code
 ```
 
-## Features
+**Diagrams.** An online shop in six Mermaid files. [Open it](https://hgslv.github.io/kassandra/shop.svg) and click `Checkout`.
 
-- **Zero JavaScript**: The final presentation is a single `.svg` file powered entirely by CSS transforms and pseudo-classes.
-- **Fractal Zoom**: Nest diagrams infinitely. Clicking a node zooms the camera seamlessly into the child diagram.
-- **Mermaid Native**: Write your presentations as code using standard Mermaid syntax.
-- **Highly Portable**: Embed the SVG anywhere—no external dependencies or runtimes required to view.
+[![An online shop as zoomable Mermaid diagrams](site/shop.svg)](https://hgslv.github.io/kassandra/shop.svg)
+
+**Code.** Kassandra's map of its own code. [Open it](https://hgslv.github.io/kassandra/map.svg) and click `domain`.
+
+[![Kassandra's own code as a zoomable map](docs/architecture.svg)](https://hgslv.github.io/kassandra/map.svg)
+
+There is more on [the website](https://hgslv.github.io/kassandra/).
 
 ## Installation
 
-You need [Node.js](https://nodejs.org) 22.13 or newer. The install also downloads its own copy of Chrome, which draws the diagrams while you build (on Linux that needs `unzip`), and [CodeGraph](https://github.com/colbymchenry/codegraph), about 300 MB, which reads code for `kassandra map`.
+You need [Node.js](https://nodejs.org) 22.13 or newer and about 1.5 GB of disk. Most of that is a copy of Chrome, which draws the diagrams while you build (on Linux it needs `unzip`), and [CodeGraph](https://github.com/colbymchenry/codegraph), which reads code for `kassandra map`.
 
 ```bash
-npm install -g kassandra
+npm install -g --allow-scripts=puppeteer kassandra
 ```
+
+From version 12, npm only downloads Chrome if you pass `--allow-scripts=puppeteer`. Without it, Kassandra stops with "Could not find chrome-headless-shell"; run the command above again to fix that.
 
 ## Quick start
 
@@ -101,12 +87,10 @@ git clone https://github.com/HgSlv/kassandra.git
 cd kassandra
 npm install
 npm run build
-./bin/run.js build ./test-diagrams -o final.svg -r main
+./bin/run.js build ./test-diagrams -o out.svg -r main
 ```
 
-This builds the diagrams in `./test-diagrams` into `final.svg`. If Chrome cannot start its sandbox, add `-p puppeteer-config.json`; the file is already in the repository. Run `npm link` to use your copy as the `kassandra` command.
-
-To see it embedded in a web page, run `npx --yes serve -l 3000 .` and open `http://localhost:3000/`.
+This builds the diagrams in `./test-diagrams` into `out.svg`. If Chrome cannot start its sandbox, add `-p puppeteer-config.json`; the file is already in the repository. Run `npm link` to use your copy as the `kassandra` command.
 
 ## Linking diagrams
 
@@ -182,9 +166,24 @@ npm run dev
 
 This builds the `test-diagrams` presentation, serves it at `http://localhost:3000/` and watches the `.mmd` files. On every save it re-renders only the diagrams that changed (in one warm headless Chrome) and live-reloads the browser at the current zoom position; a failed build shows a red banner and keeps the last good presentation. Edits under `src/` restart it.
 
-The script passes `-p puppeteer-config.json` (Chrome without its sandbox, for restricted Linux hosts). To use another input directory, port or output file, run the entry directly, e.g. `npx tsx watch src/entrypoints/dev-server/main.ts ./my-diagrams -r main --port 3001 -o final.svg`.
+The script passes `-p puppeteer-config.json` (Chrome without its sandbox, for restricted Linux hosts). To use another input directory, port or output file, run the entry directly, e.g. `npx tsx watch src/entrypoints/dev-server/main.ts ./my-diagrams -r main --port 3001 -o out.svg`.
 
-## Kassandra on itself
+### Examples
+
+- [test-diagrams.svg](examples/test-diagrams.svg) is built from `test-diagrams`.
+- [c4-banking.svg](examples/c4-banking.svg) is built from Mermaid's own Internet Banking C4 examples, credited in [test-diagrams-c4/NOTICE.md](test-diagrams-c4/NOTICE.md).
+- [examples/real-world](examples/real-world/README.md) has diagrams from open-source projects. Those folders keep their own licenses and are not covered by Kassandra's MIT license.
+
+Build them again after a change:
+
+```bash
+npm run build
+./bin/run.js build ./test-diagrams -o examples/test-diagrams.svg -r main -p puppeteer-config.json
+./bin/run.js build ./test-diagrams-c4 -o examples/c4-banking.svg -r system-context -p puppeteer-config.json
+./bin/run.js build ./site/shop -o site/shop.svg -r shop -p puppeteer-config.json
+```
+
+### Kassandra on itself
 
 [docs/architecture.svg](docs/architecture.svg) is Kassandra's map of its own `src/`. `npm run map` draws it again, and `npm run check` runs that too.
 
