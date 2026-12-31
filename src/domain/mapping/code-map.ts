@@ -2,7 +2,7 @@ import { escapeQuotedLabel } from '../linking/escape-label';
 import { ManifestLink } from '../linking/link-manifest';
 import { normalizeName } from '../linking/link-resolver';
 import { CodeGraph } from './code-graph';
-import { drawFolders } from './draw-folders';
+import { drawCode } from './draw-code';
 import { Drawing } from './drawing';
 
 export interface MapDiagram {
@@ -11,7 +11,7 @@ export interface MapDiagram {
   readonly mermaidSource: string;
 }
 
-/** One diagram per folder and per group; a box that opens links to its diagram. */
+/** One diagram per folder, group, and file or class that opens; a box that opens links to its diagram. */
 export interface CodeMap {
   readonly rootName: string;
   readonly diagrams: readonly MapDiagram[];
@@ -49,7 +49,7 @@ function toMermaid({ boxes, arrows }: Drawing): string {
 }
 
 export function mapCode(graph: CodeGraph, title: string): CodeMap {
-  const root = drawFolders(graph, title);
+  const root = drawCode(graph, title);
   const nameByDrawing = nameDrawings(listDrawings(root));
   const linksFrom = ({ boxes }: Drawing, name: string): ManifestLink[] =>
     boxes.flatMap(({ label, opens }) => {

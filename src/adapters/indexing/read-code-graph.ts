@@ -6,6 +6,7 @@ import type { CodeGraph as CodeGraphIndex, Edge, Node } from '@colbymchenry/code
 import * as fs from 'fs-extra';
 import { CodeDependency, CodeGraph } from '../../domain';
 import { copyGitFiles } from './copy-git-files';
+import { readSymbolPaths } from './read-symbols';
 
 /** CodeGraph skips these as build output, but git listed the files, so they are source. */
 const KEEP_COMMITTED_FOLDERS = ['!out/', '!build/', '!dist/', '!target/', ''].join('\n');
@@ -26,24 +27,40 @@ const isBarrel = (file: string, nodes: readonly Node[]): boolean =>
 /** Below this, CodeGraph went by the called name, so `source.load()` could be any class with a `load`. */
 const SURE_CALL_CONFIDENCE = 0.8;
 
+/** Inside one file a name says more: there `this.build()` nearly always is the `build` that CodeGraph found. */
+const SURE_CALL_CONFIDENCE_IN_FILE = 0.7;
+
+const confidenceOf = ({ metadata }: Edge): number =>
+  typeof metadata?.confidence === 'number' ? metadata.confidence : 1;
+
 /** CodeGraph is sure of a name that occurs once, but `this.build()` need not be the only class with a `build`. */
-function isMatchedByNameAlone({ kind, metadata }: Edge, target: Node): boolean {
-  if (kind !== 'calls') return false;
-  const confidence = typeof metadata?.confidence === 'number' ? metadata.confidence : 1;
-  return confidence < SURE_CALL_CONFIDENCE || (metadata?.resolvedBy === 'exact-match' && target.kind === 'method');
+function isMatchedByNameAlone(edge: Edge, source: Node, target: Node): boolean {
+  if (edge.kind !== 'calls') return false;
+  if (source.filePath === target.filePath) return confidenceOf(edge) < SURE_CALL_CONFIDENCE_IN_FILE;
+  return (
+    confidenceOf(edge) < SURE_CALL_CONFIDENCE ||
+    (edge.metadata?.resolvedBy === 'exact-match' && target.kind === 'method')
+  );
 }
 
 /** `heuristic` edges point from an interface to its implementations, and from code to its tests. */
-const isGuess = (edge: Edge, target: Node): boolean =>
-  edge.provenance === 'heuristic' || isMatchedByNameAlone(edge, target);
+const isGuess = (edge: Edge, source: Node, target: Node): boolean =>
+  edge.provenance === 'heuristic' || isMatchedByNameAlone(edge, source, target);
 
-function readDependencies(index: CodeGraphIndex, nodes: readonly Node[]): CodeDependency[] {
-  const nodeById = new Map(nodes.map((node) => [node.id, node]));
+/** Between files, an arrow says which file uses which; inside one, which function or class does. */
+function readDependencies(
+  edges: readonly Edge[],
+  nodeById: ReadonlyMap<string, Node>,
+  paths: ReadonlyMap<Node, string>
+): CodeDependency[] {
   const dependencies = new Map<string, CodeDependency>();
-  for (const edge of index.getOutgoingEdgesFrom([...nodeById.keys()])) {
+  for (const edge of edges) {
     const [from, to] = [nodeById.get(edge.source), nodeById.get(edge.target)];
-    if (!from || !to || from.filePath === to.filePath || edge.kind === 'contains' || isGuess(edge, to)) continue;
-    dependencies.set(`${from.filePath}\0${to.filePath}`, { source: from.filePath, target: to.filePath });
+    if (!from || !to || edge.kind === 'contains' || isGuess(edge, from, to)) continue;
+    const isInOneFile = from.filePath === to.filePath;
+    const pathOf = (node: Node): string => (isInOneFile && paths.get(node)) || node.filePath;
+    const [source, target] = [pathOf(from), pathOf(to)];
+    if (source !== target) dependencies.set(`${source}\0${target}`, { source, target });
   }
   return [...dependencies.values()];
 }
@@ -52,21 +69,25 @@ function readIndex(index: CodeGraphIndex): CodeGraph {
   const readFiles = index.getFiles().map(({ path: file }) => ({ file, nodes: index.getNodesInFile(file) }));
   // CodeGraph lists some settings files, such as GitHub workflows, without finding anything in them.
   const codeFiles = readFiles.filter(({ nodes }) => nodes.length > 0);
+  const files = codeFiles.map(({ file }) => file).sort();
+  const nodeById = new Map(codeFiles.flatMap(({ nodes }) => nodes.map((node) => [node.id, node])));
+  const edges = index.getOutgoingEdgesFrom([...nodeById.keys()]);
+  const symbolPaths = readSymbolPaths(nodeById, edges);
+  const fileNames = new Set(files);
   return {
-    files: codeFiles.map(({ file }) => file).sort(),
-    dependencies: readDependencies(
-      index,
-      codeFiles.flatMap(({ nodes }) => nodes)
-    ),
+    files,
+    symbols: [...new Set(symbolPaths.values())].filter((symbol) => !fileNames.has(symbol)),
+    dependencies: readDependencies(edges, nodeById, symbolPaths),
     barrels: new Set(codeFiles.filter(({ file, nodes }) => isBarrel(file, nodes)).map(({ file }) => file))
   };
 }
 
-function withinFolder({ files, dependencies, barrels }: CodeGraph, folder: string): CodeGraph {
-  const isInside = (file: string): boolean => file.startsWith(folder);
-  const relative = (file: string): string => file.slice(folder.length);
+function withinFolder({ files, symbols, dependencies, barrels }: CodeGraph, folder: string): CodeGraph {
+  const isInside = (path: string): boolean => path.startsWith(folder);
+  const relative = (path: string): string => path.slice(folder.length);
   return {
     files: files.filter(isInside).map(relative),
+    symbols: symbols.filter(isInside).map(relative),
     dependencies: dependencies
       .filter(({ source, target }) => isInside(source) && isInside(target))
       .map(({ source, target }) => ({ source: relative(source), target: relative(target) })),

@@ -4,8 +4,11 @@ import { errorMessage, readCodeGraph } from '../../adapters';
 import { mapCode } from '../../domain';
 import { buildSvg } from '../build-svg';
 
+/** Chrome opens a map of 250 diagrams in 3 seconds, and one of 700 in more than 40. */
+const MOST_DIAGRAMS_QUICK_TO_OPEN = 300;
+
 export default class MapCode extends Command {
-  static description = 'Draw the code in a folder as a single interactive SVG, one diagram per folder';
+  static description = 'Draw the code in a folder as a single interactive SVG, from folders down to functions';
 
   static args = {
     folder: Args.string({
@@ -42,6 +45,11 @@ export default class MapCode extends Command {
         log: (line) => this.log(line),
         logWarning: (line) => this.logToStderr(line)
       });
+      if (diagrams.length > MOST_DIAGRAMS_QUICK_TO_OPEN) {
+        this.logToStderr(
+          `Warning: ${diagrams.length} diagrams can take a browser a long time to open. Map a smaller folder for a quicker one.`
+        );
+      }
     } catch (error) {
       this.error(`Map failed: ${errorMessage(error)}`);
     }

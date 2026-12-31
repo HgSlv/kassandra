@@ -80,7 +80,7 @@ Then add `-p puppeteer-config.json` to the command. This turns off one of Chrome
 
 ## Map your code
 
-`kassandra map` draws the code in a folder: one diagram per folder, with a box for each file or folder in it and an arrow from each one to the ones it uses. Click a folder to zoom into it.
+`kassandra map` draws the code in a folder: one diagram per folder, with a box for each file or folder in it and an arrow from each one to the ones it uses. Click a folder to zoom into it, a file to see its functions and classes, and a class to see its methods. A file or class with only one thing inside does not open.
 
 ```bash
 kassandra map ./src
@@ -90,7 +90,9 @@ That writes `src.svg` in the current directory; `-o` picks another file, and `-p
 
 A diagram never has more than 7 boxes, because people can only hold a few things in mind at a time. In a fuller folder, files that depend on each other share a box that you click to open, such as `cart +3`: the most used file and three others. Files with no arrows between them go in a box like `7 others`.
 
-The code is read by [CodeGraph](https://github.com/colbymchenry/codegraph), which knows about 40 languages, from a temporary copy that is deleted afterwards. Nothing is added to your repository, and CodeGraph's telemetry is always off.
+The code is read by [CodeGraph](https://github.com/colbymchenry/codegraph), which knows about 40 languages, from a temporary copy that is deleted afterwards. Nothing is added to your repository, and CodeGraph's telemetry is always off. Arrows that CodeGraph only guesses at are left out, so a few real ones can be missing.
+
+Very large maps are slow to open: 250 diagrams take Chrome about 3 seconds, and 700 more than 40. `map` warns you above 300; map a smaller folder instead.
 
 ## Building from source
 

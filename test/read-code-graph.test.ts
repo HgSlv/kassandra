@@ -28,6 +28,9 @@ const withRepo = (files: Record<string, string>, run: (dir: string) => Promise<v
 const arrowsOf = ({ dependencies }: Awaited<ReturnType<typeof readCodeGraph>>): string[] =>
   dependencies.map(({ source, target }) => `${source} -> ${target}`).sort();
 
+const arrowsBetweenFiles = (graph: Awaited<ReturnType<typeof readCodeGraph>>): string[] =>
+  arrowsOf(graph).filter((arrow) => !arrow.includes('()'));
+
 describe('readCodeGraph', () => {
   it('reads the files of a subfolder, with committed out and build folders, and leaves the repository as it was', () =>
     withRepo(
@@ -80,10 +83,80 @@ describe('readCodeGraph', () => {
         'live.ts': 'export class Live {\n  build() {\n    return 1;\n  }\n}\n'
       },
       async (dir) => {
-        assert.deepEqual(arrowsOf(await readCodeGraph(dir)), [
+        assert.deepEqual(arrowsBetweenFiles(await readCodeGraph(dir)), [
           'ports/index.ts -> ports/source.ts',
           'use-case.ts -> ports/index.ts',
           'use-case.ts -> ports/source.ts'
+        ]);
+      }
+    ));
+
+  it('reads the functions and classes in a file and which of them use each other', () =>
+    withRepo(
+      {
+        'cart.ts': `
+          export const LIMIT = 3;
+          export type Id = string;
+          export function map(x: number) { return x; }
+          export const total = (items: number[]) => {
+            const add = () => 1;
+            return items.map((i) => i + add());
+          };
+          export class Cart {
+            add() { return this.check(); }
+            check() { return map(2); }
+          }`
+      },
+      async (dir) => {
+        const graph = await readCodeGraph(dir);
+        assert.deepEqual([...graph.symbols].sort(), [
+          'cart.ts/Cart',
+          'cart.ts/Cart/add()',
+          'cart.ts/Cart/check()',
+          'cart.ts/map()',
+          'cart.ts/total()'
+        ]);
+        assert.deepEqual(arrowsOf(graph), [
+          'cart.ts/Cart/add() -> cart.ts/Cart/check()',
+          'cart.ts/Cart/check() -> cart.ts/map()'
+        ]);
+      }
+    ));
+
+  it('sees through a Java package, counts overloads once and leaves nameless classes to their function', () =>
+    withRepo(
+      {
+        'Shop.java': `
+          package shop;
+          public class Shop {
+            interface Clock { long now(); }
+            Clock clock = new Clock() { public long now() { return 1; } };
+            void sell() { sell(1); }
+            void sell(int n) { new Runnable() { public void run() { pay(); } }.run(); }
+            void pay() {}
+          }`
+      },
+      async (dir) => {
+        const graph = await readCodeGraph(dir);
+        assert.deepEqual([...graph.symbols].sort(), [
+          'Shop.java/Shop',
+          'Shop.java/Shop/Clock',
+          'Shop.java/Shop/Clock/now()',
+          'Shop.java/Shop/pay()',
+          'Shop.java/Shop/sell()'
+        ]);
+        assert.ok(arrowsOf(graph).includes('Shop.java/Shop/sell() -> Shop.java/Shop/pay()'));
+      }
+    ));
+
+  it('keeps a slash in a name from splitting its path', () =>
+    withRepo(
+      { 'v.cpp': 'struct V { V operator/(int n) { return *this; } V half() { return *this; } };\n' },
+      async (dir) => {
+        assert.deepEqual([...(await readCodeGraph(dir)).symbols].sort(), [
+          'v.cpp/V',
+          'v.cpp/V/half()',
+          'v.cpp/V/operator∕()'
         ]);
       }
     ));

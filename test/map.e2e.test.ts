@@ -8,7 +8,7 @@ import { buildSvg } from '../src/entrypoints/build-svg';
 import { repoRoot, skipE2e } from './repo';
 
 describe('a code map end to end (real headless Chrome)', () => {
-  it('links every folder and shows every name as written', { skip: skipE2e }, async () => {
+  it('links every folder and file that opens, and shows every name as written', { skip: skipE2e }, async () => {
     const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kassandra-map-e2e-'));
     try {
       const outputPath = path.join(workDir, 'map.svg');
@@ -21,7 +21,10 @@ describe('a code map end to end (real headless Chrome)', () => {
         '1. notes/*x*.ts',
         'src/main/java/A.java'
       ];
-      const { diagrams, links, rootName } = mapCode({ files, dependencies: [], barrels: new Set() }, 'app');
+      const { diagrams, links, rootName } = mapCode(
+        { files, symbols: ['__init__.py/__call__()', '__init__.py/operator<()'], dependencies: [], barrels: new Set() },
+        'app'
+      );
       const warnings: string[] = [];
 
       await buildSvg({
@@ -39,7 +42,11 @@ describe('a code map end to end (real headless Chrome)', () => {
       for (const name of [...files.slice(0, -1).flatMap((file) => file.split('/')), 'src/main/java', 'A.java']) {
         assert.ok(svg.includes(`>${name}<`), `${name} is not shown as written`);
       }
-      assert.ok(svg.includes('<title>Open src/main/java diagram</title>'));
+      assert.ok(svg.includes('>__call__()<'));
+      assert.ok(svg.includes('>operator&lt;()<'));
+      for (const title of ['src/main/java', '__init__.py']) {
+        assert.ok(svg.includes(`<title>Open ${title} diagram</title>`), `${title} does not open`);
+      }
     } finally {
       fs.rmSync(workDir, { recursive: true, force: true });
     }

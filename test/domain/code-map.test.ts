@@ -4,8 +4,12 @@ import { CodeGraph, CodeMap, mapCode, MapDiagram, MAX_BOXES_PER_DRAWING } from '
 
 type ArrowPair = readonly [source: string, target: string];
 
-const graphOf = (files: string[], arrows: ArrowPair[] = [], barrels: string[] = []): CodeGraph => ({
-  files,
+/** In these tests every file has an extension, so what comes after one is a symbol. */
+const isSymbol = (path: string): boolean => /\.\w+\//.test(path);
+
+const graphOf = (paths: string[], arrows: ArrowPair[] = [], barrels: string[] = []): CodeGraph => ({
+  files: paths.filter((path) => !isSymbol(path)),
+  symbols: paths.filter(isSymbol),
   dependencies: arrows.map(([source, target]) => ({ source, target })),
   barrels: new Set(barrels)
 });
@@ -117,6 +121,56 @@ describe('mapCode', () => {
     const { diagrams } = mapCode(graphOf(['a"#<b>.ts', 'x:"y"/z.ts']), 'root');
     assert.match(diagrams[0].mermaidSource, /n0\["a#quot;#35;#lt;b#gt;\.ts"\]/);
     assert.equal(diagrams[1].name, 'x-y-');
+  });
+});
+
+describe('mapCode on files with functions', () => {
+  it('opens a file into its functions and classes, and a class into its methods', () => {
+    const map = mapCode(
+      graphOf(
+        ['cart.ts', 'cart.ts/tax()', 'cart.ts/Cart', 'cart.ts/Cart/add()', 'cart.ts/Cart/sum()', 'main.ts'],
+        [
+          ['main.ts', 'cart.ts'],
+          ['cart.ts/Cart/sum()', 'cart.ts/tax()'],
+          ['cart.ts/Cart/add()', 'cart.ts/Cart/sum()'],
+          ['cart.ts/Cart', 'cart.ts/Cart/add()']
+        ]
+      ),
+      'root'
+    );
+
+    assert.deepEqual(boxesByTitle(map), {
+      root: ['cart.ts', 'main.ts'],
+      'cart.ts': ['Cart', 'tax()'],
+      Cart: ['add()', 'sum()']
+    });
+    assert.deepEqual(arrowsOf(diagramTitled(map, 'root')), ['main.ts -> cart.ts']);
+    assert.deepEqual(arrowsOf(diagramTitled(map, 'cart.ts')), ['Cart -> tax()']);
+    assert.deepEqual(arrowsOf(diagramTitled(map, 'Cart')), ['add() -> sum()']);
+  });
+
+  it('opens a file with a single class straight into its methods', () => {
+    const map = mapCode(
+      graphOf(['Cart.java', 'Cart.java/Cart', 'Cart.java/Cart/add()', 'Cart.java/Cart/sum()']),
+      'root'
+    );
+    assert.deepEqual(boxesByTitle(map), { root: ['Cart.java'], 'Cart.java': ['add()', 'sum()'] });
+  });
+
+  it('does not open a file or class that would show a single box', () => {
+    const map = mapCode(
+      graphOf(['a.ts', 'a.ts/run()', 'b.ts', 'b.ts/B', 'b.ts/B/go()', 'c.ts', 'c.ts/C', 'c.ts/C/go()', 'c.ts/D']),
+      'root'
+    );
+    assert.deepEqual(boxesByTitle(map), { root: ['a.ts', 'b.ts', 'c.ts'], 'c.ts': ['C', 'D'] });
+  });
+
+  it('does not name a diagram like a function elsewhere, which would then open it', () => {
+    const { diagrams } = mapCode(graphOf(['cart/a.ts', 'cart/b.ts', 'x.ts', 'x.ts/cart()', 'x.ts/y()']), 'root');
+    assert.deepEqual(
+      diagrams.map(({ name }) => name),
+      ['root', 'cart-2', 'x.ts']
+    );
   });
 });
 
