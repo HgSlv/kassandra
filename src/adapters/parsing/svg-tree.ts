@@ -2,7 +2,7 @@ import { selectAll, selectOne } from 'css-select';
 import render from 'dom-serializer';
 import { cloneNode, DomHandler, Element, Text } from 'domhandler';
 import type { AnyNode, ChildNode } from 'domhandler';
-import { appendChild, prepend, textContent } from 'domutils';
+import { appendChild, prepend, removeElement, textContent } from 'domutils';
 import { Parser } from 'htmlparser2';
 
 /** Every call needs it: in HTML mode, text inside a `<style>` is written unescaped and `foreignObject` is not found. */
@@ -43,4 +43,4 @@ export function wrapIn(wrapper: Element, element: Element): void {
 
 export const copyChildren = (element: Element): ChildNode[] => element.children.map((child) => cloneNode(child, true));
 
-export { appendChild, Element, textContent };
+export { appendChild, Element, removeElement, textContent };

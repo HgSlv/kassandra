@@ -92,7 +92,7 @@ A diagram never has more than 7 boxes, because people can only hold a few things
 
 The code is read by [CodeGraph](https://github.com/colbymchenry/codegraph), which knows about 40 languages, from a temporary copy that is deleted afterwards. Nothing is added to your repository, and CodeGraph's telemetry is always off. Arrows that CodeGraph only guesses at are left out, so a few real ones can be missing.
 
-Very large maps are slow to open: 250 diagrams take Chrome about 3 seconds, and 700 more than 40. `map` warns you above 300; map a smaller folder instead.
+Very large maps take a while to open: about 8 seconds in Chrome for 1,100 diagrams.
 
 ## Building from source
 
