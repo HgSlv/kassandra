@@ -60,13 +60,21 @@ describe('readCodeGraph', () => {
     withRepo(
       {
         'go.mod': 'module example.com/shop\n\ngo 1.22\n',
-        'cart.go': 'package shop\n\nfunc Total() int { return price() }\n',
+        'cart.go': `package shop
+          type Store interface { Load() int }
+          func Total(s Store) int { return s.Load() * price() }`,
         'price.go': 'package shop\n\nfunc price() int { return 1 }\n',
-        'cart_test.go':
-          'package shop\n\nimport "testing"\n\nfunc TestTotal(t *testing.T) { if Total() != 1 { t.Fail() } }\n'
+        'cart_test.go': `package shop
+          import "testing"
+          type fakeStore struct{}
+          func (f fakeStore) Load() int { return 1 }
+          func TestTotal(t *testing.T) { if Total(fakeStore{}) != 1 { t.Fail() } }`
       },
       async (dir) => {
-        assert.deepEqual(arrowsOf(await readCodeGraph(dir)), ['cart.go -> price.go', 'cart_test.go -> cart.go']);
+        assert.deepEqual(arrowsBetweenFiles(await readCodeGraph(dir)), [
+          'cart.go -> price.go',
+          'cart_test.go -> cart.go'
+        ]);
       }
     ));
 

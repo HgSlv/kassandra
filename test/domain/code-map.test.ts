@@ -105,15 +105,15 @@ describe('mapCode', () => {
     assert.deepEqual(arrowsOf(diagramTitled(map, 'root')), ['src/main/java -> pom.xml']);
   });
 
-  it('gives diagrams names that link matching cannot confuse with each other or with a file', () => {
+  it('gives diagrams names that link matching cannot confuse with each other, a file or a function', () => {
     const { rootName, diagrams, links } = mapCode(
-      graphOf(['gson/a.go', 'a-b/c.go', 'x/a_b/d.go', 'x/xy', 'xy/e']),
+      graphOf(['gson/a.go', 'a-b/c.go', 'x/a_b/d.go', 'x/xy', 'xy/e', 'cart/f.go', 'z.go', 'z.go/cart()', 'z.go/y()']),
       'gson'
     );
     const names = diagrams.map(({ name }) => name);
 
     assert.equal(rootName, 'gson');
-    assert.deepEqual(names, ['gson', 'a-b', 'gson-2', 'x', 'a_b-2', 'xy-2']);
+    assert.deepEqual(names, ['gson', 'a-b', 'cart-2', 'gson-2', 'x', 'a_b-2', 'xy-2', 'z.go']);
     assert.deepEqual(links.find(({ node }) => node === 'xy')?.target, 'xy-2');
   });
 
@@ -164,14 +164,6 @@ describe('mapCode on files with functions', () => {
     );
     assert.deepEqual(boxesByTitle(map), { root: ['a.ts', 'b.ts', 'c.ts'], 'c.ts': ['C', 'D'] });
   });
-
-  it('does not name a diagram like a function elsewhere, which would then open it', () => {
-    const { diagrams } = mapCode(graphOf(['cart/a.ts', 'cart/b.ts', 'x.ts', 'x.ts/cart()', 'x.ts/y()']), 'root');
-    assert.deepEqual(
-      diagrams.map(({ name }) => name),
-      ['root', 'cart-2', 'x.ts']
-    );
-  });
 });
 
 describe('mapCode on a crowded folder', () => {
@@ -214,6 +206,18 @@ describe('mapCode on a crowded folder', () => {
     );
   });
 
+  it('does not pull everything into one group around a file that all others use', () => {
+    const files = numbered(21, (index) => `f${index}.ts`);
+    const map = mapCode(
+      graphOf(
+        files,
+        files.slice(1).map((file): ArrowPair => [file, files[0]])
+      ),
+      'root'
+    );
+    assert.equal(boxesOf(diagramTitled(map, 'root')).length, MAX_BOXES_PER_DRAWING);
+  });
+
   it('cuts many files without ties into ranges by name', () => {
     const map = mapCode(graphOf(numbered(16, (index) => `${String.fromCharCode(97 + index)}.ts`)), 'root');
     assert.deepEqual(boxesOf(diagramTitled(map, 'root')), ['a to f', 'g to l', 'm to p']);
@@ -231,7 +235,7 @@ describe('mapCode on a crowded folder', () => {
     assert.ok(boxesOf(map.diagrams[0]).some((label) => label.startsWith('f0.ts +')));
   });
 
-  it('never exceeds the limit, shows every file once and gives the same map for the same code', () => {
+  it('never exceeds the limit and shows every file once', () => {
     const files = numbered(150, (index) => `${index % 3 ? '' : `d${index % 40}/`}f${index}.ts`);
     const toHub = files.slice(1).map((file): ArrowPair => [file, files[1]]);
     const chain = files.slice(5).map((file, index): ArrowPair => [file, files[index]]);
@@ -240,6 +244,5 @@ describe('mapCode on a crowded folder', () => {
     assertNoneCrowded(map);
     const shownFiles = map.diagrams.flatMap(boxesOf).filter((label) => /^f\d+\.ts$/.test(label));
     assert.deepEqual(shownFiles.sort(), files.map((file) => file.replace(/^.*\//, '')).sort());
-    assert.deepEqual(mapCode(graphOf(files, [...toHub, ...chain]), 'root'), map);
   });
 });

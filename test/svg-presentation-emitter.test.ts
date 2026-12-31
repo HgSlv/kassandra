@@ -29,20 +29,7 @@ describe('SvgPresentationEmitter', () => {
         (css) => !css.includes('#master-svg')
       );
 
-    it('writes it once for all diagrams, still pointing at an id that exists', async () => {
-      const { svg } = await buildFromRenders(
-        { main: styled('my-svg', 'child', 'red'), child: styled('my-svg', 'leaf', 'red') },
-        { rootName: 'main' }
-      );
-
-      const styles = stylesIn(svg);
-      assert.equal(styles.length, 1);
-      assert.match(styles[0], /^#camera\{fill:red;\}#camera \.node rect\{/);
-      const [, shadowId] = /url\(#([^)]+)\)/.exec(styles[0]) ?? [];
-      assert.ok(svg.includes(`<filter id="${shadowId}"/>`), `${shadowId} does not exist`);
-    });
-
-    it('points at ids in the root, as an unlinked diagram may be missing from the file', async () => {
+    it('writes it once, pointing at ids in the root, as an unlinked diagram may be missing from the file', async () => {
       const { svg } = await buildFromRenders(
         {
           alone: styled('my-svg', 'x', 'red'),
@@ -52,7 +39,8 @@ describe('SvgPresentationEmitter', () => {
         { rootName: 'main', failing: { 'kassandra-overview': 'no overview' } }
       );
       assert.ok(!svg.includes('diagram-alone'));
-      assert.match(stylesIn(svg)[0], /url\(#diagram-main_shadow\)/);
+      assert.deepEqual(stylesIn(svg), ['#camera{fill:red;}#camera .node rect{filter:url(#diagram-main_shadow);}']);
+      assert.ok(svg.includes('<filter id="diagram-main_shadow"/>'));
     });
 
     it('leaves styles that differ in their own diagrams', async () => {

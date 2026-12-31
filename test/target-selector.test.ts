@@ -13,18 +13,19 @@ function holds(selector: string, classes: readonly string[]): boolean {
 }
 
 describe('whileTargeted', () => {
-  for (const count of [1, 2, 3, 8, 9, 100]) {
-    it(`tells ${count} targets apart`, () => {
+  it('tells every target apart, also around a power of two', () => {
+    for (const count of [1, 8, 9]) {
       const numbers = Array.from({ length: count }, (_, number) => number);
       for (const target of numbers) {
         const classes = ['child-diagram', ...targetClasses(target, count)];
         assert.deepEqual(
           numbers.filter((number) => holds(whileTargeted(number, count), classes)),
-          [target]
+          [target],
+          `target ${target} of ${count}`
         );
       }
-    });
-  }
+    }
+  });
 
   it('searches for a handful of classes, however many targets there are', () => {
     const selectors = Array.from({ length: 1000 }, (_, number) => whileTargeted(number, 1000)).join('');

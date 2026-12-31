@@ -35,6 +35,15 @@ describe('buildTrail', () => {
     ]);
   });
 
+  it('shows the title of a diagram that has one, not its name', () => {
+    const diagrams = [diagram('root', [node(0, ['api-2'])]), diagram('api-2', [])];
+    const titled = planPresentation(diagrams, 'root', new Map(), new Map([['api-2', 'api']]));
+    assert.deepEqual(
+      buildTrail(titled, 'diagram-api-2').map((crumb) => crumb.title),
+      ['api']
+    );
+  });
+
   it('is empty for an unknown target', () => {
     assert.deepEqual(buildTrail(plan, 'diagram-nothing'), []);
   });
