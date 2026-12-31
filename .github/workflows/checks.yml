@@ -1,0 +1,29 @@
+name: Checks
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CODEGRAPH_TELEMETRY: 0
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          # The oldest version that package.json allows.
+          node-version: 22.13
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run smoke
+      # The other browser tests depend on timing, so they run locally before a release.
+      - run: npx tsx --test test/hostile-diagram.e2e.test.ts
+        env:
+          KASSANDRA_E2E: 1

@@ -1,7 +1,7 @@
 {
   "name": "kassandra",
   "version": "1.0.1",
-  "description": "Compile a folder of Mermaid diagrams into one zoomable SVG, without JavaScript",
+  "description": "Turn a folder of Mermaid diagrams, or a folder of code, into one SVG you can zoom into",
   "main": "dist/index.js",
   "files": [
     "bin",
@@ -38,12 +38,15 @@
     "diagram",
     "svg",
     "zoom",
-    "presentation",
     "c4",
+    "code-map",
+    "architecture",
+    "visualization",
     "cli"
   ],
   "author": "HgSlv",
   "license": "MIT",
+  "homepage": "https://hgslv.github.io/kassandra/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/HgSlv/kassandra.git"
@@ -78,5 +81,9 @@
   },
   "engines": {
     "node": ">=22.13"
+  },
+  "allowScripts": {
+    "puppeteer@25.19.0": true,
+    "esbuild@0.28.2": true
   }
 }
