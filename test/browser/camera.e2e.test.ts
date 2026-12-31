@@ -52,11 +52,11 @@ import { skipE2e } from '../repo';
 
 /** When set, each case saves a screenshot there as `<set>-<WxH>-<target>.png`. */
 const shotsDir = process.env.KASSANDRA_E2E_SHOTS;
-const PORTRAIT: WindowSize = { width: 800, height: 1200 };
-/** A small phone showing the browser's bars: barely upright enough for the portrait camera. */
-const SMALL_PHONE: WindowSize = { width: 375, height: 553 };
+/** Barely upright enough for the portrait camera, like the phone below, so they show the least above a diagram. */
+const UPRIGHT_TABLET: WindowSize = { width: 820, height: 1180 };
+const SMALL_PHONE_WITH_BROWSER_BARS: WindowSize = { width: 375, height: 553 };
 /** These also frame every target, so only the other sizes open targets by direct link. */
-const clickThroughSizes: WindowSize[] = [DESIGN_VIEWPORT, PORTRAIT, SMALL_PHONE];
+const clickThroughSizes: WindowSize[] = [DESIGN_VIEWPORT, UPRIGHT_TABLET, SMALL_PHONE_WITH_BROWSER_BARS];
 const directLinkSizes: WindowSize[] = [
   { width: 1920, height: 1080 },
   { width: 600, height: 600 }
@@ -211,7 +211,12 @@ describe('presentation camera in a real browser', () => {
             );
           }
           const failures = [
-            ...evaluateRootView(await rootBox(page), size, await baselineOf(name), presentation(name).build.plan),
+            ...evaluateRootView(
+              await rootBox(page),
+              size,
+              await baselineOf(name),
+              presentation(name).build.plan.rootViews
+            ),
             ...evaluateNesting(children),
             ...(await scrollFailures(page))
           ];
@@ -303,7 +308,12 @@ describe('presentation camera in a real browser', () => {
           await sleep(CAMERA_SETTLE_MS);
           assert.ok(['', '#'].includes(await page.evaluate(() => location.hash)), 'Reset View clears the hash');
           assert.deepEqual(
-            evaluateRootView(await rootBox(page), size, await baselineOf(name), presentation(name).build.plan),
+            evaluateRootView(
+              await rootBox(page),
+              size,
+              await baselineOf(name),
+              presentation(name).build.plan.rootViews
+            ),
             [],
             'Reset View restores the initial framing'
           );

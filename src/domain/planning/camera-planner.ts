@@ -2,7 +2,7 @@ import { Bounds } from '../geometry/bounds';
 import { Diagram, DiagramNode, nodeBounds } from '../diagram';
 import { CameraView } from './camera-view';
 import { Point } from '../geometry/transform';
-import { DESIGN_FIT_AREA, PORTRAIT_NAV_BAND_HEIGHT, PORTRAIT_VIEWPORT } from '../geometry/viewport';
+import { LANDSCAPE_FIT_AREA, PORTRAIT_FIT_AREA, PORTRAIT_VIEWPORT } from '../geometry/viewport';
 
 /** Where a diagram is drawn before the camera moves: its point p lands at (x + scale * p.x, y + scale * p.y). */
 export interface WorldTransform {
@@ -72,8 +72,11 @@ export const MAX_PORTRAIT_ZOOM = 3.5;
 
 const centreOf = ({ x, y, width, height }: Bounds): Point => ({ x: x + width / 2, y: y + height / 2 });
 
-export function cameraTranslation({ center, screenCenter, scale }: CameraView): Point {
-  return { x: screenCenter.x - center.x * scale, y: screenCenter.y - center.y * scale };
+export function cameraTranslation({ centerInWorld, centerInDesignSpace, scale }: CameraView): Point {
+  return {
+    x: centerInDesignSpace.x - centerInWorld.x * scale,
+    y: centerInDesignSpace.y - centerInWorld.y * scale
+  };
 }
 
 type Size = Pick<Bounds, 'width' | 'height'>;
@@ -81,27 +84,22 @@ type Size = Pick<Bounds, 'width' | 'height'>;
 const fitScale = (size: Size, available: Size): number =>
   Math.min(available.width / size.width, available.height / size.height);
 
-const cameraFitScale = (size: Size, padding: number): number =>
-  fitScale(size, { width: DESIGN_FIT_AREA.width * padding, height: DESIGN_FIT_AREA.height * padding });
+const cameraFitScale = (size: Size, area: Size, padding: number): number =>
+  fitScale(size, { width: area.width * padding, height: area.height * padding });
 
-const landscapeView = (world: Bounds, scale: number): CameraView => ({
-  center: centreOf(world),
-  screenCenter: centreOf(DESIGN_FIT_AREA),
+const landscapeView = (boundsInWorld: Bounds, scale: number): CameraView => ({
+  centerInWorld: centreOf(boundsInWorld),
+  centerInDesignSpace: centreOf(LANDSCAPE_FIT_AREA),
   scale
 });
 
-/** In the middle of the window, or as far below it as it takes to keep `topBand` clear. */
-function portraitView(world: Bounds, worldScale: number, topBand: number): CameraView {
-  const available = {
-    width: PORTRAIT_VIEWPORT.width * CHILD_CAMERA_FIT_PADDING,
-    height: (PORTRAIT_VIEWPORT.height - topBand) * CHILD_CAMERA_FIT_PADDING
-  };
-  const scale = Math.min(fitScale(world, available), MAX_PORTRAIT_ZOOM / worldScale);
+function portraitView(boundsInWorld: Bounds, worldScale: number, fitArea: Bounds, padding: number): CameraView {
+  const scale = Math.min(cameraFitScale(boundsInWorld, fitArea, padding), MAX_PORTRAIT_ZOOM / worldScale);
   const windowCentre = centreOf(PORTRAIT_VIEWPORT);
-  const highestCentreY = PORTRAIT_VIEWPORT.y + topBand + (world.height * scale) / 2;
+  const topmostCentreYInFitArea = fitArea.y + (boundsInWorld.height * scale) / 2;
   return {
-    center: centreOf(world),
-    screenCenter: { x: windowCentre.x, y: Math.max(windowCentre.y, highestCentreY) },
+    centerInWorld: centreOf(boundsInWorld),
+    centerInDesignSpace: { x: windowCentre.x, y: Math.max(windowCentre.y, topmostCentreYInFitArea) },
     scale
   };
 }
@@ -145,16 +143,16 @@ function framedBoundsOf(target: Diagram): Bounds {
 
 export function frameTarget(target: Diagram, targetWorld: WorldTransform, targetHasChildren: boolean): TargetView {
   const framedBounds = framedBoundsOf(target);
-  const world = worldBounds(targetWorld, framedBounds);
+  const boundsInWorld = worldBounds(targetWorld, framedBounds);
   const maxZoom = targetHasChildren ? MAX_PARENT_ZOOM : MAX_LEAF_ZOOM;
   const scale = Math.max(
     MIN_CAMERA_SCALE,
-    Math.min(cameraFitScale(world, CHILD_CAMERA_FIT_PADDING), maxZoom / targetWorld.scale)
+    Math.min(cameraFitScale(boundsInWorld, LANDSCAPE_FIT_AREA, CHILD_CAMERA_FIT_PADDING), maxZoom / targetWorld.scale)
   );
   return {
     views: {
-      landscape: landscapeView(world, scale),
-      portrait: portraitView(world, targetWorld.scale, PORTRAIT_NAV_BAND_HEIGHT)
+      landscape: landscapeView(boundsInWorld, scale),
+      portrait: portraitView(boundsInWorld, targetWorld.scale, PORTRAIT_FIT_AREA, CHILD_CAMERA_FIT_PADDING)
     },
     framedBounds
   };
@@ -162,11 +160,13 @@ export function frameTarget(target: Diagram, targetWorld: WorldTransform, target
 
 /** Frames only the viewBox: the root's `<svg>` clips to it. */
 export function frameRoot(root: Diagram): CameraViews {
-  const world = rootWorldTransform(root);
-  const viewBox = worldBounds(world, root.viewBox);
-  const noTopBand = 0;
+  const rootWorld = rootWorldTransform(root);
+  const viewBoxInWorld = worldBounds(rootWorld, root.viewBox);
   return {
-    landscape: landscapeView(viewBox, Math.min(MAX_ROOT_ZOOM, cameraFitScale(viewBox, ROOT_CAMERA_FIT_PADDING))),
-    portrait: portraitView(viewBox, world.scale, noTopBand)
+    landscape: landscapeView(
+      viewBoxInWorld,
+      Math.min(MAX_ROOT_ZOOM, cameraFitScale(viewBoxInWorld, LANDSCAPE_FIT_AREA, ROOT_CAMERA_FIT_PADDING))
+    ),
+    portrait: portraitView(viewBoxInWorld, rootWorld.scale, PORTRAIT_VIEWPORT, ROOT_CAMERA_FIT_PADDING)
   };
 }

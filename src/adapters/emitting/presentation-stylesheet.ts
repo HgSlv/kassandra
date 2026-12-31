@@ -1,7 +1,6 @@
 import { cameraTranslation, CameraView, CameraViews, PresentationPlan } from '../../domain';
 import { ACCENT, GROUND } from '../theme';
-import { navigationBarCss } from './navigation-bar-stylesheet';
-import { PORTRAIT_CAMERA_WINDOW } from './portrait-camera-window';
+import { navigationBarCss, PORTRAIT_CAMERA_WINDOW } from './navigation-bar-stylesheet';
 import { presentationWhileTargeted } from './target-selector';
 
 const formatCameraTransform = (view: CameraView): string => {

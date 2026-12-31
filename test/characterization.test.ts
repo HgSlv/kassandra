@@ -6,7 +6,8 @@ import {
   DESIGN_VIEWPORT,
   Link,
   MAX_ROOT_ZOOM,
-  PORTRAIT_NAV_BAND_HEIGHT,
+  PORTRAIT_FIT_AREA,
+  PORTRAIT_NAV_TOP,
   toDiagramTargetId
 } from '../src/domain';
 import { buildFixtureSet, fixtureSets } from './fixture-sets';
@@ -132,7 +133,8 @@ describe('presentation svg nav band and navigation pill', () => {
       assert.ok(pillHeight >= 44, `${minWidth}px wide: pill ${pillHeight}px high`);
       assert.ok(PILL.fontSize * screenPxPerPillUnit >= 14, `${minWidth}px wide: text under 14px`);
       assert.ok(lift < -PILL.bottom * portraitScale, `${maxWidth}px wide: the pill is lifted above the design space`);
-      assert.ok(PILL.bottom * portraitScale < PORTRAIT_NAV_BAND_HEIGHT, `${maxWidth}px wide: the pill fits its band`);
+      const portraitPillBottom = PORTRAIT_NAV_TOP + PILL.bottom * portraitScale;
+      assert.ok(portraitPillBottom < PORTRAIT_FIT_AREA.y, `${maxWidth}px wide: the pill fits its band`);
     }
     const phoneWidth = 390;
     const coversPhone = tiers.some(({ minWidth, maxWidth }) => minWidth <= phoneWidth && phoneWidth <= maxWidth);

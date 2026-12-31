@@ -1,5 +1,5 @@
 import type { Page } from '../../../src/adapters';
-import { Bounds, CHILD_CAMERA_FIT_PADDING, MAX_PORTRAIT_ZOOM } from '../../../src/domain';
+import { Bounds, CameraViews, CHILD_CAMERA_FIT_PADDING, MAX_PORTRAIT_ZOOM } from '../../../src/domain';
 import { Failure } from './failure';
 import { RecordedBuild } from '../../record-build';
 import {
@@ -10,7 +10,7 @@ import {
   boxText,
   centreOffset,
   designScale,
-  fitArea,
+  fitAreaOnScreen,
   isInside,
   percent,
   usesPortraitCamera
@@ -60,14 +60,19 @@ export async function evaluateTargetSurroundings(page: Page): Promise<Failure[]>
         outside.push(`${element.tagName}.${element.getAttribute('class') ?? ''}`);
     }
     const pill = Array.from(document.querySelectorAll('.nav-title'))
-      .filter((title) => Number(getComputedStyle(title).opacity) > 0.5 && getComputedStyle(title).display !== 'none')
+      .filter(
+        (title) => Number(getComputedStyle(title).opacity) > 0.5 && getComputedStyle(title).visibility === 'visible'
+      )
       .map((title) => title.querySelector('rect')?.getBoundingClientRect())[0];
     const touched = pill
       ? paintedBoxes.filter(
           (box) => box.left < pill.right && box.right > pill.left && box.top < pill.bottom && box.bottom > pill.top
         ).length
       : 0;
-    return { outside, touched };
+    const isPillCutOff =
+      pill !== undefined &&
+      (pill.left < 0 || pill.top < 0 || pill.right > window.innerWidth || pill.bottom > window.innerHeight);
+    return { outside, touched, isPillCutOff };
   });
   const failures: Failure[] = [];
   if (found.outside.length > 0) {
@@ -78,6 +83,7 @@ export async function evaluateTargetSurroundings(page: Page): Promise<Failure[]>
   }
   if (found.touched > 0)
     failures.push({ check: 'chrome', detail: `the pill covers ${found.touched} diagram elements` });
+  if (found.isPillCutOff) failures.push({ check: 'chrome', detail: 'the pill leaves the window' });
   return failures;
 }
 
@@ -96,7 +102,7 @@ export async function cameraOpacity(page: Page): Promise<string | null> {
 
 /** Along the limiting dimension. */
 function targetAreaFill(box: Box, size: WindowSize): number {
-  const area = fitArea(size, 'target');
+  const area = fitAreaOnScreen(size, 'target');
   return Math.max(box.width / area.width, box.height / area.height);
 }
 
@@ -108,7 +114,7 @@ function evaluatePlacement(box: Box, size: WindowSize, kind: ViewKind, centreTol
   const failures: Failure[] = [];
   if (!isInside(box, size))
     failures.push({ check: 'inside', detail: `${boxText(box)} leaves ${size.width}x${size.height}` });
-  const areaTop = fitArea(size, kind).y;
+  const areaTop = fitAreaOnScreen(size, kind).y;
   if (box.y < areaTop - EDGE_TOLERANCE_PX)
     failures.push({
       check: 'inside',
@@ -128,7 +134,7 @@ export function evaluateRootView(
   box: Box | null,
   size: WindowSize,
   rootAtDesignSize: Box | null,
-  { rootViews }: RecordedBuild['plan']
+  rootViews: CameraViews
 ): Failure[] {
   if (!box) return [{ check: 'shown', detail: 'no root diagram' }];
   const failures = evaluatePlacement(box, size, 'root', ROOT_CENTRE_TOLERANCE);
@@ -155,7 +161,7 @@ export function evaluateTargetView(box: Box | null, size: WindowSize, framedBoun
   const fill = targetAreaFill(box, size);
   const zoom = box.width / (framedBounds.width * designScale(size));
   const isAtZoomLimit = usesPortraitCamera(size) && Math.abs(zoom / MAX_PORTRAIT_ZOOM - 1) < FIT_TOLERANCE;
-  const isFilled = isAtZoomLimit ? fill < TARGET_FILL + FIT_TOLERANCE : Math.abs(fill - TARGET_FILL) < FIT_TOLERANCE;
+  const isFilled = fill < TARGET_FILL + FIT_TOLERANCE && (isAtZoomLimit || fill > TARGET_FILL - FIT_TOLERANCE);
   if (!isFilled) {
     failures.push({
       check: 'fill',
