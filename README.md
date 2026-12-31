@@ -2,35 +2,38 @@
 
 Turn a folder of code, or a folder of Mermaid diagrams, into one SVG you can zoom into. It opens in a browser and has no JavaScript.
 
-```bash
-npm install -g --allow-scripts=puppeteer kassandra
-kassandra map ./src                          # writes src.svg, a map of your code
-kassandra build ./diagrams -o diagrams.svg   # a box opens the .mmd file named after it
-```
+[![Kassandra's own code as a zoomable map](https://raw.githubusercontent.com/HgSlv/kassandra/main/docs/architecture.svg)](https://hgslv.github.io/kassandra/map.svg)
 
-**Code.** Kassandra's map of its own code. [Open it](https://hgslv.github.io/kassandra/map.svg) and click `domain`.
-
-[![Kassandra's own code as a zoomable map](docs/architecture.svg)](https://hgslv.github.io/kassandra/map.svg)
-
-**Diagrams.** In [these two Mermaid files](test-diagrams), `main.mmd` has a box called `auth`, so that box opens `auth.mmd`. [Open it](https://hgslv.github.io/kassandra/two-files.svg) and click `auth`.
-
-There is more on [the website](https://hgslv.github.io/kassandra/).
-
-## Installation
-
-You need [Node.js](https://nodejs.org) 22.13 or newer and about 1.5 GB of disk. Most of that is a copy of Chrome, which draws the diagrams while you build (on Linux it needs `unzip`), and [CodeGraph](https://github.com/colbymchenry/codegraph), which reads code for `kassandra map`.
-
-```bash
-npm install -g --allow-scripts=puppeteer kassandra
-```
-
-From version 12, npm only downloads Chrome if you pass `--allow-scripts=puppeteer`. Without it, Kassandra stops with "Could not find chrome-headless-shell"; run the command above again to fix that.
+This is Kassandra's map of its own code. [Open the live map](https://hgslv.github.io/kassandra/map.svg) and click `domain` to zoom in. There is more on [the website](https://hgslv.github.io/kassandra/).
 
 ## Quick start
 
+You need [Node.js](https://nodejs.org) 22.13 or newer and about 1.5 GB of disk, mostly for Chrome, which draws the diagrams, and [CodeGraph](https://github.com/colbymchenry/codegraph), which reads your code. On Linux, install `unzip` first.
+
+```bash
+npm install -g --allow-scripts=puppeteer kassandra
+kassandra map ./src
+```
+
+Open `src.svg` in your browser. The folder must be in a git repository. If Chrome does not start, see [Troubleshooting](#troubleshooting).
+
+## Map your code
+
+Each folder becomes a diagram: a box for each file or folder in it, and an arrow from each one to the ones it uses. Click a folder to zoom in, a file to see its functions and classes, and a class to see its methods. A file or class with only one thing inside does not open.
+
+No diagram has more than 7 boxes, because people can only hold a few things in mind at a time. In a fuller folder, files that depend on each other share a box, such as `cart +3`: the most used file and three others. Files with no arrows between them go in a box like `7 others`.
+
+Files that git ignores are left out, and so are `index` files that only re-export others. `-o` picks another output file.
+
+CodeGraph knows about 40 languages. It reads a temporary copy that is deleted afterwards, so nothing is added to your repository, and its telemetry is always off. Arrows that it only guesses at are left out, so a few real ones can be missing.
+
+Very large maps take a while to open: about 8 seconds in Chrome for 1,100 diagrams.
+
+## Zoom through Mermaid diagrams
+
 Make a folder called `diagrams` with two files. `main.mmd` is the first screen:
 
-```mermaid
+```text
 flowchart TD
     Client --> Auth
     Auth --> Database
@@ -38,7 +41,7 @@ flowchart TD
 
 `auth.mmd` is what you see after clicking the `Auth` box, because their names match:
 
-```mermaid
+```text
 sequenceDiagram
     User->>Server: Log in
     Server-->>User: Token
@@ -47,101 +50,36 @@ sequenceDiagram
 Build them into one file and open it in your browser:
 
 ```bash
-kassandra build ./diagrams -o presentation.svg
+kassandra build ./diagrams -o diagrams.svg
 ```
 
-If your first diagram isn't called `main`, name it with `-r`. `kassandra build --help` lists every option.
-
-### If Chrome says "No usable sandbox"
-
-Some Linux systems, including recent Ubuntu, stop Chrome from starting its sandbox. Save this as `puppeteer-config.json`:
-
-```json
-{ "args": ["--no-sandbox"] }
-```
-
-Then add `-p puppeteer-config.json` to the command. This turns off one of Chrome's protections, so only do it for diagrams you trust.
-
-## Map your code
-
-`kassandra map` draws the code in a folder: one diagram per folder, with a box for each file or folder in it and an arrow from each one to the ones it uses. Click a folder to zoom into it, a file to see its functions and classes, and a class to see its methods. A file or class with only one thing inside does not open.
-
-```bash
-kassandra map ./src
-```
-
-That writes `src.svg` in the current directory; `-o` picks another file, and `-p` works as it does for `build`. The folder must be in a git repository. Files that git ignores are left out, and so are `index` files that only re-export others.
-
-A diagram never has more than 7 boxes, because people can only hold a few things in mind at a time. In a fuller folder, files that depend on each other share a box that you click to open, such as `cart +3`: the most used file and three others. Files with no arrows between them go in a box like `7 others`.
-
-The code is read by [CodeGraph](https://github.com/colbymchenry/codegraph), which knows about 40 languages, from a temporary copy that is deleted afterwards. Nothing is added to your repository, and CodeGraph's telemetry is always off. Arrows that CodeGraph only guesses at are left out, so a few real ones can be missing.
-
-Very large maps take a while to open: about 8 seconds in Chrome for 1,100 diagrams.
-
-## Building from source
-
-```bash
-git clone https://github.com/HgSlv/kassandra.git
-cd kassandra
-npm install
-npm run build
-./bin/run.js build ./test-diagrams -o out.svg -r main
-```
-
-This builds the diagrams in `./test-diagrams` into `out.svg`. If Chrome cannot start its sandbox, add `-p puppeteer-config.json`; the file is already in the repository. Run `npm link` to use your copy as the `kassandra` command.
+[See a similar one live](https://hgslv.github.io/kassandra/two-files.svg), built from [these two files](test-diagrams). `kassandra build --help` lists every option.
 
 ## Linking diagrams
 
-Each `.mmd` file is one diagram, named after its file (`auth.mmd` is the diagram `auth`). The root diagram (`-r`, default `main`) is shown first; clicking a node that links to another diagram zooms into it. A node links to a child diagram in one of two ways.
+Each `.mmd` file is one diagram, named after the file. The first screen is `main`, or the one you name with `-r`.
 
-**Name match (convention).** A node whose label names another diagram links to it: an exact match first, else a match ignoring case and everything except letters and digits (so `Auth Service`, `auth-service` and `AUTHSERVICE` all match `auth-service.mmd`). A node never links to its own diagram this way. A C4 box or boundary links by its name only, never by its type or description. In `./test-diagrams`, the `auth` node of `main` links to `auth.mmd` this way; its `kassandra.json` declares no links (`{ "links": [] }`).
+A box opens the diagram with the same name. Upper case, spaces and punctuation don't matter: `Auth Service` opens `auth-service.mmd`.
 
-**Manifest (explicit).** A `kassandra.json` next to the `.mmd` files declares links for any diagram type, including C4 and sequence diagrams whose labels do not name a diagram. The C4 example in `./test-diagrams-c4` uses one: its `system-context` node `Internet Banking System` links to the `Internet Banking System` diagram by name, and the manifest links that diagram's container boundary, labelled `Internet Banking`, to the `component` diagram:
+When the names differ, add a `kassandra.json` next to your diagrams:
 
 ```json
 {
-  "links": [{ "diagram": "Internet Banking System", "node": "Internet Banking", "target": "component" }]
+  "links": [
+    {
+      "diagram": "main",
+      "node": "Log in",
+      "target": "auth"
+    }
+  ]
 }
 ```
 
-- `diagram` and `target` are diagram names (`.mmd` basenames); `node` is the node's label text.
-- `node` matches a node label exactly, else by the same normalized form as the name match. When several nodes of the diagram match (a sequence diagram draws each participant twice), all of them link to the target.
-- An explicit link for a node wins over the name match; every other node still uses the name match.
-- The file is optional. It must be a JSON object with only a `links` array whose entries have exactly the string fields `diagram`, `node` and `target`.
+`diagram` is where the box is, `node` is its label, and `target` is the diagram it opens.
 
-Problems fail the build and are reported together, each naming its entry:
+If nothing links to a diagram, Kassandra adds an overview as the first screen, so that you can still reach it. See [all linking rules and warnings](docs/linking.md).
 
-```text
-Build failed: kassandra.json links[0]: target "authh" is not a diagram (diagrams: auth, main)
-kassandra.json links[1]: node "Clinet" not found in diagram "main" (nodes: Client, auth, Database)
-kassandra.json links[2]: diagram "main" cannot link to itself
-```
-
-Other errors name an unknown `diagram`, unknown or missing keys, wrong types, invalid JSON, and two entries that link the same node to different targets. A diagram that fails to render (for example, Mermaid cannot parse it) does not stop the build: it is skipped with a warning that names it and quotes the first line of Mermaid's message, and manifest links that touch it are dropped with a warning. Only a root diagram that fails to render fails the build.
-
-```text
-Warning: diagram "sequence" could not be rendered and was skipped: Lexical error on line 3. Unrecognized text.
-```
-
-**Generated overview.** A diagram that nothing reachable from the root links to would otherwise never be shown. When there are any, Kassandra generates an extra Mermaid flowchart, `kassandra-overview` (numbered if a diagram already has that name), with one box for the root and one for each unlinked diagram, each labelled with the diagram's name so the name match links it. That overview becomes the first screen, and the root is one click away. A diagram that is only linked from another unlinked diagram gets no box of its own, since it is reached through that diagram. The build prints one line when it does this; nothing changes when every diagram is reachable:
-
-```text
-Warning: 20 diagrams are not linked from "agent-design"; they are reachable from a generated overview
-```
-
-A diagram that still cannot be linked, such as one whose name Mermaid renders in a form that no longer matches, keeps the older warning:
-
-```text
-Warning: diagram "orphan" is not linked from any node and will not be reachable
-```
-
-A diagram linked from several nodes is drawn inside each of them, but the camera has one frame per diagram, so clicking any of those nodes zooms to the first placement. That also produces a warning, listing each placement as `<parent diagram>/<node label>` (nodes of one diagram that share a label, like a sequence diagram's two copies of a participant, count once):
-
-```text
-Warning: diagram "auth" is linked from 2 nodes (main/Client, main/auth); zooming goes to the first placement
-```
-
-## Layout
+## ELK layout
 
 Mermaid's ELK layout can untangle arrows or stack a wide flowchart more readably. It is off by default. To try it on one flowchart, put this at the top of its `.mmd` file:
 
@@ -156,34 +94,38 @@ If the file already starts with a `---` block, add the lines between the dashes 
 
 Compare the result before keeping it. ELK can reorder boxes, even reversing numbered steps, and it repeats a subgraph and its boxes if the subgraph's ID is declared more than once.
 
-## Development
+## Examples
 
-```bash
-npm run dev
+Download an SVG and open it in your browser to zoom. GitHub's preview does not zoom.
+
+- [Real projects](examples/real-world/README.md): diagrams from open-source projects.
+- [Banking system](examples/c4-banking.svg): Mermaid's own C4 examples ([credit](test-diagrams-c4/NOTICE.md)).
+- [Two files](examples/test-diagrams.svg): the smallest example.
+
+## Troubleshooting
+
+### "Could not find chrome-headless-shell"
+
+From version 12, npm only downloads Chrome if you pass `--allow-scripts=puppeteer`. Run the install command again with it.
+
+### "No usable sandbox"
+
+Some Linux systems, including recent Ubuntu, stop Chrome from starting its sandbox. Save this as `puppeteer-config.json`:
+
+```json
+{ "args": ["--no-sandbox"] }
 ```
 
-This builds the `test-diagrams` presentation, serves it at `http://localhost:3000/` and watches the `.mmd` files. On every save it re-renders only the diagrams that changed (in one warm headless Chrome) and live-reloads the browser at the current zoom position; a failed build shows a red banner and keeps the last good presentation. Edits under `src/` restart it.
+Then add `-p puppeteer-config.json` to `kassandra map` or `kassandra build`. This turns off one of Chrome's protections, so only do it for files you trust.
 
-The script passes `-p puppeteer-config.json` (Chrome without its sandbox, for restricted Linux hosts). To use another input directory, port or output file, run the entry directly, e.g. `npx tsx watch src/entrypoints/dev-server/main.ts ./my-diagrams -r main --port 3001 -o out.svg`.
+## How it works
 
-### Examples
+Kassandra draws each diagram in a headless Chrome, then puts a small copy of each child diagram inside the box that links to it. Clicking the box zooms in until the child fills the window. That takes only CSS.
 
-- [test-diagrams.svg](examples/test-diagrams.svg) is built from `test-diagrams`.
-- [c4-banking.svg](examples/c4-banking.svg) is built from Mermaid's own Internet Banking C4 examples, credited in [test-diagrams-c4/NOTICE.md](test-diagrams-c4/NOTICE.md).
-- [examples/real-world](examples/real-world/README.md) has diagrams from open-source projects. Those folders keep their own licenses and are not covered by Kassandra's MIT license.
+## Contributing
 
-Build them again after a change:
+To build from source or preview your changes live, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-```bash
-npm run build
-./bin/run.js build ./test-diagrams -o examples/test-diagrams.svg -r main -p puppeteer-config.json
-./bin/run.js build ./test-diagrams-c4 -o examples/c4-banking.svg -r system-context -p puppeteer-config.json
-```
+## License
 
-### Kassandra on itself
-
-[docs/architecture.svg](docs/architecture.svg) is Kassandra's map of its own `src/`. `npm run map` draws it again, and `npm run check` runs that too.
-
-## How it Works
-
-Kassandra renders your Mermaid diagrams headlessly, parses the resulting SVGs, and calculates the exact bounding boxes of your nodes. It then places a copy of each child diagram, scaled down on its own white backdrop, inside every parent node that links to it. Zoomed out, that copy is transparent and ignores the mouse, so the node shows its own label (the middle node of `test-diagrams` reads "auth"). When you click the node, the URL hash changes (e.g., `#diagram-auth`), triggering CSS `:target` and `:has(:target)` selectors: the single camera translates and scales the whole presentation until the child fills the window, and as it flies the child diagram fades in over the node (its parents stay drawn, so deeper levels nest like a Zoomquilt, and the child's own links become clickable). Reset View flies back to the root while the child fades out quickly, so the node's label shows again. The camera works in a fixed 1200x800 design space that the SVG declares as its `viewBox`, so the browser scales the whole presentation uniformly to any window size or aspect ratio.
+[MIT](LICENSE). The diagrams in [examples/real-world](examples/real-world/README.md) keep their projects' own licenses.
