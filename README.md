@@ -1,20 +1,18 @@
 # Kassandra
 
-Turn a folder of Mermaid diagrams, or a folder of code, into one SVG you can zoom into. It opens in a browser and has no JavaScript.
+Turn a folder of code, or a folder of Mermaid diagrams, into one SVG you can zoom into. It opens in a browser and has no JavaScript.
 
 ```bash
 npm install -g --allow-scripts=puppeteer kassandra
-kassandra build ./diagrams -o diagrams.svg   # a box opens the .mmd file named after it
 kassandra map ./src                          # writes src.svg, a map of your code
+kassandra build ./diagrams -o diagrams.svg   # a box opens the .mmd file named after it
 ```
-
-**Diagrams.** An online shop in six Mermaid files. [Open it](https://hgslv.github.io/kassandra/shop.svg) and click `Checkout`.
-
-[![An online shop as zoomable Mermaid diagrams](site/shop.svg)](https://hgslv.github.io/kassandra/shop.svg)
 
 **Code.** Kassandra's map of its own code. [Open it](https://hgslv.github.io/kassandra/map.svg) and click `domain`.
 
 [![Kassandra's own code as a zoomable map](docs/architecture.svg)](https://hgslv.github.io/kassandra/map.svg)
+
+**Diagrams.** In [these two Mermaid files](test-diagrams), `main.mmd` has a box called `auth`, so that box opens `auth.mmd`. [Open it](https://hgslv.github.io/kassandra/two-files.svg) and click `auth`.
 
 There is more on [the website](https://hgslv.github.io/kassandra/).
 
@@ -180,7 +178,6 @@ Build them again after a change:
 npm run build
 ./bin/run.js build ./test-diagrams -o examples/test-diagrams.svg -r main -p puppeteer-config.json
 ./bin/run.js build ./test-diagrams-c4 -o examples/c4-banking.svg -r system-context -p puppeteer-config.json
-./bin/run.js build ./site/shop -o site/shop.svg -r shop -p puppeteer-config.json
 ```
 
 ### Kassandra on itself

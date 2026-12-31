@@ -1,7 +1,7 @@
 {
   "name": "kassandra",
   "version": "1.0.1",
-  "description": "Turn a folder of Mermaid diagrams, or a folder of code, into one SVG you can zoom into",
+  "description": "Turn a folder of code, or a folder of Mermaid diagrams, into one SVG you can zoom into",
   "main": "dist/index.js",
   "files": [
     "bin",
@@ -9,7 +9,7 @@
     "!dist/entrypoints/dev-server"
   ],
   "bin": {
-    "kassandra": "./bin/run.js"
+    "kassandra": "bin/run.js"
   },
   "oclif": {
     "bin": "kassandra",
