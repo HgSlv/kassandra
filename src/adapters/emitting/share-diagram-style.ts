@@ -8,9 +8,14 @@ const ownOrDerivedIdReference = (id: string): RegExp => new RegExp(`(?<=#)${id}(
  * Mermaid repeats its style in every diagram, and a browser tries each copy on every element of the file. When all
  * are the same, this takes them out and returns one for everything in `scopeId`. Different ones stay: diagrams lie
  * inside each other, so the order of their rules decides how they look.
+ *
+ * The shared one points at gradients and shadows in `root`, the only diagram that is always in the file.
  */
-export function takeSharedStyle(roots: readonly Element[], scopeId: string): string | undefined {
-  const styles = roots.map((root) => ({ id: root.attribs.id, elements: findAll(root, '> style') }));
+export function takeSharedStyle(root: Element, otherRoots: readonly Element[], scopeId: string): string | undefined {
+  const styles = [root, ...otherRoots].map((diagram) => ({
+    id: diagram.attribs.id,
+    elements: findAll(diagram, '> style')
+  }));
   if (styles.some(({ elements }) => elements.length !== 1)) return undefined;
 
   const texts = styles.map(({ id, elements }) =>

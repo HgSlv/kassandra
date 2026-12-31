@@ -29,10 +29,11 @@ export class SvgPresentationEmitter implements PresentationEmitter<ParsedSvgDiag
       return document;
     };
 
-    const sharedStyle = takeSharedStyle(
-      Array.from(parsed.documents.values(), ({ root }) => root),
-      CAMERA_ID
+    const { root } = documentOf(plan.rootName);
+    const otherRoots = Array.from(parsed.documents.values(), (document) => document.root).filter(
+      (other) => other !== root
     );
+    const sharedStyle = takeSharedStyle(root, otherRoots, CAMERA_ID);
     const classesByTarget = new Map(
       plan.cameraRules.map(({ targetId }, index) => [targetId, targetClasses(index, plan.cameraRules.length)])
     );
@@ -50,7 +51,7 @@ export class SvgPresentationEmitter implements PresentationEmitter<ParsedSvgDiag
         `${navigationBarMarkup(plan)}</svg>`
     );
     const [camera] = findAll(masterSvg, `#${CAMERA_ID}`);
-    appendChild(camera, documentOf(plan.rootName).root);
+    appendChild(camera, root);
     return serializeElement(masterSvg);
   }
 

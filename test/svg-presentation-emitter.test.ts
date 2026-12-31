@@ -42,6 +42,19 @@ describe('SvgPresentationEmitter', () => {
       assert.ok(svg.includes(`<filter id="${shadowId}"/>`), `${shadowId} does not exist`);
     });
 
+    it('points at ids in the root, as an unlinked diagram may be missing from the file', async () => {
+      const { svg } = await buildFromRenders(
+        {
+          alone: styled('my-svg', 'x', 'red'),
+          main: styled('my-svg', 'child', 'red'),
+          child: styled('my-svg', 'leaf', 'red')
+        },
+        { rootName: 'main', failing: { 'kassandra-overview': 'no overview' } }
+      );
+      assert.ok(!svg.includes('diagram-alone'));
+      assert.match(stylesIn(svg)[0], /url\(#diagram-main_shadow\)/);
+    });
+
     it('leaves styles that differ in their own diagrams', async () => {
       const { svg } = await buildFromRenders(
         { main: styled('my-svg', 'child', 'red'), child: styled('my-svg', 'leaf', 'blue') },
