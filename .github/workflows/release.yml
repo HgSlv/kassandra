@@ -1,0 +1,40 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
+  release:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # To push the version tag and create the GitHub release.
+      contents: write
+      # To sign in to npm without a stored password.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The version is worked out from every commit since the last tag.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # Install scripts could publish to npm from this job, and none are needed here.
+      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --prefix .github/release
+      - run: .github/release/node_modules/.bin/semantic-release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

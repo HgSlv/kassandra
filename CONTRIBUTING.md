@@ -32,7 +32,7 @@ npm test        # unit tests
 npm run test:e2e
 ```
 
-The last one runs the browser tests. They depend on timing, so run them while no other Chrome is busy. Pull requests run the first two, a quick build and one browser test.
+The last one runs the browser tests. They depend on timing, so run them while no other Chrome is busy. Do it before merging, because a merge can publish a new version. Pull requests run the first two, a quick build and one browser test.
 
 ## Files to build again after a change
 
@@ -43,6 +43,19 @@ npm run build
 ```
 
 `npm run map` draws [docs/architecture.svg](docs/architecture.svg), the map of Kassandra's own `src/`. `npm run check` runs that too.
+
+## Releases
+
+Every merge to `main` runs the checks and then [semantic-release](https://semantic-release.gitbook.io/semantic-release/), which reads the pull request's title to decide whether to publish a new version to npm:
+
+| Title starts with                         | New version   |
+| ----------------------------------------- | ------------- |
+| `fix:` or `perf:`                         | 1.0.1 → 1.0.2 |
+| `feat:`                                   | 1.0.1 → 1.1.0 |
+| any kind with `!`, such as `feat!:`       | 1.0.1 → 2.0.0 |
+| `docs:`, `refactor:`, `test:` or `chore:` | none          |
+
+The version in `package.json` is not updated on `main`. The [releases page](https://github.com/HgSlv/kassandra/releases) shows the current one.
 
 ## How the zoom works
 
