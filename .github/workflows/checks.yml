@@ -2,6 +2,9 @@ name: Checks
 
 on:
   pull_request:
+    # The defaults, and `edited` to check a changed title again.
+    types: [opened, synchronize, reopened, edited]
+  workflow_call:
 
 permissions:
   contents: read
@@ -13,6 +16,15 @@ jobs:
     env:
       CODEGRAPH_TELEMETRY: 0
     steps:
+      - name: Check that the title says what kind of change this is
+        if: github.event_name == 'pull_request'
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if ! grep -qE '^(feat|fix|perf|docs|refactor|test|chore)(\([a-z-]+\))?!?: .' <<<"$TITLE"; then
+            echo '::error::Start the title with "feat: ", "fix: " or another kind from the Releases section of CONTRIBUTING.md.'
+            exit 1
+          fi
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
@@ -23,7 +35,7 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run smoke
-      # The other browser tests depend on timing, so they run locally before a release.
+      # The other browser tests depend on timing, so they run locally before merging.
       - run: npx tsx --test test/hostile-diagram.e2e.test.ts
         env:
           KASSANDRA_E2E: 1

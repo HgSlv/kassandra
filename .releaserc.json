@@ -1,0 +1,6 @@
+{
+  "preset": "conventionalcommits",
+  "parserOpts": { "noteKeywords": null, "fieldPattern": null },
+  "successCommentCondition": false,
+  "failCommentCondition": false
+}
