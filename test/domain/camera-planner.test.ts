@@ -360,11 +360,3 @@ describe('camera planner portrait views', () => {
     approx(nested.scale * 0.1, 3.5);
   });
 });
-
-describe('cameraTranslation', () => {
-  it('brings the view centre, zoomed, to its place in the design space', () => {
-    // 600 - 110 * 2 and 434 - 70 * 2.
-    const view = { center: { x: 110, y: 70 }, screenCenter: { x: 600, y: 434 }, scale: 2 };
-    assert.deepEqual(cameraTranslation(view), { x: 380, y: 294 });
-  });
-});

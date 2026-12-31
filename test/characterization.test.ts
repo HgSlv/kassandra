@@ -111,7 +111,7 @@ describe('presentation svg nav band and navigation pill', () => {
     });
   }
 
-  it('draws the pill at least 44px high from 320px wide in windows no wider than tall', async () => {
+  it('draws the pill at least 44px high, within its band, from 320px wide in windows no wider than tall', async () => {
     const { svg } = await buildFixtureSet('test-diagrams');
     const NARROWEST_WINDOW_PX = 320;
     const PILL = { height: 40, fontSize: 15, bottom: 54 };
