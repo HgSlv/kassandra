@@ -1,6 +1,7 @@
 import {
   buildOverviewSource,
   diagramNames,
+  TitleByDiagramName,
   ExplicitLinks,
   findRepeatedLinks,
   findUnlinkedDiagrams,
@@ -68,13 +69,13 @@ export class PresentationBuilder<TParsed extends ParsedDiagrams> implements Buil
       firstParsed.diagrams,
       new Set(failures.map((failure) => failure.name))
     );
-    const titles = new Map(entries.flatMap(({ name, title }) => (title === undefined ? [] : [[name, title]])));
-    const firstPlan = planPresentation(firstParsed.diagrams, request.rootName, explicitLinks, titles);
+    const titleByName = new Map(entries.flatMap(({ name, title }) => (title === undefined ? [] : [[name, title]])));
+    const firstPlan = planPresentation(firstParsed.diagrams, request.rootName, explicitLinks, titleByName);
     const {
       parsed,
       plan,
       warnings: overviewWarnings
-    } = await this.withOverview({ parsed: firstParsed, plan: firstPlan }, svgPaths, explicitLinks, request.rootName);
+    } = await this.withOverview({ parsed: firstParsed, plan: firstPlan }, svgPaths, explicitLinks, titleByName);
     const svg = emitter.emit(parsed, plan);
 
     await writer.write(request.outputPath, svg);
@@ -98,10 +99,11 @@ export class PresentationBuilder<TParsed extends ParsedDiagrams> implements Buil
     presentation: { parsed: TParsed; plan: PresentationPlan },
     svgPaths: readonly string[],
     explicitLinks: ExplicitLinks,
-    rootName: string
+    titleByName: TitleByDiagramName
   ): Promise<{ parsed: TParsed; plan: PresentationPlan; warnings: string[] }> {
     const { renderer, parser, progress } = this.dependencies;
     const { parsed, plan } = presentation;
+    const { rootName, title } = plan;
     const orphanCount = findUnlinkedDiagrams(parsed.diagrams, plan).length;
     if (orphanCount === 0) return { ...presentation, warnings: [] };
 
@@ -121,7 +123,7 @@ export class PresentationBuilder<TParsed extends ParsedDiagrams> implements Buil
     const [subject, verb] = orphanCount === 1 ? ['diagram is', 'it is'] : ['diagrams are', 'they are'];
     return {
       parsed: overviewParsed,
-      plan: { ...planPresentation(overviewParsed.diagrams, overviewName, explicitLinks), title: rootName },
+      plan: { ...planPresentation(overviewParsed.diagrams, overviewName, explicitLinks, titleByName), title },
       warnings: [`${orphanCount} ${subject} not linked from "${rootName}"; ${verb} reachable from a generated overview`]
     };
   }

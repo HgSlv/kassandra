@@ -2,7 +2,7 @@ import { Command, Flags, Args } from '@oclif/core';
 import * as path from 'path';
 import { errorMessage, readCodeGraph } from '../../adapters';
 import { mapCode } from '../../domain';
-import { buildSvg } from '../build-svg';
+import { buildSvg, puppeteerConfigFlag } from '../build-svg';
 
 export default class MapCode extends Command {
   static description = 'Draw the code in a folder as a single interactive SVG, from folders down to functions';
@@ -19,10 +19,7 @@ export default class MapCode extends Command {
       char: 'o',
       description: "Output SVG file path (default: the folder's name, in the current directory)"
     }),
-    'puppeteer-config': Flags.string({
-      char: 'p',
-      description: 'Puppeteer launch options JSON, e.g. {"args":["--no-sandbox"]}'
-    })
+    'puppeteer-config': puppeteerConfigFlag
   };
 
   async run(): Promise<void> {
@@ -34,7 +31,7 @@ export default class MapCode extends Command {
     try {
       const { diagrams, links, rootName } = mapCode(await readCodeGraph(folder), folderName);
       await buildSvg({
-        source: { listDiagrams: () => Promise.resolve([...diagrams]) },
+        source: { listDiagrams: () => Promise.resolve(diagrams) },
         linkManifest: { load: () => Promise.resolve({ links }) },
         rootName,
         outputPath: path.resolve(flags.output ?? `${folderName}.svg`),

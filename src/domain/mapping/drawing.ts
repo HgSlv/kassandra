@@ -4,15 +4,13 @@ export const MAX_BOXES_PER_DRAWING = 7;
 export interface Box {
   readonly label: string;
   readonly isFolder: boolean;
-  /** What clicking the box shows. */
   readonly opens?: Drawing;
 }
 
-export interface Arrow {
-  readonly from: Box;
-  readonly to: Box;
-  /** How many dependencies the arrow stands for. */
-  readonly weight: number;
+export interface Arrow<End = Box> {
+  readonly from: End;
+  readonly to: End;
+  readonly dependencyCount: number;
 }
 
 export interface Drawing {
@@ -21,17 +19,17 @@ export interface Drawing {
   readonly arrows: readonly Arrow[];
 }
 
-/** Redraws arrows between the boxes that now stand for their ends; arrows inside one box disappear. */
-export function redirectArrows(arrows: readonly Arrow[], standInFor: (box: Box) => Box | undefined): Arrow[] {
-  const redirected = new Map<Box, Map<Box, number>>();
-  for (const { from, to, weight } of arrows) {
-    const [source, target] = [standInFor(from), standInFor(to)];
-    if (!source || !target || source === target) continue;
-    const weightByTarget = redirected.get(source) ?? new Map<Box, number>();
-    redirected.set(source, weightByTarget.set(target, (weightByTarget.get(target) ?? 0) + weight));
+export function redirectArrows<End>(arrows: readonly Arrow<End>[], boxFor: (end: End) => Box | undefined): Arrow[] {
+  const countsBySource = new Map<Box, Map<Box, number>>();
+  for (const { from, to, dependencyCount } of arrows) {
+    const [source, target] = [boxFor(from), boxFor(to)];
+    const isInsideOneBox = source === target;
+    if (!source || !target || isInsideOneBox) continue;
+    const countByTarget = countsBySource.get(source) ?? new Map<Box, number>();
+    countsBySource.set(source, countByTarget.set(target, (countByTarget.get(target) ?? 0) + dependencyCount));
   }
-  return [...redirected].flatMap(([from, weightByTarget]) =>
-    [...weightByTarget].map(([to, weight]) => ({ from, to, weight }))
+  return [...countsBySource].flatMap(([from, countByTarget]) =>
+    [...countByTarget].map(([to, dependencyCount]) => ({ from, to, dependencyCount }))
   );
 }
 

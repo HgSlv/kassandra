@@ -60,14 +60,18 @@ export const toDiagramTargetId = (name: string): string => {
   return `diagram-${slug || 'root'}`;
 };
 
+export function firstFreeName(name: string, isTaken: (candidate: string) => boolean): string {
+  let candidate = name;
+  for (let suffix = 2; isTaken(candidate); suffix += 1) candidate = `${name}-${suffix}`;
+  return candidate;
+}
+
 /** Different names can share a slug: `foo-bar` and `foo_bar`, or any two without ASCII letters. The first keeps it. */
 export function assignTargetIds(names: readonly string[]): Map<string, string> {
   const usedIds = new Set<string>();
   const idByName = new Map<string, string>();
   for (const name of names) {
-    const slugId = toDiagramTargetId(name);
-    let targetId = slugId;
-    for (let suffix = 2; usedIds.has(targetId); suffix += 1) targetId = `${slugId}-${suffix}`;
+    const targetId = firstFreeName(toDiagramTargetId(name), (id) => usedIds.has(id));
     usedIds.add(targetId);
     idByName.set(name, targetId);
   }

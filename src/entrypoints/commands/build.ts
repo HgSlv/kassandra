@@ -1,7 +1,7 @@
 import { Command, Flags, Args } from '@oclif/core';
 import * as path from 'path';
 import { errorMessage, FsDiagramSource, FsLinkManifestSource } from '../../adapters';
-import { buildSvg } from '../build-svg';
+import { buildSvg, puppeteerConfigFlag } from '../build-svg';
 
 export default class Build extends Command {
   static description = 'Compile multiple Mermaid files into a single interactive SVG';
@@ -24,10 +24,7 @@ export default class Build extends Command {
       description: 'Name of the root diagram file (without extension)',
       default: 'main'
     }),
-    'puppeteer-config': Flags.string({
-      char: 'p',
-      description: 'Puppeteer launch options JSON, e.g. {"args":["--no-sandbox"]}'
-    })
+    'puppeteer-config': puppeteerConfigFlag
   };
 
   async run(): Promise<void> {

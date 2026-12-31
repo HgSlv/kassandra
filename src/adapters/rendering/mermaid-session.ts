@@ -22,7 +22,7 @@ type RenderOutcome = { readonly svgPath: string } | { readonly failure: RenderFa
 
 /** One warm headless browser, open until closed. */
 export class MermaidSession implements DiagramRenderer {
-  private flowchartPage?: Promise<FlowchartPage>;
+  private readonly flowchartPageByRenderer: Promise<FlowchartPage>[] = [];
 
   private constructor(
     private readonly browser: Browser,
@@ -40,21 +40,22 @@ export class MermaidSession implements DiagramRenderer {
   async render(entries: readonly DiagramEntry[]): Promise<RenderResult> {
     await fs.ensureDir(this.outputDir);
     const outcomes: RenderOutcome[] = [];
-    for (let start = 0; start < entries.length; start += PARALLEL_RENDERS) {
-      const batch = entries.slice(start, start + PARALLEL_RENDERS);
-      outcomes.push(...(await Promise.all(batch.map((entry) => this.renderEntry(entry)))));
-    }
+    const queue = entries.entries();
+    const renderers = Array.from({ length: PARALLEL_RENDERS }, async (_, rendererIndex) => {
+      for (const [index, entry] of queue) outcomes[index] = await this.renderEntry(entry, rendererIndex);
+    });
+    await Promise.all(renderers);
     return {
       svgPaths: outcomes.flatMap((outcome) => ('svgPath' in outcome ? [outcome.svgPath] : [])),
       failures: outcomes.flatMap((outcome) => ('failure' in outcome ? [outcome.failure] : []))
     };
   }
 
-  private async renderEntry(entry: DiagramEntry): Promise<RenderOutcome> {
+  private async renderEntry(entry: DiagramEntry, rendererIndex: number): Promise<RenderOutcome> {
     try {
       const svg = await (entry.mermaidSource === undefined
         ? this.drawAnyDiagram(await readMermaidSource(entry))
-        : this.drawFlowchart(entry.mermaidSource));
+        : this.drawFlowchart(entry.mermaidSource, rendererIndex));
       const svgPath = path.join(this.outputDir, `${entry.name}.svg`);
       await fs.writeFile(svgPath, svg);
       return { svgPath };
@@ -68,16 +69,15 @@ export class MermaidSession implements DiagramRenderer {
     const { renderMermaid } = await import('@mermaid-js/mermaid-cli');
     const { data } = await renderMermaid(this.browser, mermaidSource, 'svg', {
       backgroundColor: 'transparent',
-      // `strict` is already Mermaid's default, but it is what keeps scripts out of the SVG.
-      mermaidConfig: { ...MERMAID_CONFIG, securityLevel: 'strict' }
+      mermaidConfig: MERMAID_CONFIG
     });
     return data;
   }
 
   /** Every diagram that Kassandra writes itself is a flowchart. */
-  private async drawFlowchart(mermaidSource: string): Promise<string> {
-    this.flowchartPage ??= FlowchartPage.open(this.browser);
-    return (await this.flowchartPage).draw(mermaidSource);
+  private async drawFlowchart(mermaidSource: string, rendererIndex: number): Promise<string> {
+    const page = (this.flowchartPageByRenderer[rendererIndex] ??= FlowchartPage.open(this.browser));
+    return (await page).draw(mermaidSource);
   }
 
   async close(): Promise<void> {

@@ -1,5 +1,5 @@
-import { Diagram, diagramCatalog, diagramNames } from '../diagram';
-import { escapeQuotedLabel } from './escape-label';
+import { Diagram, diagramCatalog, diagramNames, firstFreeName } from '../diagram';
+import { escapeFlowchartLabel } from './escape-label';
 import { ExplicitLinks } from './link';
 import { LinkResolver, normalizeName } from './link-resolver';
 
@@ -8,11 +8,7 @@ const GRID_ASPECT_RATIO = 3 / 2;
 
 export function overviewDiagramName(takenNames: readonly string[]): string {
   const taken = new Set(takenNames.map(normalizeName));
-  let candidate = OVERVIEW_BASE_NAME;
-  for (let suffix = 2; taken.has(normalizeName(candidate)); suffix += 1) {
-    candidate = `${OVERVIEW_BASE_NAME}-${suffix}`;
-  }
-  return candidate;
+  return firstFreeName(OVERVIEW_BASE_NAME, (name) => taken.has(normalizeName(name)));
 }
 
 /** The root, then one entry point into each group of diagrams it cannot reach; the rest are reached through those. */
@@ -67,7 +63,7 @@ export function overviewColumns(count: number): number {
 export function buildOverviewSource(names: readonly string[]): string {
   const columns = overviewColumns(names.length);
   const nodeIds = names.map((_name, index) => `d${index}`);
-  const nodes = names.map((name, index) => `  ${nodeIds[index]}["${escapeQuotedLabel(name)}"]`);
+  const nodes = names.map((name, index) => `  ${nodeIds[index]}["${escapeFlowchartLabel(name)}"]`);
   const invisibleLinksDownColumns = nodeIds.flatMap((nodeId, index) =>
     index + columns < nodeIds.length ? [`  ${nodeId} ~~~ ${nodeIds[index + columns]}`] : []
   );

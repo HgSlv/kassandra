@@ -1,4 +1,5 @@
-import { escapeQuotedLabel } from '../linking/escape-label';
+import { firstFreeName } from '../diagram';
+import { escapeFlowchartLabel } from '../linking/escape-label';
 import { ManifestLink } from '../linking/link-manifest';
 import { normalizeName } from '../linking/link-resolver';
 import { CodeGraph } from './code-graph';
@@ -11,7 +12,6 @@ export interface MapDiagram {
   readonly mermaidSource: string;
 }
 
-/** One diagram per folder, group, and file or class that opens; a box that opens links to its diagram. */
 export interface CodeMap {
   readonly rootName: string;
   readonly diagrams: readonly MapDiagram[];
@@ -29,22 +29,21 @@ const listDrawings = (drawing: Drawing): Drawing[] => [
 /** Names must differ in the way links are matched, and from every box that opens nothing, or it would link to one. */
 function nameDrawings(drawings: readonly Drawing[]): Map<Drawing, string> {
   const closedBoxes = drawings.flatMap(({ boxes }) => boxes.filter(({ opens }) => !opens));
-  const taken = new Set(closedBoxes.map(({ label }) => normalizeName(label)));
+  const takenNames = new Set(closedBoxes.map(({ label }) => normalizeName(label)));
   const nameByDrawing = new Map<Drawing, string>();
   for (const drawing of drawings) {
     const baseName = drawing.title.replace(/[^\p{L}\p{N}._-]+/gu, '-').slice(0, MAX_NAME_LENGTH);
-    let name = baseName;
-    for (let suffix = 2; taken.has(normalizeName(name)); suffix += 1) name = `${baseName}-${suffix}`;
-    taken.add(normalizeName(name));
+    const name = firstFreeName(baseName, (candidate) => takenNames.has(normalizeName(candidate)));
+    takenNames.add(normalizeName(name));
     nameByDrawing.set(drawing, name);
   }
   return nameByDrawing;
 }
 
 function toMermaid({ boxes, arrows }: Drawing): string {
-  const idOf = new Map(boxes.map((box, index) => [box, `n${index}`]));
-  const nodes = boxes.map((box) => `  ${idOf.get(box)}["${escapeQuotedLabel(box.label)}"]`);
-  const edges = arrows.map(({ from, to }) => `  ${idOf.get(from)} --> ${idOf.get(to)}`).sort();
+  const nodeIdByBox = new Map(boxes.map((box, index) => [box, `n${index}`]));
+  const nodes = boxes.map((box) => `  ${nodeIdByBox.get(box)}["${escapeFlowchartLabel(box.label)}"]`);
+  const edges = arrows.map(({ from, to }) => `  ${nodeIdByBox.get(from)} --> ${nodeIdByBox.get(to)}`).sort();
   return ['flowchart TD', ...nodes, ...edges, ''].join('\n');
 }
 

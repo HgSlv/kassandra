@@ -6,7 +6,9 @@ const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/
 const ownOrDerivedPattern = (id: string): string => `${escapeRegExp(id)}(?![A-Za-z0-9])(-?)`;
 
 /** In CSS selectors, `url(#…)` and `href="#…"`. */
-const ownOrDerivedIdReference = (id: string): RegExp => new RegExp(`(?<=#)${ownOrDerivedPattern(id)}`, 'g');
+export const ownOrDerivedIdReference = (id: string): RegExp => new RegExp(`(?<=#)${ownOrDerivedPattern(id)}`, 'g');
+
+export const ownIdReference = (id: string): RegExp => new RegExp(`(?<=#)${escapeRegExp(id)}(?![\\w-])`, 'g');
 
 const ownOrDerivedId = (id: string): RegExp => new RegExp(`^${ownOrDerivedPattern(id)}`);
 

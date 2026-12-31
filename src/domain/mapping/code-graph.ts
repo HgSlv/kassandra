@@ -1,15 +1,15 @@
-/** Either end can be a folder, a file, or something inside a file. */
+/** Relative to the mapped folder, always with `/`, and reaching into files: `cart.ts/Cart/total()`. */
+export type CodePath = string;
+
 export interface CodeDependency {
-  readonly source: string;
-  readonly target: string;
+  readonly source: CodePath;
+  readonly target: CodePath;
 }
 
-/** Paths are relative to the mapped folder and use `/`. */
 export interface CodeGraph {
-  readonly files: readonly string[];
-  /** Paths below files, such as `cart.ts/Cart/total()`. */
-  readonly symbols: readonly string[];
+  readonly files: readonly CodePath[];
+  readonly symbols: readonly CodePath[];
   readonly dependencies: readonly CodeDependency[];
-  /** Files that only re-export others. Their folder's diagram leaves them out. */
-  readonly barrels: ReadonlySet<string>;
+  /** Files that only re-export others. */
+  readonly barrels: ReadonlySet<CodePath>;
 }

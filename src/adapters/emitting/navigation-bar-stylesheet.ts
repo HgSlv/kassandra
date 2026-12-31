@@ -11,7 +11,7 @@ import {
   NAV_TEXT_MUTED
 } from '../theme';
 import { NARROW_WINDOW_MAX, NAV_BAR, NAV_FONT_SIZE, pillClass } from './navigation-bar';
-import { whileTargeted } from './target-selector';
+import { presentationWhileTargeted } from './target-selector';
 
 const MIN_PILL_SCREEN_PX = 44;
 /** Narrower windows draw the pill a little smaller than the minimum. */
@@ -51,12 +51,12 @@ const NARROW_WINDOW = `(max-aspect-ratio: 1/1) and (max-width: ${NARROW_WINDOW_M
 const HIDDEN_VARIANT = 'visibility: hidden !important; pointer-events: none !important;';
 
 const showPillForTargetCss = (targetNumber: number, targetCount: number): string =>
-  `${whileTargeted(targetNumber, targetCount)} .${pillClass(targetNumber)} {
+  `${presentationWhileTargeted(targetNumber, targetCount)} .${pillClass(targetNumber)} {
       opacity: 1;
       visibility: visible;
       transition: opacity 0.3s ease, visibility 0s;
     }
-    ${whileTargeted(targetNumber, targetCount)} .${pillClass(targetNumber)} a { pointer-events: all; }`;
+    ${presentationWhileTargeted(targetNumber, targetCount)} .${pillClass(targetNumber)} a { pointer-events: all; }`;
 
 const hiddenUntilTargetedCss = `#master-svg > a[href="#"], .nav-title {
       opacity: 0;

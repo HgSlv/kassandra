@@ -32,12 +32,19 @@ export interface RecordedBuild {
 export async function recordBuild(
   inputDir: string,
   rootName: string,
-  renderer: DiagramRenderer
+  renderer: DiagramRenderer,
+  titleByName: Readonly<Record<string, string>> = {}
 ): Promise<RecordedBuild> {
   const emitter = new PlanRecordingEmitter();
   let writtenSvg: string | undefined;
   const { warnings } = await new PresentationBuilder({
-    source: new FsDiagramSource(inputDir),
+    source: {
+      listDiagrams: async () =>
+        (await new FsDiagramSource(inputDir).listDiagrams()).map((entry) => ({
+          ...entry,
+          title: titleByName[entry.name]
+        }))
+    },
     linkManifest: new FsLinkManifestSource(inputDir),
     renderer,
     parser: new MermaidSvgParser(),

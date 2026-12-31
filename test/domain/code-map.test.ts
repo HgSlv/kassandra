@@ -4,12 +4,11 @@ import { CodeGraph, CodeMap, mapCode, MapDiagram, MAX_BOXES_PER_DRAWING } from '
 
 type ArrowPair = readonly [source: string, target: string];
 
-/** In these tests every file has an extension, so what comes after one is a symbol. */
-const isSymbol = (path: string): boolean => /\.\w+\//.test(path);
+const continuesAfterFileExtension = (path: string): boolean => /\.\w+\//.test(path);
 
 const graphOf = (paths: string[], arrows: ArrowPair[] = [], barrels: string[] = []): CodeGraph => ({
-  files: paths.filter((path) => !isSymbol(path)),
-  symbols: paths.filter(isSymbol),
+  files: paths.filter((path) => !continuesAfterFileExtension(path)),
+  symbols: paths.filter(continuesAfterFileExtension),
   dependencies: arrows.map(([source, target]) => ({ source, target })),
   barrels: new Set(barrels)
 });
